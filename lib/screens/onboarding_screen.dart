@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:exam_prep_os/theme/design_system.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -56,16 +57,22 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   child: ElevatedButton(
                     onPressed: () {
                       if (_currentPage < 2) {
-                        _pageController.nextPage(duration: const Duration(milliseconds: 300), curve: Curves.easeInOut);
+                        _pageController.nextPage(
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeInOut,
+                        );
                       } else {
-                        // Navigate to home or profile setup
+                        context.go('/profile-setup');
                       }
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: DesignSystem.primary,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     ),
-                    child: Text(_currentPage == 2 ? 'Get Started' : 'Next', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    child: Text(
+                      _currentPage == 2 ? 'Get Started' : 'Next',
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
+                    ),
                   ),
                 ),
               ],
@@ -75,6 +82,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ),
     );
   }
+
 
   Widget _buildPage(String title, String subtitle, IconData icon) {
     return Padding(

@@ -15,6 +15,21 @@ import 'package:exam_prep_os/screens/settings_screen.dart';
 import 'package:exam_prep_os/screens/onboarding_screen.dart';
 import 'package:exam_prep_os/screens/profile_screen.dart';
 import 'package:exam_prep_os/screens/result_detail_screen.dart';
+import 'package:exam_prep_os/screens/auth_screen.dart';
+import 'package:exam_prep_os/screens/topic_selection_screen.dart';
+import 'package:exam_prep_os/screens/active_practice_screen.dart';
+import 'package:exam_prep_os/screens/live_test_screen.dart';
+import 'package:exam_prep_os/screens/concept_deck_screen.dart';
+
+import 'package:exam_prep_os/screens/profile_setup_screen.dart';
+import 'package:exam_prep_os/screens/generating_plan_screen.dart';
+import 'package:exam_prep_os/screens/leaderboard_screen.dart';
+import 'package:exam_prep_os/screens/deep_focus_screen.dart';
+import 'package:exam_prep_os/screens/diagnostic_assessment_screen.dart';
+import 'package:exam_prep_os/screens/question_feedback_screen.dart';
+import 'package:exam_prep_os/screens/session_summary_screen.dart';
+import 'package:exam_prep_os/models/topic.dart';
+import 'package:exam_prep_os/models/question.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
 final GlobalKey<NavigatorState> _homeNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'home');
@@ -25,11 +40,47 @@ final GlobalKey<NavigatorState> _analyticsNavigatorKey = GlobalKey<NavigatorStat
 
 final GoRouter appRouter = GoRouter(
   navigatorKey: _rootNavigatorKey,
-  initialLocation: '/onboarding',
+  initialLocation: '/home', // BYPASS: Start directly at home
+  redirect: (context, state) {
+    // BYPASS: Authentication disabled for internal development
+    /*
+    final session = Supabase.instance.client.auth.currentSession;
+    final isLoggingIn = state.matchedLocation == '/auth' || state.matchedLocation == '/onboarding';
+
+    if (session == null && !isLoggingIn) {
+      return '/auth';
+    }
+    
+    if (session != null && isLoggingIn) {
+      return '/home';
+    }
+    */
+    return null;
+  },
   routes: [
     GoRoute(
       path: '/onboarding',
       builder: (context, state) => const OnboardingScreen(),
+    ),
+    GoRoute(
+      path: '/auth',
+      builder: (context, state) => const AuthScreen(),
+    ),
+    GoRoute(
+      path: '/profile-setup',
+      builder: (context, state) => const ProfileSetupScreen(),
+    ),
+    GoRoute(
+      path: '/generating-plan',
+      builder: (context, state) => const GeneratingPlanScreen(),
+    ),
+    GoRoute(
+      path: '/deep-focus',
+      builder: (context, state) => const DeepFocusScreen(),
+    ),
+    GoRoute(
+      path: '/diagnostic-test',
+      builder: (context, state) => const DiagnosticAssessmentScreen(),
     ),
     GoRoute(
       path: '/settings',
@@ -59,6 +110,10 @@ final GoRouter appRouter = GoRouter(
                   path: 'ai-assistant',
                   builder: (context, state) => const AIAssistantScreen(),
                 ),
+                GoRoute(
+                  path: 'leaderboard',
+                  builder: (context, state) => const LeaderboardScreen(),
+                ),
               ],
             ),
           ],
@@ -78,6 +133,56 @@ final GoRouter appRouter = GoRouter(
             GoRoute(
               path: '/practice',
               builder: (context, state) => const PracticeScreen(),
+              routes: [
+                GoRoute(
+                  path: 'topics',
+                  builder: (context, state) {
+                    final extra = state.extra as Map<String, dynamic>?;
+                    final isMixedDrill = extra?['isMixedDrill'] ?? false;
+                    return TopicSelectionScreen(isMixedDrill: isMixedDrill);
+                  },
+                ),
+                GoRoute(
+                  path: 'active',
+                  builder: (context, state) {
+                    if (state.extra is Map<String, dynamic>) {
+                      final map = state.extra as Map<String, dynamic>;
+                      return ActivePracticeScreen(
+                        topic: map['topic'] as Topic,
+                        preloadedQuestions: map['questions'] as List<Question>?,
+                      );
+                    }
+                    final topic = state.extra as Topic;
+                    return ActivePracticeScreen(topic: topic);
+                  },
+                ),
+                GoRoute(
+                  path: 'summary',
+                  builder: (context, state) {
+                    final data = state.extra as Map<String, dynamic>? ?? {};
+                    return SessionSummaryScreen(summaryData: data);
+                  },
+                ),
+                GoRoute(
+                  path: 'feedback',
+                  builder: (context, state) {
+                    final extra = state.extra as Map<String, dynamic>?;
+                    return QuestionFeedbackScreen(isCorrect: extra?['isCorrect'] ?? true);
+                  },
+                ),
+                GoRoute(
+                  path: 'concepts',
+                  parentNavigatorKey: _rootNavigatorKey,
+                  builder: (context, state) {
+                    if (state.extra is Topic) {
+                      return ConceptDeckScreen(topic: state.extra as Topic);
+                    } else if (state.extra is String) {
+                      return ConceptDeckScreen(deckTitle: state.extra as String);
+                    }
+                    return const ConceptDeckScreen();
+                  },
+                ),
+              ],
             ),
           ],
         ),
@@ -91,6 +196,10 @@ final GoRouter appRouter = GoRouter(
                 GoRoute(
                   path: 'mock-test',
                   builder: (context, state) => const MockTestScreen(),
+                ),
+                GoRoute(
+                  path: 'live-test',
+                  builder: (context, state) => const LiveTestScreen(),
                 ),
                 GoRoute(
                   path: 'result-detail',
@@ -119,4 +228,3 @@ final GoRouter appRouter = GoRouter(
     ),
   ],
 );
-

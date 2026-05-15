@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:exam_prep_os/theme/design_system.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -13,7 +14,10 @@ class ProfileScreen extends StatelessWidget {
         backgroundColor: Colors.transparent,
         elevation: 0,
         actions: [
-          IconButton(icon: const Icon(Icons.settings), onPressed: () {}),
+          IconButton(
+            icon: const Icon(Icons.settings), 
+            onPressed: () => context.push('/settings'),
+          ),
         ],
       ),
       body: SingleChildScrollView(

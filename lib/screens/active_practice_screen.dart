@@ -1,0 +1,336 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:exam_prep_os/theme/design_system.dart';
+import 'package:exam_prep_os/services/supabase_service.dart';
+import 'package:exam_prep_os/models/topic.dart';
+import 'package:exam_prep_os/models/question.dart';
+import 'package:provider/provider.dart';
+import 'dart:async';
+import '../data/mock_questions.dart';
+
+
+class ActivePracticeScreen extends StatefulWidget {
+  final Topic topic;
+  final List<Question>? preloadedQuestions;
+  const ActivePracticeScreen({super.key, required this.topic, this.preloadedQuestions});
+
+  @override
+  State<ActivePracticeScreen> createState() => _ActivePracticeScreenState();
+}
+
+class _ActivePracticeScreenState extends State<ActivePracticeScreen> {
+  List<Question>? _questions;
+  int _currentIndex = 0;
+  int? _selectedOption;
+  bool _isLoading = true;
+  bool _showFeedback = false;
+  bool _isCurrentCorrect = false;
+  
+  // Premium session statistics trackers
+  int _correctCount = 0;
+  int _totalSessionSeconds = 0;
+  final List<Question> _incorrectQuestions = [];
+  
+  final Stopwatch _stopwatch = Stopwatch();
+  Timer? _timer;
+  int _secondsElapsed = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadQuestions();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadQuestions() async {
+    // If targeted review items are preloaded, jump directly into customized session
+    if (widget.preloadedQuestions != null && widget.preloadedQuestions!.isNotEmpty) {
+      if (mounted) {
+        setState(() {
+          _questions = widget.preloadedQuestions;
+          _isLoading = false;
+        });
+        _startTimer();
+      }
+      return;
+    }
+
+    final service = context.read<SupabaseService>();
+    List<Question> questions = [];
+    final isMixed = widget.topic.name.contains('(Mixed)');
+    
+    try {
+      if (isMixed) {
+        // Fetch all subtopics for this root subject to pull their questions
+        final subtopics = await service.getSubTopics(widget.topic.id);
+        for (final sub in subtopics) {
+          final subQuestions = await service.getQuestions(sub.id);
+          questions.addAll(subQuestions);
+        }
+        questions.shuffle(); // Randomize topics within the same subject
+      } else {
+        questions = await service.getQuestions(widget.topic.id);
+      }
+    } catch (e) {
+      debugPrint('Supabase question fetch error: $e');
+    }
+    
+    // DUMMY CONTENT FALLBACK
+    if (questions.isEmpty) {
+      if (isMixed) {
+        questions = MockQuestions.getMixedSubjectQuestions(widget.topic.id);
+      } else {
+        questions = MockQuestions.getQuestionsForTopic(widget.topic.id, widget.topic.name);
+      }
+    }
+    
+    if (mounted) {
+      setState(() {
+        _questions = questions;
+        _isLoading = false;
+      });
+      if (questions.isNotEmpty) {
+        _startTimer();
+      }
+    }
+  }
+
+  void _startTimer() {
+    _secondsElapsed = 0;
+    _stopwatch.reset();
+    _stopwatch.start();
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (mounted) setState(() => _secondsElapsed++);
+    });
+  }
+
+  String _getDifficultyText(int difficulty) {
+    switch (difficulty) {
+      case 1: return 'EASY';
+      case 2: return 'MEDIUM';
+      case 3: return 'HARD';
+      default: return 'MISSION';
+    }
+  }
+
+  Color _getDifficultyColor(int difficulty) {
+    switch (difficulty) {
+      case 1: return DesignSystem.accent;
+      case 2: return DesignSystem.warning;
+      case 3: return DesignSystem.error;
+      default: return DesignSystem.primary;
+    }
+  }
+
+  Future<void> _submitAnswer() async {
+    if (_selectedOption == null) return;
+    
+    _stopwatch.stop();
+    _timer?.cancel();
+
+    final currentQuestion = _questions![_currentIndex];
+    final isCorrect = _selectedOption == currentQuestion.correctOption;
+    
+    // Detect Silly Mistakes
+    String? mistakeCategory;
+    if (!isCorrect) {
+      if (_secondsElapsed < 5) {
+        mistakeCategory = 'time_pressure';
+      } else if (currentQuestion.difficulty == 1) {
+        mistakeCategory = 'silly_error';
+      }
+    }
+
+    // Accumulate premium loop tracking metrics
+    if (isCorrect) {
+      _correctCount++;
+    } else {
+      _incorrectQuestions.add(currentQuestion);
+    }
+    _totalSessionSeconds += _secondsElapsed;
+    
+    setState(() {
+      _isCurrentCorrect = isCorrect;
+      _showFeedback = true;
+    });
+
+    final service = context.read<SupabaseService>();
+    
+    // Log attempt to database
+    try {
+      await service.logAttempt(
+        questionId: currentQuestion.id,
+        isCorrect: isCorrect,
+        timeTakenSeconds: _secondsElapsed,
+        mistakeCategory: mistakeCategory,
+      );
+    } catch (e) {
+      debugPrint('Logging failed: $e');
+    }
+  }
+
+  void _nextQuestion() async {
+    if (_currentIndex < _questions!.length - 1) {
+      setState(() {
+        _showFeedback = false;
+        _currentIndex++;
+        _selectedOption = null;
+        _startTimer();
+      });
+    } else {
+      // Session complete!
+      final accuracy = (_correctCount / _questions!.length);
+      final avgTime = _totalSessionSeconds / _questions!.length;
+
+      final service = context.read<SupabaseService>();
+      
+      // Update topic performance summary
+      try {
+        await service.saveTopicSessionPerformance(
+          topicId: widget.topic.id,
+          accuracy: accuracy,
+          avgTime: avgTime,
+          correctCount: _correctCount,
+          totalCount: _questions!.length,
+        );
+      } catch (e) {
+        debugPrint('Failed to save session performance: $e');
+      }
+
+      final xpEarned = _correctCount * 15 + (_correctCount == _questions!.length ? 50 : 0);
+      
+      final summaryData = {
+        'topicName': widget.topic.name,
+        'correctCount': _correctCount,
+        'totalCount': _questions!.length,
+        'xpEarned': xpEarned,
+        'accuracy': accuracy * 100,
+        'timeSeconds': _totalSessionSeconds,
+        'incorrectQuestions': _incorrectQuestions,
+      };
+      
+      if (mounted) context.push('/practice/summary', extra: summaryData);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const Scaffold(
+        backgroundColor: DesignSystem.background,
+        body: Center(child: CircularProgressIndicator(color: DesignSystem.primary)),
+      );
+    }
+
+    final question = _questions![_currentIndex];
+    final progress = (_currentIndex + 1) / _questions!.length;
+
+    return Scaffold(
+      backgroundColor: DesignSystem.background,
+      appBar: AppBar(
+        title: Text(widget.topic.name, style: const TextStyle(fontSize: 16)),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.close),
+          onPressed: () => context.pop(),
+        ),
+      ),
+      body: Stack(
+        children: [
+          Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    backgroundColor: Colors.white10,
+                    color: DesignSystem.primary,
+                    minHeight: 8,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.timer_outlined, color: DesignSystem.onSurfaceVariant, size: 14),
+                          const SizedBox(width: 4),
+                          Text('$_secondsElapsed s', style: const TextStyle(color: DesignSystem.onSurfaceVariant)),
+                          const Spacer(),
+                          Text(
+                            _getDifficultyText(question.difficulty),
+                            style: TextStyle(
+                              color: _getDifficultyColor(question.difficulty),
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 1.2,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        question.questionText,
+                        style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold, height: 1.3),
+                      ),
+                      const SizedBox(height: 32),
+                      ...List.generate(
+                        question.options.length,
+                        (idx) => InteractiveChoiceCard(
+                          text: question.options[idx],
+                          isSelected: _selectedOption == idx,
+                          isCorrect: _showFeedback && _selectedOption == idx ? _isCurrentCorrect : null,
+                          onTap: _showFeedback ? () {} : () => setState(() => _selectedOption = idx),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (!_showFeedback)
+                Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 56,
+                    child: ElevatedButton(
+                      onPressed: _selectedOption != null ? _submitAnswer : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: DesignSystem.primary,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        disabledBackgroundColor: Colors.white.withValues(alpha: 0.05),
+                      ),
+                      child: const Text('CHECK ANSWER', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          if (_showFeedback)
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: FeedbackTray(
+                isCorrect: _isCurrentCorrect,
+                explanation: question.explanation ?? 'Great job on this one!',
+                onContinue: _nextQuestion,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
