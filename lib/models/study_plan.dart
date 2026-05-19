@@ -22,12 +22,39 @@ class StudyPlan {
   });
 
   factory StudyPlan.fromJson(Map<String, dynamic> json) {
+    final topicName = json['topics']?['name'] ?? 'Core Session';
+    final rawTitle = json['title'] as String?;
+    final rawDesc = json['description'] as String?;
+    final aiReason = json['ai_reason'] as String?;
+
+    String title = json['execution_order'] == 1 ? 'Theory: $topicName' : 'Practice: $topicName';
+    String description = 'Complete this daily milestone to build mastery.';
+
+    if (rawTitle != null && rawTitle.isNotEmpty) {
+      title = rawTitle;
+    }
+    if (rawDesc != null && rawDesc.isNotEmpty) {
+      description = rawDesc;
+    }
+
+    if (aiReason != null && aiReason.isNotEmpty) {
+      if (aiReason.startsWith('Title: ') && aiReason.contains(' | Description: ')) {
+        final parts = aiReason.split(' | Description: ');
+        if (parts.length >= 2) {
+          title = parts[0].substring(7);
+          description = parts.sublist(1).join(' | Description: ');
+        }
+      } else {
+        description = aiReason;
+      }
+    }
+
     return StudyPlan(
       id: json['id'],
       userId: json['user_id'],
       topicId: json['topic_id'],
-      title: json['title'],
-      description: json['description'] ?? '',
+      title: title,
+      description: description,
       scheduledDate: DateTime.parse(json['scheduled_date']),
       status: _parseStatus(json['status']),
       topicName: json['topics']?['name'],

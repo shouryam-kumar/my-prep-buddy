@@ -2,12 +2,130 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:exam_prep_os/theme/design_system.dart';
 import 'package:exam_prep_os/models/topic.dart';
+import 'package:exam_prep_os/models/question.dart';
+import 'package:exam_prep_os/services/supabase_service.dart';
+import 'package:provider/provider.dart';
 
-class RevisionScreen extends StatelessWidget {
+class RevisionScreen extends StatefulWidget {
   const RevisionScreen({super.key});
 
   @override
+  State<RevisionScreen> createState() => _RevisionScreenState();
+}
+
+class _RevisionScreenState extends State<RevisionScreen> {
+  bool _isLoading = true;
+  List<Question> _incorrectQuestions = [];
+  Map<String, List<Question>> _groupedMistakes = {};
+  
+  double _day1Memory = 0.95;
+  double _day3Memory = 0.75;
+  double _day7Memory = 0.45;
+  double _day15Memory = 0.15;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMistakesQueue();
+  }
+
+  Future<void> _loadMistakesQueue() async {
+    final service = context.read<SupabaseService>();
+    try {
+      final incorrect = await service.getIncorrectQuestions();
+      final stats = await service.getDashboardStats();
+      final totalSolved = (stats['solved'] as num?)?.toInt() ?? 0;
+      
+      // Dynamic memory timeline updates based on incorrect question ratio
+      if (totalSolved > 0 && incorrect.isNotEmpty) {
+        final errorRatio = incorrect.length / totalSolved;
+        if (mounted) {
+          setState(() {
+            _day1Memory = (0.95 - (errorRatio * 0.1)).clamp(0.4, 0.95);
+            _day3Memory = (0.75 - (errorRatio * 0.2)).clamp(0.3, 0.75);
+            _day7Memory = (0.45 - (errorRatio * 0.15)).clamp(0.2, 0.45);
+            _day15Memory = (0.15 - (errorRatio * 0.05)).clamp(0.05, 0.15);
+          });
+        }
+      }
+
+      // Group questions by subject matching tags
+      final Map<String, List<Question>> groups = {};
+      for (var q in incorrect) {
+        final subject = _getSubject(q);
+        groups.putIfAbsent(subject, () => []);
+        groups[subject]!.add(q);
+      }
+
+      if (mounted) {
+        setState(() {
+          _incorrectQuestions = incorrect;
+          _groupedMistakes = groups;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('ERROR loading mistakes queue: $e');
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  String _getSubject(Question q) {
+    if (q.tags.isEmpty) return 'General Studies';
+    final tags = q.tags.map((t) => t.toLowerCase()).toList();
+    if (tags.any((t) => t.contains('math') || t.contains('arithmetic') || t.contains('quant'))) {
+      return 'Quantitative Aptitude';
+    }
+    if (tags.any((t) => t.contains('english') || t.contains('vocabulary') || t.contains('grammar') || t.contains('spelling') || t.contains('reading'))) {
+      return 'Verbal Ability';
+    }
+    if (tags.any((t) => t.contains('reasoning') || t.contains('logic') || t.contains('syllogism') || t.contains('aptitude'))) {
+      return 'Logical Reasoning';
+    }
+    return 'General Studies';
+  }
+
+  IconData _getSubjectIcon(String subject) {
+    switch (subject) {
+      case 'Quantitative Aptitude':
+        return Icons.calculate;
+      case 'Logical Reasoning':
+        return Icons.psychology;
+      case 'Verbal Ability':
+        return Icons.translate;
+      default:
+        return Icons.rule_folder;
+    }
+  }
+
+  Color _getSubjectColor(String subject) {
+    switch (subject) {
+      case 'Quantitative Aptitude':
+        return DesignSystem.accent;
+      case 'Logical Reasoning':
+        return DesignSystem.warning;
+      case 'Verbal Ability':
+        return DesignSystem.primary;
+      default:
+        return Colors.white54;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const Scaffold(
+        backgroundColor: DesignSystem.background,
+        body: Center(child: CircularProgressIndicator(color: DesignSystem.primary)),
+      );
+    }
+
+    final hasRealMistakes = _incorrectQuestions.isNotEmpty;
+
     return Scaffold(
       backgroundColor: DesignSystem.background,
       appBar: AppBar(
@@ -15,99 +133,149 @@ class RevisionScreen extends StatelessWidget {
         backgroundColor: Colors.transparent,
         elevation: 0,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(DesignSystem.padding),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Retention Curve Header Visualization
-            Text(
-              'Memory Retention Timeline',
-              style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Optimizing review frequency via exponential forgetting algorithms.',
-              style: TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 12),
-            ),
-            const SizedBox(height: 16),
-            
-            // Custom timeline nodes stack
-            SizedBox(
-              height: 110,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
+      body: RefreshIndicator(
+        onRefresh: _loadMistakesQueue,
+        color: DesignSystem.primary,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(DesignSystem.padding),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Retention Curve Header Visualization
+              Text(
+                'Memory Retention Timeline',
+                style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Optimizing review frequency via exponential forgetting algorithms.',
+                style: TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 12),
+              ),
+              const SizedBox(height: 16),
+              
+              // Custom timeline nodes stack
+              SizedBox(
+                height: 110,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    _buildIntervalNode('Day 1', 'Immediate Decay', _day1Memory, DesignSystem.error, true),
+                    _buildIntervalNode('Day 3', 'Reinforcement', _day3Memory, DesignSystem.warning, true),
+                    _buildIntervalNode('Day 7', 'Stabilization', _day7Memory, DesignSystem.primary, false),
+                    _buildIntervalNode('Day 15', 'Long-Term Anchor', _day15Memory, DesignSystem.accent, false),
+                  ],
+                ),
+              ),
+              
+              const SizedBox(height: 32),
+              
+              // Active Revision Action Queue Header
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  _buildIntervalNode('Day 1', 'Immediate Decay', 0.95, DesignSystem.error, true),
-                  _buildIntervalNode('Day 3', 'Reinforcement', 0.75, DesignSystem.warning, true),
-                  _buildIntervalNode('Day 7', 'Stabilization', 0.45, DesignSystem.primary, false),
-                  _buildIntervalNode('Day 15', 'Long-Term Anchor', 0.15, DesignSystem.accent, false),
+                  Text(
+                    'Priority Review Sets',
+                    style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: hasRealMistakes ? DesignSystem.accent.withValues(alpha: 0.1) : Colors.white10,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: hasRealMistakes ? DesignSystem.accent.withValues(alpha: 0.3) : Colors.white12),
+                    ),
+                    child: Text(
+                      hasRealMistakes ? '${_groupedMistakes.length} Active Queues' : '0 Active Queues',
+                      style: TextStyle(color: hasRealMistakes ? DesignSystem.accent : Colors.white54, fontSize: 10, fontWeight: FontWeight.bold),
+                    ),
+                  ),
                 ],
               ),
-            ),
-            
-            const SizedBox(height: 32),
-            
-            // Active Revision Action Queue
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Priority Review Sets',
-                  style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
-                ),
+              const SizedBox(height: 16),
+              
+              if (hasRealMistakes) ...[
+                // Banner congratulating the dynamic retrieval
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  margin: const EdgeInsets.only(bottom: 16),
+                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: DesignSystem.accent.withValues(alpha: 0.1),
+                    color: DesignSystem.accent.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: DesignSystem.accent.withValues(alpha: 0.3)),
+                    border: Border.all(color: DesignSystem.accent.withValues(alpha: 0.2)),
                   ),
-                  child: const Text(
-                    '3 Active Queues',
-                    style: TextStyle(color: DesignSystem.accent, fontSize: 10, fontWeight: FontWeight.bold),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.auto_awesome, color: DesignSystem.accent, size: 18),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Conceptual Weakness Loop is live. These sets contain questions you answered incorrectly in practice cycles.',
+                          style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.3),
+                        ),
+                      ),
+                    ],
                   ),
+                ),
+                
+                // Dynamically grouped cards
+                ..._groupedMistakes.entries.map((entry) {
+                  final subject = entry.key;
+                  final list = entry.value;
+                  final color = _getSubjectColor(subject);
+                  final icon = _getSubjectIcon(subject);
+                  
+                  return _buildDispatchCard(
+                    context: context,
+                    subject: subject,
+                    title: '$subject Recovery Drill',
+                    subtitle: '${list.length} High-impact conceptual errors waiting to be cleared',
+                    progress: 0.0,
+                    icon: icon,
+                    badgeColor: color,
+                    targetTopic: Topic(id: 'remedy_${subject.toLowerCase().replaceAll(' ', '_')}', name: '$subject Remedy Drill', subject: subject),
+                    questions: list,
+                  );
+                }),
+              ] else ...[
+                // Rich, premium fallbacks to ensure welcoming onboarding experience and warmup templates
+                _buildDispatchCard(
+                  context: context,
+                  subject: 'Quantitative Aptitude',
+                  title: 'Arithmetic & Algebraic Warmup',
+                  subtitle: '15 High-yield conceptual checkpoints based on standard exam models',
+                  progress: 0.4,
+                  icon: Icons.calculate,
+                  badgeColor: DesignSystem.accent,
+                  targetTopic: Topic(id: 'quant_rev', name: 'Quant Mistakes Review', subject: 'Quantitative Aptitude'),
+                ),
+                
+                _buildDispatchCard(
+                  context: context,
+                  subject: 'Logical Reasoning',
+                  title: 'Deductive Sequences & Syllogisms',
+                  subtitle: '8 Classic logic drills calibrated against standard syllogism boundaries',
+                  progress: 0.7,
+                  icon: Icons.psychology,
+                  badgeColor: DesignSystem.warning,
+                  targetTopic: Topic(id: 'logic_rev', name: 'Logic Review Drills', subject: 'Logical Reasoning'),
+                ),
+                
+                _buildDispatchCard(
+                  context: context,
+                  subject: 'Core Fundamentals',
+                  title: 'Syntax Rules & Formula Identity Matrices',
+                  subtitle: 'Essential grammar structures and geometric formula guides',
+                  progress: 0.2,
+                  icon: Icons.rule_folder,
+                  badgeColor: DesignSystem.primary,
+                  targetTopic: Topic(id: 'formula_rev', name: 'Formula Identity Drills', subject: 'Fundamentals'),
                 ),
               ],
-            ),
-            const SizedBox(height: 16),
-            
-            // Highly customized review dispatch items
-            _buildDispatchCard(
-              context: context,
-              subject: 'Quantitative Aptitude',
-              title: 'Arithmetic & Algebraic Mistakes',
-              subtitle: '15 High-impact conceptual errors from Mock cycles',
-              progress: 0.4,
-              icon: Icons.calculate,
-              badgeColor: DesignSystem.accent,
-              targetTopic: Topic(id: 'quant_rev', name: 'Quant Mistakes Review', subject: 'Quantitative Aptitude'),
-            ),
-            
-            _buildDispatchCard(
-              context: context,
-              subject: 'Logical Reasoning',
-              title: 'Deductive Sequences & Syllogisms',
-              subtitle: '8 Flawed logic chains awaiting spatial review',
-              progress: 0.7,
-              icon: Icons.psychology,
-              badgeColor: DesignSystem.warning,
-              targetTopic: Topic(id: 'logic_rev', name: 'Logic Review Drills', subject: 'Logical Reasoning'),
-            ),
-            
-            _buildDispatchCard(
-              context: context,
-              subject: 'Core Fundamentals',
-              title: 'Syntax Rules & Formula Identity Matrices',
-              subtitle: 'Essential grammar structures and geometric formulas',
-              progress: 0.2,
-              icon: Icons.rule_folder,
-              badgeColor: DesignSystem.primary,
-              targetTopic: Topic(id: 'formula_rev', name: 'Formula Identity Drills', subject: 'Fundamentals'),
-            ),
-            
-            const SizedBox(height: DesignSystem.padding * 2),
-          ],
+              
+              const SizedBox(height: DesignSystem.padding * 2),
+            ],
+          ),
         ),
       ),
     );
@@ -186,14 +354,23 @@ class RevisionScreen extends StatelessWidget {
     required IconData icon,
     required Color badgeColor,
     required Topic targetTopic,
+    List<Question>? questions,
   }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       child: GlassCard(
         padding: const EdgeInsets.all(18),
         onTap: () {
-          // Trigger live recovery handoff directly to practice drill state
-          context.push('/practice/active', extra: targetTopic);
+          if (questions != null && questions.isNotEmpty) {
+            // Trigger dynamic recovery handoff directly to practice drill state with preloaded incorrect questions
+            context.push('/practice/active', extra: {
+              'topic': targetTopic,
+              'questions': questions,
+            });
+          } else {
+            // High-fidelity fallback practice launch
+            context.push('/practice/active', extra: targetTopic);
+          }
         },
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -212,8 +389,8 @@ class RevisionScreen extends StatelessWidget {
                   ],
                 ),
                 Text(
-                  '${(progress * 100).toInt()}% Reviewed',
-                  style: const TextStyle(color: Colors.white54, fontSize: 11),
+                  questions != null ? 'Remedy Loop' : '${(progress * 100).toInt()}% Reviewed',
+                  style: TextStyle(color: questions != null ? DesignSystem.accent : Colors.white54, fontSize: 11, fontWeight: questions != null ? FontWeight.bold : FontWeight.normal),
                 ),
               ],
             ),

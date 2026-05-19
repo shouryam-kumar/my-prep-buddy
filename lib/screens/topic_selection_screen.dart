@@ -37,6 +37,7 @@ class _TopicSelectionScreenState extends State<TopicSelectionScreen> {
   Future<void> _loadSubjects() async {
     final service = context.read<SupabaseService>();
     List<Topic> subjects = await service.getSubjects();
+    if (!mounted) return;
     
     // DUMMY FALLBACK DATA FOR LEVEL 1
     if (subjects.isEmpty) {
@@ -53,13 +54,12 @@ class _TopicSelectionScreenState extends State<TopicSelectionScreen> {
     });
 
     final performance = await service.getPerformanceForTopics(subjects.map((s) => s.id).toList());
+    if (!mounted) return;
     
-    if (mounted) {
-      setState(() {
-        _performanceMap.addAll(performance);
-        _isLoading = false;
-      });
-    }
+    setState(() {
+      _performanceMap.addAll(performance);
+      _isLoading = false;
+    });
   }
 
   Future<void> _loadTopics(Topic subject) async {
@@ -74,6 +74,7 @@ class _TopicSelectionScreenState extends State<TopicSelectionScreen> {
     } catch (e) {
       debugPrint('Supabase topic fetch error: $e');
     }
+    if (!mounted) return;
     
     // DUMMY FALLBACK DATA FOR LEVEL 2
     if (topics.isEmpty) {
@@ -102,13 +103,12 @@ class _TopicSelectionScreenState extends State<TopicSelectionScreen> {
     });
 
     final performance = await service.getPerformanceForTopics(topics.map((t) => t.id).toList());
+    if (!mounted) return;
 
-    if (mounted) {
-      setState(() {
-        _performanceMap.addAll(performance);
-        _isLoading = false;
-      });
-    }
+    setState(() {
+      _performanceMap.addAll(performance);
+      _isLoading = false;
+    });
   }
 
   Future<void> _loadSubtopics(Topic topic) async {
@@ -123,6 +123,7 @@ class _TopicSelectionScreenState extends State<TopicSelectionScreen> {
     } catch (e) {
       debugPrint('Supabase subtopic fetch error: $e');
     }
+    if (!mounted) return;
     
     // DUMMY FALLBACK DATA FOR LEVEL 3
     if (subtopics.isEmpty) {
@@ -154,13 +155,12 @@ class _TopicSelectionScreenState extends State<TopicSelectionScreen> {
     });
 
     final performance = await service.getPerformanceForTopics(subtopics.map((s) => s.id).toList());
+    if (!mounted) return;
 
-    if (mounted) {
-      setState(() {
-        _performanceMap.addAll(performance);
-        _isLoading = false;
-      });
-    }
+    setState(() {
+      _performanceMap.addAll(performance);
+      _isLoading = false;
+    });
   }
 
   /// Refresh performance from the local cache without requiring a DB call
@@ -280,7 +280,12 @@ class _TopicSelectionScreenState extends State<TopicSelectionScreen> {
   }
 
   Widget _buildTopicCard(Topic topic, {required VoidCallback onTap, IconData? icon, bool isSubtopic = false}) {
-    final accuracy = _performanceMap[topic.id];
+    final rawAccuracy = _performanceMap[topic.id];
+    final attempts = _performanceMap['${topic.id}-attempts'] ?? 0.0;
+    
+    // Only display accuracy if they have actively practiced the topic in drills (attempts > 0)
+    final accuracy = (rawAccuracy != null && attempts > 0) ? rawAccuracy : null;
+    
     final learningProgress = _performanceMap['${topic.id}-learned'] ?? 0.0;
     final isLearned = learningProgress >= 1.0;
 

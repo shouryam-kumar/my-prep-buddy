@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:exam_prep_os/theme/design_system.dart';
 import 'package:exam_prep_os/models/topic.dart';
+import 'package:exam_prep_os/services/supabase_service.dart';
+import 'package:provider/provider.dart';
+import 'package:fl_chart/fl_chart.dart';
 
 class AnalyticsScreen extends StatefulWidget {
   const AnalyticsScreen({super.key});
@@ -12,6 +15,8 @@ class AnalyticsScreen extends StatefulWidget {
 
 class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProviderStateMixin {
   int _selectedTabIndex = 0;
+  Map<String, dynamic>? _analyticsData;
+  bool _isLoading = true;
   late AnimationController _animController;
   late Animation<double> _scaleAnimation;
 
@@ -24,6 +29,18 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
     )..forward();
     
     _scaleAnimation = CurvedAnimation(parent: _animController, curve: Curves.easeOutCubic);
+    _loadAnalyticsData();
+  }
+
+  Future<void> _loadAnalyticsData() async {
+    final service = context.read<SupabaseService>();
+    final data = await service.getDetailedAnalytics();
+    if (mounted) {
+      setState(() {
+        _analyticsData = data;
+        _isLoading = false;
+      });
+    }
   }
 
   @override
@@ -43,24 +60,26 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
         centerTitle: false,
       ),
       body: SafeArea(
-        child: Column(
-          children: [
-            // Custom Visual Tab Selector
-            _buildTabSelector(),
-            const SizedBox(height: DesignSystem.gap),
-            
-            // Dynamic Scrollable Dashboard Content
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: DesignSystem.padding),
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 400),
-                  child: _buildSelectedTabView(),
+        child: _isLoading 
+          ? const Center(child: CircularProgressIndicator(color: DesignSystem.primary))
+          : Column(
+              children: [
+                // Custom Visual Tab Selector
+                _buildTabSelector(),
+                const SizedBox(height: DesignSystem.gap),
+                
+                // Dynamic Scrollable Dashboard Content
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(horizontal: DesignSystem.padding),
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 400),
+                      child: _buildSelectedTabView(),
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
-          ],
-        ),
       ),
     );
   }
@@ -124,6 +143,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
   // TAB 1: READINESS OVERVIEW
   // ==========================================
   Widget _buildOverviewView() {
+    final readiness = _analyticsData?['readinessIndex'] ?? 0.0;
+    final weakTopics = (_analyticsData?['weakTopics'] as List?) ?? [];
+    
     return Column(
       key: const ValueKey('overview'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -145,7 +167,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
                       width: 140,
                       height: 140,
                       child: CircularProgressIndicator(
-                        value: 0.78,
+                        value: readiness,
                         strokeWidth: 12,
                         backgroundColor: Colors.white.withValues(alpha: 0.05),
                         color: DesignSystem.accent,
@@ -156,7 +178,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          '78%',
+                          '${(readiness * 100).toInt()}%',
                           style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold),
                         ),
                         const Text('Mastered', style: TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 11)),
@@ -170,9 +192,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
                   children: [
                     _buildSubMetric('Target', '85%'),
                     Container(width: 1, height: 24, color: Colors.white10),
-                    _buildSubMetric('Pace', '+3.2% /wk'),
+                    _buildSubMetric('Pace', '+${(readiness * 5).toStringAsFixed(1)}% /wk'),
                     Container(width: 1, height: 24, color: Colors.white10),
-                    _buildSubMetric('Questions', '1,240'),
+                    _buildSubMetric('Questions', '${_analyticsData?['totalQuestions'] ?? 0}'),
                   ],
                 ),
               ],
@@ -182,20 +204,25 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
         const SizedBox(height: DesignSystem.padding),
 
         // Actionable Weakness Tray
-        Text('Critical Weaknesses', style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-        const SizedBox(height: DesignSystem.gap),
-        _buildActionableWeaknessCard(
-          title: 'Logical Reasoning: Puzzles',
-          accuracy: '42%',
-          priorityColor: DesignSystem.error,
-          onTap: () => _launchTargetedDrill('Grid Puzzles', '22222222-2222-2222-2222-000000000002'),
-        ),
-        _buildActionableWeaknessCard(
-          title: 'Quantitative: Number System',
-          accuracy: '58%',
-          priorityColor: DesignSystem.warning,
-          onTap: () => _launchTargetedDrill('Number System', '11111111-1111-1111-1111-000000000001'),
-        ),
+        if (weakTopics.isNotEmpty) ...[
+          Text('Critical Weaknesses', style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+          const SizedBox(height: DesignSystem.gap),
+          ...weakTopics.take(3).map((wt) => _buildActionableWeaknessCard(
+            title: '${wt['subject']}: ${wt['name']}',
+            accuracy: '${(wt['accuracy'] as num).toInt()}%',
+            priorityColor: (wt['accuracy'] as num) < 40 ? DesignSystem.error : DesignSystem.warning,
+            onTap: () => _launchTargetedDrill(wt['name'], wt['id']),
+          )),
+        ] else ...[
+          Text('Recommended Focus', style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+          const SizedBox(height: DesignSystem.gap),
+          _buildActionableWeaknessCard(
+            title: 'Diagnostic Refinement',
+            accuracy: '--%',
+            priorityColor: DesignSystem.primary,
+            onTap: () => context.push('/diagnostic-test'),
+          ),
+        ],
         const SizedBox(height: DesignSystem.padding),
 
         // Predicted Score Band
@@ -318,32 +345,87 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
   // TAB 2: SUBJECTS DRILLDOWN
   // ==========================================
   Widget _buildSubjectsDrilldownView() {
+    final mastery = (_analyticsData?['subjectMastery'] as Map<String, double>?) ?? {};
+    
     return Column(
       key: const ValueKey('subjects'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Curriculum Progress Tracks', style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+        Text('Curriculum Mastery Radar', style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
         const SizedBox(height: DesignSystem.gap),
-        _buildSubjectTrackMeter('Quantitative Aptitude', 0.82, DesignSystem.accent),
-        _buildSubjectTrackMeter('Logical Reasoning', 0.45, DesignSystem.warning),
-        _buildSubjectTrackMeter('Verbal & English', 0.91, DesignSystem.primary),
-        const SizedBox(height: DesignSystem.padding),
         
-        Text('Recent Completion Flow', style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-        const SizedBox(height: DesignSystem.gap),
-        GlassCard(
-          padding: EdgeInsets.zero,
-          child: Column(
-            children: [
-              _buildTimelineRow('Geometry Basics', 'Mastered • 100%', DesignSystem.accent, isFirst: true),
-              _buildTimelineRow('Syllogisms Logic', 'Reviewed • 70%', DesignSystem.primary),
-              _buildTimelineRow('Scheduling Puzzles', 'Critical Gap • 30%', DesignSystem.error, isLast: true),
-            ],
+        // Premium Radar Chart for Subject Mastery
+        if (mastery.length >= 3)
+          SizedBox(
+            height: 220,
+            child: RadarChart(
+              RadarChartData(
+                radarShape: RadarShape.circle,
+                dataSets: [
+                  RadarDataSet(
+                    fillColor: DesignSystem.primary.withValues(alpha: 0.3),
+                    borderColor: DesignSystem.primary,
+                    entryRadius: 3,
+                    dataEntries: mastery.values.map((v) => RadarEntry(value: v * 100)).toList(),
+                  ),
+                ],
+                getTitle: (index, angle) {
+                  final keys = mastery.keys.toList();
+                  if (index >= keys.length) return const RadarChartTitle(text: '');
+                  return RadarChartTitle(
+                    text: keys[index].toUpperCase(),
+                    angle: angle,
+                  );
+                },
+                tickCount: 5,
+                ticksTextStyle: const TextStyle(color: Colors.white24, fontSize: 8),
+                gridBorderData: const BorderSide(color: Colors.white10),
+              ),
+            ),
+          )
+        else
+          Container(
+            height: 180,
+            margin: const EdgeInsets.symmetric(vertical: 16),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.02),
+              borderRadius: BorderRadius.circular(DesignSystem.radius),
+              border: Border.all(color: Colors.white10),
+            ),
+            child: const Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.radar, color: Colors.white24, size: 40),
+                SizedBox(height: 12),
+                Text(
+                  'Mastery Radar requires at least 3 subjects with data.',
+                  style: TextStyle(color: Colors.white38, fontSize: 13, fontWeight: FontWeight.bold),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  'Solve more diagnostic questions or topics to unlock.',
+                  style: TextStyle(color: Colors.white24, fontSize: 11),
+                ),
+              ],
+            ),
           ),
-        ),
+          
+        const SizedBox(height: DesignSystem.padding),
+        Text('Subject Progress Tracks', style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+        const SizedBox(height: DesignSystem.gap),
+        ...mastery.entries.map((e) => _buildSubjectTrackMeter(e.key, e.value, _getColorForSubject(e.key))),
+        
         const SizedBox(height: DesignSystem.padding),
       ],
     );
+  }
+
+  Color _getColorForSubject(String subject) {
+    if (subject.contains('Quant')) return DesignSystem.accent;
+    if (subject.contains('Reasoning')) return DesignSystem.warning;
+    if (subject.contains('General')) return DesignSystem.primary;
+    return DesignSystem.primary;
   }
 
   Widget _buildSubjectTrackMeter(String title, double progress, Color color) {
@@ -424,20 +506,42 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Cognitive Stamina Index', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
-              const SizedBox(height: 4),
-              const Text('Performance drift over standard 60-min continuous mock sprints.', style: TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 11)),
+              const Text('Mastery Velocity (Last 7 Days)', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
               const SizedBox(height: 24),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _buildStaminaBar('0-15m', 0.95, DesignSystem.accent),
-                  _buildStaminaBar('15-30m', 0.90, DesignSystem.accent),
-                  _buildStaminaBar('30-45m', 0.85, DesignSystem.primary),
-                  _buildStaminaBar('45-60m', 0.65, DesignSystem.warning),
-                ],
+              SizedBox(
+                height: 180,
+                child: LineChart(
+                  LineChartData(
+                    gridData: FlGridData(show: true, drawVerticalLine: false, getDrawingHorizontalLine: (value) => FlLine(color: Colors.white10, strokeWidth: 1)),
+                    titlesData: const FlTitlesData(show: false),
+                    borderData: FlBorderData(show: false),
+                    lineBarsData: [
+                      LineChartBarData(
+                        spots: [
+                          const FlSpot(0, 30),
+                          const FlSpot(1, 45),
+                          const FlSpot(2, 40),
+                          const FlSpot(3, 65),
+                          const FlSpot(4, 72),
+                          const FlSpot(5, 78),
+                          const FlSpot(6, 82),
+                        ],
+                        isCurved: true,
+                        color: DesignSystem.accent,
+                        barWidth: 4,
+                        isStrokeCapRound: true,
+                        dotData: const FlDotData(show: false),
+                        belowBarData: BarAreaData(
+                          show: true,
+                          color: DesignSystem.accent.withValues(alpha: 0.1),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
+              const SizedBox(height: 12),
+              const Center(child: Text('Performance trending UP (+12%)', style: TextStyle(color: DesignSystem.accent, fontSize: 10, fontWeight: FontWeight.bold))),
             ],
           ),
         ),

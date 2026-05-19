@@ -39,6 +39,10 @@ class _QuestionPracticeScreenState extends State<QuestionPracticeScreen> {
 
   void _startTimer() {
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
       setState(() {
         if (_timeRemaining > 0) {
           _timeRemaining--;

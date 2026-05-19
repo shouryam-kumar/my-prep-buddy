@@ -14,6 +14,7 @@ class ProfileSetupScreen extends StatefulWidget {
 class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   String? _selectedExam;
   double _studyHours = 4.0;
+  final TextEditingController _nameController = TextEditingController();
 
   final List<Map<String, dynamic>> _exams = [
     {'name': 'SSC CGL', 'icon': Icons.account_balance, 'badge': 'Highly Popular', 'color': DesignSystem.accent},
@@ -22,6 +23,12 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     {'name': 'CAT', 'icon': Icons.business_center, 'badge': 'Management', 'color': DesignSystem.accent},
     {'name': 'GATE', 'icon': Icons.engineering, 'badge': 'Technical', 'color': DesignSystem.primary},
   ];
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -44,15 +51,62 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                   children: [
                     const SizedBox(height: 12),
                     Text(
-                      'Select Your Mission Goal',
+                      'Welcome to PrepBuddy',
                       style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Let\'s customize your adaptive practice experience.',
+                      style: TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 12),
+                    ),
+                    const SizedBox(height: 20),
+
+                    // Name input card
+                    Text(
+                      'What should we call you?',
+                      style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _nameController,
+                      style: const TextStyle(color: Colors.white),
+                      textCapitalization: TextCapitalization.words,
+                      decoration: InputDecoration(
+                        filled: true,
+                        fillColor: Colors.white.withValues(alpha: 0.03),
+                        hintText: 'Enter your full name',
+                        hintStyle: const TextStyle(color: Colors.white24),
+                        prefixIcon: const Icon(Icons.person, color: DesignSystem.primary),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide.none,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.05)),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: const BorderSide(color: DesignSystem.primary, width: 1.5),
+                        ),
+                      ),
+                      onChanged: (val) {
+                        setState(() {}); // Rebuild button disabled state
+                      },
+                    ),
+                    const SizedBox(height: 28),
+
+                    Text(
+                      'Select Your Mission Goal',
+                      style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 4),
                     const Text(
                       'Choose your primary competitive focus to calibrate internal algorithms.',
                       style: TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 12),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 16),
 
                     // Dynamic Target Options Matrix
                     ..._exams.map((exam) => _buildExamCard(exam)),
@@ -62,7 +116,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                     // Daily study commitment dashboard
                     Text(
                       'Daily Training Commitment',
-                      style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                      style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 12),
                     GlassCard(
@@ -136,12 +190,13 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
               child: SizedBox(
                 height: 56,
                 child: ElevatedButton(
-                  onPressed: _selectedExam != null ? () async {
+                  onPressed: (_selectedExam != null && _nameController.text.trim().isNotEmpty) ? () async {
                     final service = context.read<SupabaseService>();
                     final navigator = GoRouter.of(context);
                     await service.updateProfileSetup(
                       exam: _selectedExam!,
                       hours: _studyHours.toInt(),
+                      fullName: _nameController.text.trim(),
                     );
                     if (mounted) navigator.go('/diagnostic-test');
                   } : null,

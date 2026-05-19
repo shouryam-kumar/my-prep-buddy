@@ -199,6 +199,7 @@ class _ActivePracticeScreenState extends State<ActivePracticeScreen> {
           correctCount: _correctCount,
           totalCount: _questions!.length,
         );
+        await service.completeTodayStudyPlan(widget.topic.id, executionOrder: 2);
       } catch (e) {
         debugPrint('Failed to save session performance: $e');
       }

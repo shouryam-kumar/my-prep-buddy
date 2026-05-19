@@ -31,6 +31,8 @@ import 'package:exam_prep_os/screens/session_summary_screen.dart';
 import 'package:exam_prep_os/models/topic.dart';
 import 'package:exam_prep_os/models/question.dart';
 
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
 final GlobalKey<NavigatorState> _homeNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'home');
 final GlobalKey<NavigatorState> _plannerNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'planner');
@@ -40,10 +42,8 @@ final GlobalKey<NavigatorState> _analyticsNavigatorKey = GlobalKey<NavigatorStat
 
 final GoRouter appRouter = GoRouter(
   navigatorKey: _rootNavigatorKey,
-  initialLocation: '/home', // BYPASS: Start directly at home
-  redirect: (context, state) {
-    // BYPASS: Authentication disabled for internal development
-    /*
+  initialLocation: '/auth',
+  redirect: (context, state) async {
     final session = Supabase.instance.client.auth.currentSession;
     final isLoggingIn = state.matchedLocation == '/auth' || state.matchedLocation == '/onboarding';
 
@@ -51,10 +51,47 @@ final GoRouter appRouter = GoRouter(
       return '/auth';
     }
     
-    if (session != null && isLoggingIn) {
-      return '/home';
+    if (session != null) {
+      final isOnboardingScreen = state.matchedLocation == '/profile-setup' ||
+          state.matchedLocation == '/generating-plan' ||
+          state.matchedLocation == '/diagnostic-test' ||
+          state.matchedLocation == '/onboarding';
+
+      if (!isOnboardingScreen && state.matchedLocation != '/auth') {
+        try {
+          final response = await Supabase.instance.client
+              .from('profiles')
+              .select('onboarding_completed')
+              .eq('id', session.user.id)
+              .maybeSingle();
+
+          if (response == null || response['onboarding_completed'] != true) {
+            return '/profile-setup';
+          }
+        } catch (e, stack) {
+          debugPrint('ERROR in router onboarding redirect: $e\n$stack');
+          // In case of network error, do not force them to onboarding. Allow them to stay on the current page.
+          return null;
+        }
+      } else if (isLoggingIn) {
+        try {
+          final response = await Supabase.instance.client
+              .from('profiles')
+              .select('onboarding_completed')
+              .eq('id', session.user.id)
+              .maybeSingle();
+
+          if (response == null || response['onboarding_completed'] != true) {
+            return '/profile-setup';
+          }
+        } catch (e, stack) {
+          debugPrint('ERROR in router loggingIn redirect: $e\n$stack');
+          // In case of network/offline startup error, assume they are done and send to home so offline mode / caching works.
+          return '/home';
+        }
+        return '/home';
+      }
     }
-    */
     return null;
   },
   routes: [

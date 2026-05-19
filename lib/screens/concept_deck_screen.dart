@@ -51,6 +51,10 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
     if (topicId != null && topicId.isNotEmpty) {
       final remoteData = await service.fetchDeckContent(topicId, topicName: widget.topic?.name);
       if (remoteData.isNotEmpty) {
+        // Fetch current progress to resume from last card
+        final perfMap = await service.getPerformanceForTopics([topicId]);
+        final progress = perfMap['$topicId-learned'] ?? 0.0;
+
         if (mounted) {
           setState(() {
             _deckCards = remoteData.map((row) => {
@@ -65,6 +69,15 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
               'imageUrl': row['image_url'],
               'deepDive': row['deep_dive_text'] ?? '',
             }).toList();
+            
+            // Resume logic: jump to the card corresponding to the current progress
+            if (progress > 0 && progress < 1.0) {
+              _currentIndex = (progress * _deckCards.length).floor();
+              if (_currentIndex >= _deckCards.length) {
+                _currentIndex = _deckCards.length - 1;
+              }
+            }
+            
             _isLoading = false;
             _resetCardInteractions();
           });
@@ -343,6 +356,10 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
         _resetCardInteractions();
       });
     } else {
+      if (widget.topic != null) {
+        final service = context.read<SupabaseService>();
+        service.completeTodayStudyPlan(widget.topic!.id, executionOrder: 1);
+      }
       setState(() {
         _showSuccessOverlay = true;
       });

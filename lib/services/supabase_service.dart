@@ -8,6 +8,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
+import 'package:intl/intl.dart';
 
 class SupabaseService {
   final SupabaseClient _client = Supabase.instance.client;
@@ -15,6 +16,7 @@ class SupabaseService {
   // Local cache for optimistic updates
   final Map<String, double> _performanceCache = {};
   Map<String, double> get performanceCache => _performanceCache;
+  String? _cachedUserId;
 
   /// Returns a snapshot of the local performance cache for instant UI reads
   Map<String, double> getCachedPerformance() => Map<String, double>.from(_performanceCache);
@@ -26,6 +28,17 @@ class SupabaseService {
   Future<void> _loadCache() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      _cachedUserId = prefs.getString('cached_user_id');
+      
+      final currentId = _client.auth.currentUser?.id;
+      if (currentId != null && _cachedUserId != currentId) {
+        _performanceCache.clear();
+        await prefs.remove('performance_cache');
+        _cachedUserId = currentId;
+        await prefs.setString('cached_user_id', currentId);
+        return;
+      }
+
       final cacheStr = prefs.getString('performance_cache');
       if (cacheStr != null) {
         final Map<String, dynamic> decoded = json.decode(cacheStr);
@@ -90,6 +103,29 @@ class SupabaseService {
 
   Future<void> signOut() async {
     await _client.auth.signOut();
+    _performanceCache.clear();
+    _cachedUserId = null;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('performance_cache');
+      await prefs.remove('cached_user_id');
+    } catch (e) {
+      debugPrint('ERROR clearing cache on sign out: $e');
+    }
+  }
+
+  Future<void> signInWithPhone(String phone) async {
+    await _client.auth.signInWithOtp(
+      phone: phone,
+    );
+  }
+
+  Future<AuthResponse> verifyPhoneOTP({required String phone, required String token}) async {
+    return await _client.auth.verifyOTP(
+      type: OtpType.sms,
+      phone: phone,
+      token: token,
+    );
   }
 
   Future<AuthResponse> signInWithGoogle() async {
@@ -219,6 +255,7 @@ class SupabaseService {
     try {
       final userId = effectiveUserId;
 
+      // 1. Fetch solved questions
       final response = await _client
           .from('user_topic_performance')
           .select('total_attempts, correct_attempts')
@@ -236,10 +273,34 @@ class SupabaseService {
 
       double accuracy = totalSolved > 0 ? (totalCorrect / totalSolved) * 100 : 0;
 
+      // 2. Fetch current streak from user_streaks
+      int streak = 0;
+      try {
+        final streakRes = await _client
+            .from('user_streaks')
+            .select('current_streak')
+            .eq('user_id', userId)
+            .maybeSingle();
+        if (streakRes != null) {
+          streak = (streakRes['current_streak'] as num).toInt();
+        }
+      } catch (_) {}
+
+      // 3. Fetch count of completed mock tests
+      int mockTestsCount = 0;
+      try {
+        final testsRes = await _client
+            .from('tests')
+            .select('id')
+            .eq('user_id', userId);
+        mockTestsCount = (testsRes as List).length;
+      } catch (_) {}
+
       return {
         'accuracy': accuracy.toStringAsFixed(1),
         'solved': totalSolved,
-        'streak': 1,
+        'streak': streak,
+        'mockTestsCount': mockTestsCount,
       };
     } catch (e) {
       debugPrint('ERROR in getDashboardStats: $e');
@@ -247,6 +308,134 @@ class SupabaseService {
         'accuracy': '0.0',
         'solved': 0,
         'streak': 0,
+        'mockTestsCount': 0,
+      };
+    }
+  }
+
+  /// Fetch top profiles for the global leaderboard
+  Future<List<Profile>> getLeaderboardProfiles() async {
+    try {
+      final response = await _client
+          .from('profiles')
+          .select()
+          .order('total_xp', ascending: false)
+          .limit(20);
+      
+      return (response as List).map((row) => Profile.fromJson(row)).toList();
+    } catch (e) {
+      debugPrint('ERROR in getLeaderboardProfiles: $e');
+      return [];
+    }
+  }
+
+  /// Fetch actual incorrect questions solved by the current user to build dynamic revision queue
+  Future<List<Question>> getIncorrectQuestions() async {
+    try {
+      final userId = effectiveUserId;
+      final response = await _client
+          .from('user_attempts')
+          .select('question_id')
+          .eq('user_id', userId)
+          .eq('is_correct', false)
+          .limit(40);
+      
+      if ((response as List).isEmpty) return [];
+      
+      final questionIds = (response as List)
+          .map((item) => item['question_id'] as String)
+          .toSet()
+          .toList();
+      
+      if (questionIds.isEmpty) return [];
+      
+      final questionsResponse = await _client
+          .from('questions')
+          .select()
+          .inFilter('id', questionIds);
+      
+      return (questionsResponse as List)
+          .map((json) => Question.fromJson(json))
+          .toList();
+    } catch (e) {
+      debugPrint('ERROR in getIncorrectQuestions: $e');
+      return [];
+    }
+  }
+
+  /// Fetch comprehensive analytics data for the dashboard
+  Future<Map<String, dynamic>> getDetailedAnalytics() async {
+    final userId = effectiveUserId;
+    try {
+      // 1. Get all performance records
+      final response = await _client
+          .from('user_topic_performance')
+          .select('accuracy, learning_progress, topic_id, topics(name, subject, parent_id)')
+          .eq('user_id', userId);
+      
+      if ((response as List).isEmpty) {
+        return {
+          'readinessIndex': 0.0,
+          'subjectMastery': {},
+          'weakTopics': [],
+          'recentProgress': [],
+        };
+      }
+
+      final data = response as List;
+      
+      // 2. Calculate readiness (average of learning_progress for root topics)
+      double totalProgress = 0;
+      int rootCount = 0;
+      final Map<String, List<double>> subjectScores = {};
+      final List<Map<String, dynamic>> weakTopics = [];
+
+      for (var item in data) {
+        final topic = item['topics'] as Map<String, dynamic>;
+        final accuracy = (item['accuracy'] as num).toDouble();
+        final progress = (item['learning_progress'] as num).toDouble();
+        
+        // Subject-wise grouping
+        final sub = topic['subject'] as String? ?? 'General';
+        subjectScores.putIfAbsent(sub, () => []).add(progress);
+
+        // Identify weak topics (accuracy < 60% and has attempts)
+        if (accuracy < 60 && accuracy > 0) {
+          weakTopics.add({
+            'id': item['topic_id'],
+            'name': topic['name'],
+            'accuracy': accuracy,
+            'subject': sub,
+          });
+        }
+
+        if (topic['parent_id'] == null) {
+          totalProgress += progress;
+          rootCount++;
+        }
+      }
+
+      final readinessIndex = rootCount > 0 ? totalProgress / rootCount : 0.0;
+      
+      // Average subject mastery
+      final Map<String, double> subjectMastery = {};
+      subjectScores.forEach((key, scores) {
+        subjectMastery[key] = scores.reduce((a, b) => a + b) / scores.length;
+      });
+
+      return {
+        'readinessIndex': readinessIndex,
+        'subjectMastery': subjectMastery,
+        'weakTopics': weakTopics..sort((a, b) => (a['accuracy'] as num).compareTo(b['accuracy'] as num)),
+        'totalQuestions': rootCount * 50, // Simulated scale
+      };
+    } catch (e) {
+      debugPrint('Error in getDetailedAnalytics: $e');
+      return {
+        'readinessIndex': 0.0,
+        'subjectMastery': {},
+        'weakTopics': [],
+        'recentProgress': [],
       };
     }
   }
@@ -313,7 +502,178 @@ class SupabaseService {
   Future<void> updatePlanStatus(String planId, PlanStatus status) async {
     await _client.from('study_plans').update({
       'status': status.name,
+      'completed_at': status == PlanStatus.completed ? DateTime.now().toIso8601String() : null,
     }).eq('id', planId);
+  }
+
+  /// Automatically find and complete today's pending study plan for a given topic and type
+  Future<void> completeTodayStudyPlan(String topicId, {required int executionOrder}) async {
+    try {
+      final userId = effectiveUserId;
+      final todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
+      
+      final response = await _client
+          .from('study_plans')
+          .select('id')
+          .eq('user_id', userId)
+          .eq('topic_id', topicId)
+          .eq('scheduled_date', todayStr)
+          .eq('execution_order', executionOrder)
+          .eq('status', 'pending');
+
+      if ((response as List).isNotEmpty) {
+        final planId = response.first['id'] as String;
+        await updatePlanStatus(planId, PlanStatus.completed);
+        debugPrint('DEBUG: Auto-completed today\'s study plan task ($planId) for topic $topicId (order: $executionOrder).');
+      }
+    } catch (e) {
+      debugPrint('ERROR auto-completing today\'s study plan: $e');
+    }
+  }
+
+  /// Generate personalized 7-day study plans based on weakest subjects/topics
+  Future<void> generateDailyStudyPlans() async {
+    final userId = effectiveUserId;
+    try {
+      // 1. Fetch active leaf topics (topics with parent_id)
+      final topicsRes = await _client
+          .from('topics')
+          .select()
+          .not('parent_id', 'is', null)
+          .eq('is_active', true);
+      
+      final List<Map<String, dynamic>> leafTopics = List<Map<String, dynamic>>.from(topicsRes as List);
+      
+      if (leafTopics.isEmpty) {
+        debugPrint('DEBUG: No leaf topics found in DB. Skipping automated study plan generation.');
+        return;
+      }
+
+      // 2. Fetch current performance for prioritization
+      final perfRes = await _client
+          .from('user_topic_performance')
+          .select('topic_id, accuracy')
+          .eq('user_id', userId);
+      
+      final Map<String, double> accuracyMap = {};
+      for (var p in (perfRes as List)) {
+        accuracyMap[p['topic_id'] as String] = (p['accuracy'] as num).toDouble();
+      }
+
+      // 3. Prioritize: Lowest accuracy first, followed by unattempted ones
+      leafTopics.sort((a, b) {
+        final aId = a['id'] as String;
+        final bId = b['id'] as String;
+        final aAcc = accuracyMap[aId] ?? -1.0;
+        final bAcc = accuracyMap[bId] ?? -1.0;
+
+        if (aAcc != bAcc) {
+          return aAcc.compareTo(bAcc); // -1.0 (unattempted) will be first
+        }
+        return 0;
+      });
+
+      // 4. Generate morning (Theory) & evening (Practice) tasks for the next 7 days
+      final List<Map<String, dynamic>> plansToInsert = [];
+      final now = DateTime.now();
+
+      for (int i = 0; i < 7; i++) {
+        final date = now.add(Duration(days: i));
+        final dateStr = DateFormat('yyyy-MM-dd').format(date);
+        
+        final topic = leafTopics[i % leafTopics.length];
+        final topicId = topic['id'] as String;
+        final topicName = topic['name'] as String;
+
+        // Morning Theory Milestone (Concept Cards)
+        plansToInsert.add({
+          'user_id': userId,
+          'topic_id': topicId,
+          'scheduled_date': dateStr,
+          'status': 'pending',
+          'priority': 3,
+          'execution_order': 1,
+          'estimated_time_minutes': 20,
+          'generated_by': 'ai_v1',
+          'ai_reason': 'Title: Theory: $topicName | Description: Flip through interactive cards to build foundational memory structures on $topicName.',
+        });
+
+        // Evening Practice Milestone (Drills)
+        plansToInsert.add({
+          'user_id': userId,
+          'topic_id': topicId,
+          'scheduled_date': dateStr,
+          'status': 'pending',
+          'priority': 3,
+          'execution_order': 2,
+          'estimated_time_minutes': 30,
+          'generated_by': 'ai_v1',
+          'ai_reason': 'Title: Practice: $topicName | Description: Test your operational limits and solve dynamic practice questions on $topicName.',
+        });
+      }
+
+      // 5. Upsert plans into database
+      await _client.from('study_plans').upsert(
+        plansToInsert,
+        onConflict: 'user_id,topic_id,scheduled_date',
+      );
+      debugPrint('DEBUG: Automated Study Scheduler created/updated 14 daily plans.');
+    } catch (e, stackTrace) {
+      debugPrint('ERROR generating automated study plans: $e\n$stackTrace');
+      rethrow;
+    }
+  }
+
+  /// Fetch all active leaf topics (topics with a parent)
+  Future<List<Topic>> getLeafTopics() async {
+    try {
+      final response = await _client
+          .from('topics')
+          .select()
+          .not('parent_id', 'is', null)
+          .eq('is_active', true);
+      return (response as List).map((json) => Topic.fromJson(json)).toList();
+    } catch (e) {
+      debugPrint('ERROR in getLeafTopics: $e');
+      return [];
+    }
+  }
+
+  /// Create a custom study plan task
+  Future<void> createStudyPlan({
+    required String topicId,
+    required DateTime date,
+    required String title,
+    required String description,
+    int estimatedTime = 30,
+    int executionOrder = 1,
+  }) async {
+    final userId = effectiveUserId;
+    final resolvedId = await _resolveTopicId(topicId);
+    final dateStr = DateFormat('yyyy-MM-dd').format(date);
+    final structuredReason = 'Title: $title | Description: $description';
+
+    await _client.from('study_plans').insert({
+      'user_id': userId,
+      'topic_id': resolvedId,
+      'scheduled_date': dateStr,
+      'status': 'pending',
+      'priority': 3,
+      'execution_order': executionOrder,
+      'estimated_time_minutes': estimatedTime,
+      'generated_by': 'user',
+      'ai_reason': structuredReason,
+    });
+  }
+
+  /// Delete a scheduled study plan task
+  Future<void> deleteStudyPlan(String planId) async {
+    try {
+      await _client.from('study_plans').delete().eq('id', planId);
+      debugPrint('DEBUG: Deleted study plan task: $planId');
+    } catch (e) {
+      debugPrint('ERROR deleting study plan task: $e');
+    }
   }
 
   /// Save session performance for a topic
@@ -330,8 +690,10 @@ class SupabaseService {
     
     // Update local cache IMMEDIATELY for optimistic offline feedback
     _performanceCache[topicId] = accuracy;
+    _performanceCache['$topicId-attempts'] = (_performanceCache['$topicId-attempts'] ?? 0.0) + totalCount;
     if (resolvedId != topicId) {
       _performanceCache[resolvedId] = accuracy;
+      _performanceCache['$resolvedId-attempts'] = (_performanceCache['$resolvedId-attempts'] ?? 0.0) + totalCount;
     }
     _saveCache();
     
@@ -434,8 +796,74 @@ class SupabaseService {
         'last_updated': DateTime.now().toIso8601String(),
       });
       debugPrint('DEBUG: Learning progress saved to cloud for $resolvedId');
+      
+      // NEW: Update parent and root subject progress recursively
+      await _updateNestedProgress(resolvedId);
     } catch (e) {
       debugPrint('ERROR: saveTopicLearningProgress failed: $e (Progress cached locally)');
+    }
+  }
+
+  /// Recursively update progress for parent topics up to the root
+  Future<void> _updateNestedProgress(String childId) async {
+    try {
+      final childRes = await _client.from('topics').select('parent_id').eq('id', childId).maybeSingle();
+      if (childRes == null) return;
+      
+      final parentId = childRes['parent_id'] as String?;
+      if (parentId != null) {
+        await _aggregateProgressForParent(parentId);
+        // Recurse to update the next level up
+        await _updateNestedProgress(parentId);
+      }
+    } catch (e) {
+      debugPrint('Error in _updateNestedProgress: $e');
+    }
+  }
+
+  /// Calculate and save the average progress of all children for a parent topic
+  Future<void> _aggregateProgressForParent(String parentId) async {
+    final userId = effectiveUserId;
+    try {
+      // 1. Get all child topic IDs
+      final childrenRes = await _client.from('topics').select('id').eq('parent_id', parentId);
+      final childIds = (childrenRes as List).map((c) => c['id'] as String).toList();
+      
+      if (childIds.isEmpty) return;
+
+      // 2. Get current progress for all children from DB
+      final perfRes = await _client.from('user_topic_performance')
+          .select('topic_id, learning_progress')
+          .eq('user_id', userId)
+          .filter('topic_id', 'in', childIds);
+      
+      final Map<String, double> progressMap = {};
+      for (var p in (perfRes as List)) {
+        progressMap[p['topic_id'] as String] = (p['learning_progress'] as num).toDouble();
+      }
+
+      // 3. Calculate average
+      double total = 0;
+      for (var cid in childIds) {
+        total += progressMap[cid] ?? 0.0;
+      }
+      double average = total / childIds.length;
+
+      // 4. Save to local cache and DB
+      _performanceCache['$parentId-learned'] = average;
+      _saveCache();
+
+      await _client.from('user_topic_performance').upsert({
+        'user_id': userId,
+        'topic_id': parentId,
+        'learning_progress': average,
+        'is_learned': average >= 1.0,
+        'last_updated': DateTime.now().toIso8601String(),
+      });
+      
+      debugPrint('DEBUG: Auto-updated parent $parentId progress to ${(average * 100).toStringAsFixed(1)}%');
+    } catch (e) {
+      debugPrint('Error aggregating parent progress: $e');
     }
   }
 
@@ -469,10 +897,24 @@ class SupabaseService {
   /// Fetch performance for a list of topic IDs
   Future<Map<String, double>> getPerformanceForTopics(List<String> topicIds) async {
     final userId = effectiveUserId;
+    
+    final currentId = _client.auth.currentUser?.id;
+    if (currentId != null && _cachedUserId != currentId) {
+      _performanceCache.clear();
+      _cachedUserId = currentId;
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('cached_user_id', currentId);
+        await prefs.remove('performance_cache');
+      } catch (e) {
+        debugPrint('ERROR updating user cache metadata: $e');
+      }
+    }
+
     try {
       final response = await _client
           .from('user_topic_performance')
-          .select('topic_id, accuracy, is_learned, learning_progress')
+          .select('topic_id, accuracy, total_attempts, is_learned, learning_progress')
           .eq('user_id', userId)
           .filter('topic_id', 'in', topicIds);
       
@@ -481,10 +923,13 @@ class SupabaseService {
         for (var item in (response as List)) {
           final tId = item['topic_id'] as String;
           final acc = (item['accuracy'] as num).toDouble();
-          result[tId] = acc;
+          final attempts = item['total_attempts'] != null ? (item['total_attempts'] as num).toDouble() : 0.0;
           
-          // Sync to local cache for subsequent offline sessions
+          result[tId] = acc;
           _performanceCache[tId] = acc;
+          
+          result['$tId-attempts'] = attempts;
+          _performanceCache['$tId-attempts'] = attempts;
 
           if (item['learning_progress'] != null) {
             final prog = (item['learning_progress'] as num).toDouble();
@@ -562,13 +1007,14 @@ class SupabaseService {
   }
 
   /// Update profile setup data
-  Future<void> updateProfileSetup({required String exam, required int hours}) async {
+  Future<void> updateProfileSetup({required String exam, required int hours, String? fullName}) async {
     try {
       await _client.from('profiles').upsert({
         'id': effectiveUserId,
         'target_exam': exam,
         'study_hours_daily': hours,
         'onboarding_completed': false,
+        'full_name': fullName,
       });
     } catch (e) {
       debugPrint('Error updating profile setup: $e');
@@ -602,19 +1048,72 @@ class SupabaseService {
               'user_id': userId,
               'topic_id': topic['id'],
               'accuracy': accuracy,
-              'total_attempts': 1,
-              'correct_attempts': accuracy > 0.5 ? 1 : 0,
+              'total_attempts': 0,
+              'correct_attempts': 0,
               'last_updated': DateTime.now().toIso8601String(),
             });
             
             // Update local cache
             _performanceCache[topic['id']] = accuracy;
+            _performanceCache['${topic['id']}-attempts'] = 0.0;
           }
         }
       }
       _saveCache();
+      
+      // 3. Auto-populate personalized study plans for the next 7 days
+      await generateDailyStudyPlans();
     } catch (e) {
       debugPrint('Error saving diagnostic results: $e');
+    }
+  }
+
+  /// Reset all progress and onboarding status for the current user
+  Future<void> resetAllProgress() async {
+    final userId = effectiveUserId;
+    try {
+      // 1. Clear local memory cache
+      _performanceCache.clear();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('performance_cache');
+      await prefs.remove('cached_user_id');
+      
+      // 2. Clear remote tables in Supabase
+      await _client.from('user_topic_performance').delete().eq('user_id', userId);
+      await _client.from('study_plans').delete().eq('user_id', userId);
+      
+      // 3. Mark onboarding as incomplete to allow fresh placement
+      await _client.from('profiles').update({
+        'onboarding_completed': false,
+      }).eq('id', userId);
+      
+      debugPrint('DEBUG: Progress reset successful for user $userId');
+    } catch (e) {
+      debugPrint('ERROR: resetAllProgress failed: $e');
+      rethrow;
+    }
+  }
+
+  /// Completely deletes the user's profile and database rows, then signs them out
+  Future<void> deleteAccount() async {
+    final userId = effectiveUserId;
+    try {
+      // 1. Clear local memory cache
+      _performanceCache.clear();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('performance_cache');
+      await prefs.remove('cached_user_id');
+      
+      // 2. Delete public database profile (cascades and purges all stats, study plans, streaks, etc.)
+      await _client.from('profiles').delete().eq('id', userId);
+      
+      // 3. Perform a full auth signout
+      await _client.auth.signOut();
+      
+      debugPrint('DEBUG: Account deleted and signed out successfully for $userId');
+    } catch (e) {
+      debugPrint('ERROR: deleteAccount failed: $e');
+      rethrow;
     }
   }
 }
