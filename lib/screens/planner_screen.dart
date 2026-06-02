@@ -210,6 +210,14 @@ class _PlannerScreenState extends State<PlannerScreen> {
                 color: isSelected ? DesignSystem.primary : DesignSystem.surface.withValues(alpha: 0.3),
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: isSelected ? DesignSystem.primary : Colors.white10),
+                boxShadow: isSelected ? [
+                  BoxShadow(
+                    color: DesignSystem.primary.withValues(alpha: 0.4),
+                    blurRadius: 12,
+                    spreadRadius: 2,
+                    offset: const Offset(0, 4),
+                  )
+                ] : null,
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -317,8 +325,24 @@ class _PlannerScreenState extends State<PlannerScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Icon(Icons.calendar_month_outlined, color: DesignSystem.primary, size: 48),
-                const SizedBox(height: 16),
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: DesignSystem.primary.withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: DesignSystem.primary.withValues(alpha: 0.2),
+                          blurRadius: 30,
+                          spreadRadius: 5,
+                        ),
+                      ],
+                    ),
+                    child: const Icon(Icons.calendar_month_outlined, color: DesignSystem.primary, size: 48),
+                  ),
+                ),
+                const SizedBox(height: 24),
                 Text(
                   'Your scheduler is waiting.',
                   textAlign: TextAlign.center,
@@ -381,9 +405,22 @@ class _PlannerScreenState extends State<PlannerScreen> {
         final isCompleted = plan.status == PlanStatus.completed;
         final isTheory = plan.title.toLowerCase().contains('theory');
 
-        return Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          child: GlassCard(
+        return TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0.0, end: 1.0),
+          duration: Duration(milliseconds: 300 + (index * 50).clamp(0, 400)),
+          curve: Curves.easeOutCubic,
+          builder: (context, value, child) {
+            return Transform.translate(
+              offset: Offset(0, 20 * (1 - value)),
+              child: Opacity(
+                opacity: value,
+                child: child,
+              ),
+            );
+          },
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            child: GlassCard(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -493,8 +530,9 @@ class _PlannerScreenState extends State<PlannerScreen> {
               ],
             ),
           ),
-        );
-      },
+        ),
+      );
+    },
     );
   }
 }

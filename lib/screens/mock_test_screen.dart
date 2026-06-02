@@ -10,17 +10,22 @@ class MockTestScreen extends StatefulWidget {
 }
 
 class _MockTestScreenState extends State<MockTestScreen> {
-  // Categorized mock databases
-  final List<Map<String, dynamic>> _fullTests = [
-    {'title': 'Full Mock Test #14', 'details': '100 Questions • 60 Mins', 'badge': 'Recommended', 'available': true},
-    {'title': 'Full Mock Test #15', 'details': '100 Questions • 60 Mins', 'badge': 'High Yield', 'available': true},
-    {'title': 'Full Mock Test #16', 'details': '100 Questions • 60 Mins', 'badge': 'Locked', 'available': false},
+  // Custom Engine State
+  String _customSubject = 'All Subjects';
+  String _customTag = 'SSC CGL 2025';
+  int _customCount = 25;
+  int _customTime = 15;
+
+  final List<String> _subjects = [
+    'Quantitative Aptitude', 
+    'Logical Reasoning', 
+    'English Language', 
+    'General Awareness'
   ];
 
-  final List<Map<String, dynamic>> _sectionalTests = [
-    {'title': 'Quantitative Aptitude Sectional #5', 'details': '25 Questions • 20 Mins', 'score': '22/25 Score', 'available': true},
-    {'title': 'Logical Reasoning Sectional #3', 'details': '25 Questions • 15 Mins', 'score': 'Pending Run', 'available': true},
-    {'title': 'Verbal Ability Sectional #4', 'details': '25 Questions • 15 Mins', 'score': 'Locked', 'available': false},
+  final List<String> _tags = [
+    'All (Global Pool)',
+    'SSC CGL 2025',
   ];
 
   @override
@@ -28,126 +33,166 @@ class _MockTestScreenState extends State<MockTestScreen> {
     return Scaffold(
       backgroundColor: DesignSystem.background,
       appBar: AppBar(
-        title: Text('Simulation Sprints', style: DesignSystem.interFont.copyWith(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: Text('Simulation Engine', style: DesignSystem.interFont.copyWith(fontSize: 16, fontWeight: FontWeight.bold)),
         backgroundColor: Colors.transparent,
         elevation: 0,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(DesignSystem.padding),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Full Length Live Mocks
-            Text(
-              'Full-Length Mocks',
-              style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Comprehensive cross-subject endurance simulators.',
-              style: TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 12),
-            ),
-            const SizedBox(height: 16),
-            
-            ..._fullTests.map((test) => _buildMockItemCard(test, isSectional: false)),
-            
-            const SizedBox(height: 32),
-            
-            // Sectional focused modules
-            Text(
-              'Subject Sectional Sprints',
-              style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'High-speed targeted topic isolation loops.',
-              style: TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 12),
-            ),
-            const SizedBox(height: 16),
-            
-            ..._sectionalTests.map((test) => _buildMockItemCard(test, isSectional: true)),
-            
-            const SizedBox(height: DesignSystem.padding * 2),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMockItemCard(Map<String, dynamic> test, {required bool isSectional}) {
-    final available = test['available'] as bool;
-    final title = test['title'] as String;
-    final details = test['details'] as String;
-    final badgeOrScore = isSectional ? (test['score'] as String) : (test['badge'] as String);
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Opacity(
-        opacity: available ? 1.0 : 0.5,
-        child: GlassCard(
-          padding: const EdgeInsets.all(18),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(DesignSystem.padding),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: available ? DesignSystem.primary.withValues(alpha: 0.15) : Colors.white10,
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(color: available ? DesignSystem.primary.withValues(alpha: 0.3) : Colors.white12),
-                    ),
-                    child: Text(
-                      badgeOrScore.toUpperCase(),
-                      style: TextStyle(
-                        color: available ? DesignSystem.primary : Colors.white54,
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1.1,
-                      ),
-                    ),
-                  ),
-                  Row(
-                    children: [
-                      Icon(Icons.timer_outlined, color: available ? DesignSystem.accent : Colors.white38, size: 14),
-                      const SizedBox(width: 4),
-                      Text(
-                        available ? 'Ready' : 'Locked',
-                        style: TextStyle(color: available ? DesignSystem.accent : Colors.white38, fontSize: 11, fontWeight: FontWeight.bold),
-                      ),
-                    ],
-                  ),
-                ],
+              // SECTION 1: STRICT EXAM SIMULATORS
+              _buildSectionHeader('Official Exam Patterns', 'Strict endurance runs following actual exam guidelines.'),
+              const SizedBox(height: 16),
+              _buildStrictCard(
+                title: 'Full-Length Sprint',
+                details: '100 Qs • 60 Mins',
+                icon: Icons.public,
+                onTap: () => _launchStrictSimulation(isFull: true),
               ),
               const SizedBox(height: 12),
-              Text(
-                title,
-                style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+              _buildStrictCard(
+                title: 'Sectional Sprint',
+                details: '25 Qs • 15 Mins',
+                icon: Icons.pie_chart_outline,
+                onTap: () => _showSectionalSubjectPicker(),
               ),
-              const SizedBox(height: 4),
-              Text(
-                details,
-                style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 12),
-              ),
+              
+              const SizedBox(height: 40),
+
+              // SECTION 2: CUSTOM PRACTICE ENGINE
+              _buildSectionHeader('Custom Practice Engine', 'Build flexible sprint sets to target specific weaknesses.'),
               const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                height: 42,
-                child: ElevatedButton(
-                  onPressed: available ? () => _launchStrategyCheck(title) : null,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: DesignSystem.primary,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    disabledBackgroundColor: Colors.white.withValues(alpha: 0.05),
-                  ),
-                  child: const Text(
-                    'CONFIGURE MOCK RUN',
-                    style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.1),
-                  ),
+              
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.02),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Colors.white10),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Subject Scope
+                    Text(
+                      'Target Subject',
+                      style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _buildSubjectChip('All Subjects'),
+                        ..._subjects.map((sub) => _buildSubjectChip(sub)).toList(),
+                      ],
+                    ),
+
+                    const SizedBox(height: 24),
+
+                    // Source Pool Selection
+                    Text(
+                      'Source Pool',
+                      style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _tags.map((tag) => _buildTagChip(tag)).toList(),
+                    ),
+
+                    const SizedBox(height: 32),
+
+                    // Custom Volume Slider
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Question Volume',
+                          style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+                        ),
+                        Text(
+                          '$_customCount Qs',
+                          style: const TextStyle(color: DesignSystem.primary, fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    SliderTheme(
+                      data: SliderThemeData(
+                        activeTrackColor: DesignSystem.primary,
+                        inactiveTrackColor: Colors.white10,
+                        thumbColor: Colors.white,
+                        overlayColor: DesignSystem.primary.withValues(alpha: 0.2),
+                        trackHeight: 6,
+                      ),
+                      child: Slider(
+                        value: _customCount.toDouble(),
+                        min: 10,
+                        max: 100,
+                        divisions: 9,
+                        onChanged: (val) => setState(() => _customCount = val.toInt()),
+                      ),
+                    ),
+
+                    const SizedBox(height: 24),
+
+                    // Time Available Slider
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Time Available',
+                          style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+                        ),
+                        Text(
+                          '$_customTime Mins',
+                          style: const TextStyle(color: DesignSystem.accent, fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    SliderTheme(
+                      data: SliderThemeData(
+                        activeTrackColor: DesignSystem.accent,
+                        inactiveTrackColor: Colors.white10,
+                        thumbColor: Colors.white,
+                        overlayColor: DesignSystem.accent.withValues(alpha: 0.2),
+                        trackHeight: 6,
+                      ),
+                      child: Slider(
+                        value: _customTime.toDouble(),
+                        min: 5,
+                        max: 120,
+                        divisions: 23,
+                        onChanged: (val) => setState(() => _customTime = val.toInt()),
+                      ),
+                    ),
+
+                    const SizedBox(height: 32),
+
+                    // Launch Custom Button
+                    SizedBox(
+                      height: 52,
+                      child: ElevatedButton.icon(
+                        onPressed: _launchCustomSimulation,
+                        icon: const Icon(Icons.tune, color: Colors.white, size: 18),
+                        label: const Text('GENERATE CUSTOM SET', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold, letterSpacing: 1.1)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: DesignSystem.primary,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          elevation: 0,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
+              const SizedBox(height: 32),
             ],
           ),
         ),
@@ -155,136 +200,191 @@ class _MockTestScreenState extends State<MockTestScreen> {
     );
   }
 
-  void _launchStrategyCheck(String mockTitle) {
-    String selectedStrategy = 'Balanced Precision';
-
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setModalState) {
-          return Dialog(
-            backgroundColor: Colors.transparent,
-            insetPadding: const EdgeInsets.all(DesignSystem.padding),
-            child: GlassCard(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(color: DesignSystem.accent.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
-                        child: const Icon(Icons.flight_takeoff, color: DesignSystem.accent, size: 20),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          'Pre-Simulation Strategy Check',
-                          style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Select your target approach for this endurance run:',
-                    style: TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 12),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Strategy Radio options
-                  _buildStrategyOption(
-                    title: 'Aggressive Attempt',
-                    desc: 'Prioritizes maximum volume and attempt speed throughput.',
-                    isSelected: selectedStrategy == 'Aggressive Attempt',
-                    onTap: () => setModalState(() => selectedStrategy = 'Aggressive Attempt'),
-                  ),
-                  _buildStrategyOption(
-                    title: 'Balanced Precision',
-                    desc: 'Equidistant time division aiming for clean ~85%+ accuracy baseline.',
-                    isSelected: selectedStrategy == 'Balanced Precision',
-                    onTap: () => setModalState(() => selectedStrategy = 'Balanced Precision'),
-                  ),
-                  _buildStrategyOption(
-                    title: 'Deep Precision Goal',
-                    desc: 'Absolute defense mode; answers validated solution concepts only.',
-                    isSelected: selectedStrategy == 'Deep Precision Goal',
-                    onTap: () => setModalState(() => selectedStrategy = 'Deep Precision Goal'),
-                  ),
-
-                  const SizedBox(height: 24),
-                  SizedBox(
-                    height: 48,
-                    child: ElevatedButton(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        // Forward directly to dedicated live simulation endurance dashboard
-                        context.push('/tests/live-test');
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: DesignSystem.accent,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      child: const Text(
-                        'INITIATE TIMED RUN',
-                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12, letterSpacing: 1.1),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
+  Widget _buildSectionHeader(String title, String subtitle) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          subtitle,
+          style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 12),
+        ),
+      ],
     );
   }
 
-  Widget _buildStrategyOption({
-    required String title,
-    required String desc,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
+  Widget _buildStrictCard({required String title, required String details, required IconData icon, required VoidCallback onTap}) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         decoration: BoxDecoration(
-          color: isSelected ? DesignSystem.accent.withValues(alpha: 0.1) : Colors.white.withValues(alpha: 0.03),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: isSelected ? DesignSystem.accent : Colors.white10),
+          color: Colors.white.withValues(alpha: 0.03),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.white12),
         ),
         child: Row(
           children: [
-            Icon(
-              isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
-              color: isSelected ? DesignSystem.accent : Colors.white38,
-              size: 16,
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: DesignSystem.primary.withValues(alpha: 0.15), shape: BoxShape.circle),
+              child: Icon(icon, color: DesignSystem.primary, size: 24),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 16),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     title,
-                    style: TextStyle(color: isSelected ? Colors.white : Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
+                    style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 4),
                   Text(
-                    desc,
-                    style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 11),
+                    details,
+                    style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 12, fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
             ),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.05),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.chevron_right, color: Colors.white, size: 20),
+            ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildSubjectChip(String subject) {
+    final isSelected = _customSubject == subject;
+    return GestureDetector(
+      onTap: () => setState(() => _customSubject = subject),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        decoration: BoxDecoration(
+          color: isSelected ? DesignSystem.primary.withValues(alpha: 0.15) : Colors.white.withValues(alpha: 0.03),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected ? DesignSystem.primary : Colors.white10,
+          ),
+        ),
+        child: Text(
+          subject,
+          style: TextStyle(
+            color: isSelected ? DesignSystem.primary : Colors.white54,
+            fontSize: 12,
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTagChip(String tag) {
+    final isSelected = _customTag == tag;
+    return GestureDetector(
+      onTap: () => setState(() => _customTag = tag),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        decoration: BoxDecoration(
+          color: isSelected ? Colors.white.withValues(alpha: 0.1) : Colors.white.withValues(alpha: 0.03),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected ? Colors.white : Colors.white10,
+          ),
+        ),
+        child: Text(
+          tag,
+          style: TextStyle(
+            color: isSelected ? Colors.white : Colors.white54,
+            fontSize: 12,
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showSectionalSubjectPicker() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: DesignSystem.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Select Sectional Subject',
+              style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Launch a strict 25 Question / 15 Minute sprint.',
+              style: TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 12),
+            ),
+            const SizedBox(height: 24),
+            ..._subjects.map((sub) => Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _launchStrictSimulation(isFull: false, subject: sub);
+                },
+                tileColor: Colors.white.withValues(alpha: 0.03),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                title: Text(sub, style: const TextStyle(color: Colors.white, fontSize: 14)),
+                trailing: const Icon(Icons.chevron_right, color: Colors.white54),
+              ),
+            )),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _launchStrictSimulation({required bool isFull, String? subject}) {
+    context.push(
+      '/tests/live-test', 
+      extra: {
+        'title': isFull ? 'Official Full Mock' : '$subject Sectional',
+        'questionCount': isFull ? 100 : 25,
+        'timeLimit': isFull ? 60 : 15,
+        'subject': isFull ? null : subject, // Null subject means all subjects
+        'strategy': 'Balanced Precision',
+        'tag': 'SSC CGL 2025', // Default strict mocks to the official tag
+      }
+    );
+  }
+
+  void _launchCustomSimulation() {
+    final actualTag = _customTag == 'All (Global Pool)' ? null : _customTag;
+    final actualSubject = _customSubject == 'All Subjects' ? null : _customSubject;
+
+    context.push(
+      '/tests/live-test', 
+      extra: {
+        'title': 'Custom Practice Set',
+        'questionCount': _customCount,
+        'timeLimit': _customTime,
+        'subject': actualSubject,
+        'strategy': 'Aggressive Attempt',
+        'tag': actualTag,
+      }
     );
   }
 }

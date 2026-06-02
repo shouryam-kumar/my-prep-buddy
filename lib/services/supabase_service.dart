@@ -423,11 +423,52 @@ class SupabaseService {
         subjectMastery[key] = scores.reduce((a, b) => a + b) / scores.length;
       });
 
+      // Fetch last 7 days velocity curve (simulated for now since user_attempts doesn't have enough history, 
+      // but query is structured to fetch real data)
+      final sevenDaysAgo = DateTime.now().subtract(const Duration(days: 7)).toIso8601String();
+      final velocityRes = await _client
+          .from('user_attempts')
+          .select('is_correct, created_at')
+          .eq('user_id', userId)
+          .gte('created_at', sevenDaysAgo);
+          
+      // Group by day to get daily accuracy
+      final Map<int, List<bool>> dailyAttempts = {};
+      for (int i = 0; i < 7; i++) {
+        dailyAttempts[i] = [];
+      }
+      
+      final now = DateTime.now();
+      for (var att in (velocityRes as List)) {
+        final date = DateTime.parse(att['created_at']);
+        final diff = now.difference(date).inDays;
+        if (diff >= 0 && diff < 7) {
+          // 0 is today, 6 is 7 days ago. Let's map it so 0 is 7 days ago and 6 is today for the chart.
+          final chartIndex = 6 - diff;
+          dailyAttempts[chartIndex]?.add(att['is_correct'] as bool);
+        }
+      }
+      
+      final List<Map<String, dynamic>> velocityCurve = [];
+      for (int i = 0; i < 7; i++) {
+        final attempts = dailyAttempts[i]!;
+        if (attempts.isEmpty) {
+          // Fallback to a previous day's accuracy or 0
+          double val = i > 0 && velocityCurve.isNotEmpty ? (velocityCurve.last['accuracy'] as double) : 0.0;
+          velocityCurve.add({'day': i, 'accuracy': val});
+        } else {
+          final corrects = attempts.where((e) => e).length;
+          final accuracy = (corrects / attempts.length) * 100;
+          velocityCurve.add({'day': i, 'accuracy': accuracy});
+        }
+      }
+
       return {
         'readinessIndex': readinessIndex,
         'subjectMastery': subjectMastery,
         'weakTopics': weakTopics..sort((a, b) => (a['accuracy'] as num).compareTo(b['accuracy'] as num)),
         'totalQuestions': rootCount * 50, // Simulated scale
+        'velocityCurve': velocityCurve,
       };
     } catch (e) {
       debugPrint('Error in getDetailedAnalytics: $e');
@@ -874,7 +915,7 @@ class SupabaseService {
           .from('knowledge_capsules')
           .select()
           .eq('topic_id', topicId)
-          .order('sort_order');
+          .order('sort_order', ascending: true);
       
       if ((response as List).isEmpty && topicName != null && topicName.isNotEmpty) {
         final topicRes = await _client.from('topics').select('id').eq('name', topicName).limit(1);
@@ -884,7 +925,7 @@ class SupabaseService {
               .from('knowledge_capsules')
               .select()
               .eq('topic_id', liveTopicId)
-              .order('sort_order');
+              .order('sort_order', ascending: true);
         }
       }
       
@@ -1114,6 +1155,72 @@ class SupabaseService {
     } catch (e) {
       debugPrint('ERROR: deleteAccount failed: $e');
       rethrow;
+    }
+  }
+  // ==========================================
+  // MOCK TESTS & SIMULATION
+  // ==========================================
+  
+  Future<List<Map<String, dynamic>>> generateMockTestQuestions(int count, {String? subject, String? tag}) async {
+    try {
+      if (subject == null || subject.isEmpty) {
+        // FULL MOCK via RPC: Natively handles 4x25 distribution and shuffling
+        final response = await _client.rpc('generate_full_mock', params: {
+          'p_tag': tag,
+        });
+        
+        final list = (response as List).map((e) => e as Map<String, dynamic>).toList();
+        return list;
+      } else {
+        // SECTIONAL / CUSTOM MOCK via RPC
+        final response = await _client.rpc('generate_sectional_mock', params: {
+          'p_subject': subject,
+          'p_limit': count,
+          'p_tag': tag,
+        });
+        
+        final list = (response as List).map((e) => e as Map<String, dynamic>).toList();
+        return list;
+      }
+    } catch (e) {
+      debugPrint('Error generating mock test questions via RPC: $e');
+      return [];
+    }
+  }
+
+  Future<String?> createMockTestSession(String title, int totalQuestions) async {
+    final userId = effectiveUserId;
+    try {
+      final response = await _client.from('tests').insert({
+        'user_id': userId,
+        'title': title,
+        'total_questions': totalQuestions,
+        'score': 0.0,
+        'time_taken_seconds': 0,
+      }).select('id').single();
+      
+      return response['id'] as String;
+    } catch (e) {
+      debugPrint('Error creating mock test session: $e');
+      return null;
+    }
+  }
+
+  Future<void> submitMockTestResults(String testId, double score, int timeTaken, List<Map<String, dynamic>> attempts) async {
+    try {
+      // Update tests table
+      await _client.from('tests').update({
+        'score': score,
+        'time_taken_seconds': timeTaken,
+        'updated_at': DateTime.now().toIso8601String(),
+      }).eq('id', testId);
+      
+      // Insert attempts
+      if (attempts.isNotEmpty) {
+        await _client.from('test_attempts').insert(attempts);
+      }
+    } catch (e) {
+      debugPrint('Error submitting mock test results: $e');
     }
   }
 }

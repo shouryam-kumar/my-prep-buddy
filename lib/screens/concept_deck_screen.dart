@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:exam_prep_os/theme/design_system.dart';
 import 'package:exam_prep_os/models/topic.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ConceptDeckScreen extends StatefulWidget {
@@ -24,8 +26,26 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
   bool _showSuccessOverlay = false;
   bool _isLoading = true;
   bool _isAnswerRevealed = false;
+  late SharedPreferences _prefs;
+  final Set<String> _answeredQuizzes = {};
 
-  bool get _isQuizCard => _currentIndex > 0 && (_currentIndex + 1) % 4 == 0;
+  bool get _isQuizCard => _deckCards.isNotEmpty && _currentIndex < _deckCards.length && _deckCards[_currentIndex]['isQuiz'] == true;
+
+  int get _currentKnowledgeCardIndex {
+    int count = 0;
+    for (int i = 0; i <= _currentIndex && i < _deckCards.length; i++) {
+      if (_deckCards[i]['isQuiz'] != true) count++;
+    }
+    return count;
+  }
+
+  int get _totalKnowledgeCards {
+    int count = 0;
+    for (var card in _deckCards) {
+      if (card['isQuiz'] != true) count++;
+    }
+    return count;
+  }
   
   // MCQ Quiz State
   int? _selectedOptionIndex;
@@ -41,7 +61,43 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
   @override
   void initState() {
     super.initState();
+    _initPrefsAndLoad();
+  }
+
+  Future<void> _initPrefsAndLoad() async {
+    _prefs = await SharedPreferences.getInstance();
+    final keys = _prefs.getKeys();
+    for (var key in keys) {
+      if (key.startsWith('quiz_')) {
+        _answeredQuizzes.add(key);
+      }
+    }
     _loadRemoteCurriculum();
+  }
+
+  List<Map<String, dynamic>> _buildDeckWithQuizzes(List<Map<String, dynamic>> rawCards, {bool skipQuizzes = false}) {
+    List<Map<String, dynamic>> processed = [];
+    int conceptCount = 0;
+    final random = Random();
+    
+    for (int i = 0; i < rawCards.length; i++) {
+      conceptCount++;
+      processed.add({...rawCards[i], 'isQuiz': false});
+      
+      // Inject 2 consecutive quizzes every 3 knowledge cards
+      if (!skipQuizzes && conceptCount > 0 && conceptCount % 3 == 0) {
+        // Pool is the last 3 cards
+        int startIdx = i >= 2 ? i - 2 : 0;
+        List<Map<String, dynamic>> recentCards = List.from(rawCards.sublist(startIdx, i + 1));
+        
+        if (recentCards.length >= 2) {
+          recentCards.shuffle(random);
+          processed.add({...recentCards[0], 'isQuiz': true, 'quizId': 'quiz_${widget.topic?.id}_${recentCards[0]['title']}'});
+          processed.add({...recentCards[1], 'isQuiz': true, 'quizId': 'quiz_${widget.topic?.id}_${recentCards[1]['title']}'});
+        }
+      }
+    }
+    return processed;
   }
 
   Future<void> _loadRemoteCurriculum() async {
@@ -57,7 +113,7 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
 
         if (mounted) {
           setState(() {
-            _deckCards = remoteData.map((row) => {
+            final rawMapped = remoteData.map((row) => {
               'title': row['title'] ?? 'Core Knowledge Block',
               'subtitle': row['subtitle'] ?? '',
               'formula': row['formula_text'] ?? '',
@@ -70,7 +126,11 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
               'deepDive': row['deep_dive_text'] ?? '',
             }).toList();
             
+            _deckCards = _buildDeckWithQuizzes(rawMapped, skipQuizzes: progress >= 0.8);
+            
             // Resume logic: jump to the card corresponding to the current progress
+            // Note: Since _deckCards now contains quizzes (if not mastered), progress tracking gets a bit tricky.
+            // We just map the raw progress percentage to the full length including quizzes.
             if (progress > 0 && progress < 1.0) {
               _currentIndex = (progress * _deckCards.length).floor();
               if (_currentIndex >= _deckCards.length) {
@@ -92,7 +152,7 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
     if (mounted) {
       setState(() {
         if (name.contains('Geometry')) {
-          _deckCards = [
+          _deckCards = _buildDeckWithQuizzes([
             {
               'title': 'The Pythagoras Foundation',
               'subtitle': 'In any right-angled triangle, the area of the square whose side is the hypotenuse equals the sum of the areas of the squares on the other two sides.',
@@ -123,9 +183,9 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
               'glossaryDef': 'A straight line cutting a curve or bounding circle at two distinct points.',
               'drillTopicName': 'Intersecting Chords Theorem',
             },
-          ];
+          ]);
         } else if (name.contains('Syllogism')) {
-          _deckCards = [
+          _deckCards = _buildDeckWithQuizzes([
             {
               'title': 'Universal Identity Premise',
               'subtitle': 'A true statement of "All A are B" mandates unidirectional inclusion. The reverse container mapping remains undefined.',
@@ -146,9 +206,9 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
               'glossaryDef': 'The set containing all elements common to both input parameters.',
               'drillTopicName': 'Symmetric Venn Overlaps',
             },
-          ];
+          ]);
         } else {
-          _deckCards = [
+          _deckCards = _buildDeckWithQuizzes([
             {
               'title': 'Euler Totient Cycle',
               'subtitle': 'Counts positive integers up to a designated ceiling that maintain relative prime independence.',
@@ -169,7 +229,7 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
               'glossaryDef': 'The property of an integer indicating whether it is even or odd.',
               'drillTopicName': 'Cipher Parity Division',
             },
-          ];
+          ]);
         }
         _isLoading = false;
         _resetCardInteractions();
@@ -350,6 +410,17 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
       service.saveTopicLearningProgress(widget.topic!.id, progress);
     }
 
+    if (_isQuizCard && _selectedOptionIndex != null) {
+      final card = _deckCards[_currentIndex];
+      final option = _currentQuizOptions[_selectedOptionIndex!];
+      if (option == card['title']) {
+        if (card.containsKey('quizId')) {
+          _answeredQuizzes.add(card['quizId'] as String);
+          _prefs.setBool(card['quizId'] as String, true);
+        }
+      }
+    }
+
     if (_currentIndex < _deckCards.length - 1) {
       setState(() {
         _currentIndex++;
@@ -385,6 +456,7 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
     if (_isQuizCard && _deckCards.isNotEmpty) {
       final currentTitle = _deckCards[_currentIndex]['title'] as String;
       final otherTitles = _deckCards
+          .where((c) => c['isQuiz'] != true)
           .map((c) => c['title'] as String)
           .where((t) => t != currentTitle)
           .toList()
@@ -509,19 +581,24 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                   child: Row(
                     children: [
-                      Text(
-                        '${_currentIndex + 1}/${_deckCards.length}',
-                        style: const TextStyle(color: Colors.white54, fontSize: 11, fontWeight: FontWeight.bold),
-                      ),
+                      _isQuizCard 
+                        ? Text(
+                            'KNOWLEDGE CHECKPOINT',
+                            style: const TextStyle(color: DesignSystem.accent, fontSize: 11, fontWeight: FontWeight.bold),
+                          )
+                        : Text(
+                            '$_currentKnowledgeCardIndex/$_totalKnowledgeCards',
+                            style: const TextStyle(color: Colors.white54, fontSize: 11, fontWeight: FontWeight.bold),
+                          ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Row(
-                          children: List.generate(_deckCards.length, (index) {
-                            final isCompleted = index <= _currentIndex;
+                          children: List.generate(_totalKnowledgeCards, (index) {
+                            final isCompleted = index < _currentKnowledgeCardIndex;
                             return Expanded(
                               child: Container(
                                 height: 4,
-                                margin: EdgeInsets.only(right: index == _deckCards.length - 1 ? 0 : 4),
+                                margin: EdgeInsets.only(right: index == _totalKnowledgeCards - 1 ? 0 : 4),
                                 decoration: BoxDecoration(
                                   color: isCompleted ? primaryAccent : Colors.white.withValues(alpha: 0.05),
                                   borderRadius: BorderRadius.circular(4),
@@ -895,7 +972,28 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
                       height: 1.4,
                     ),
                   ),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 16),
+                  
+                  if (card.containsKey('quizId') && _answeredQuizzes.contains(card['quizId']))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 24),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.fast_forward_rounded, size: 18),
+                          label: const Text('Skip (Already Answered)'),
+                          onPressed: _nextCard,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: DesignSystem.accent,
+                            side: const BorderSide(color: DesignSystem.accent),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    const SizedBox(height: 16),
                   
                   // Options List
                   ...List.generate(_currentQuizOptions.length, (index) {

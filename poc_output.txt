@@ -1,0 +1,400 @@
+--- PAGE 1 ---
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+      OVERVIEW                                                                                                      
+      Tes Zi t p s Pr e e r vi i e e w s fo Mapping Id (871291) ENGLISH                                            
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+         Add New Test Generate HTML Link                                                                            
+           Q.1 If a % b = a² - b² and a % b = 63, find a and b.                                                     
+                                                                                                                    
+              A. 9, 6                                                                                               
+       Test Title / ID           Exam Category             Exam                     Test Type                       
+              B. 10, 7                                                                                              
+              C. 8, 1                                                                                               
+         871291                   Select Exam Category      Select Exam              Select Test Type               
+              D. 7, 4                                                                                               
+       Difficulty Level          Paid Status               Coming Soon              Language                        
+           Answer: C                                                                                                
+        Select Difficulty         Select Paid Status        All                      Select Language                
+            Sol: Given:                                                                                             
+       Created From Date         Created To Date                                                                    
+               If a % b = a² - b² and a % b = 63                                                                    
+         mm/dd/yyy N y o - w -: , - w - e - - check each options. mm/dd/yyyy --:-- -- Search Clear                  
+               Option (a): 9, 6                                                                                     
+               92 - 62= 81 - 36 = 45 = 63                                                                          
+               Option (b): 10, 7                                                                                    
+               102 - 72 = 100 - 49 = 51 = 63                                                                       
+                Mapping                           Exam                   Time   Updated  Created  S3    Sf          
+               Option (c): 8, 1                                                                                     
+          Id   82 - 1Id2 = 64 - 1 =T 6it3le Language Subject Category Exams Marks (mins) At At   Path  Json         
+               Option (d): 7, 4                                                                                     
+               72 - 42 = 49 - 16 = 33 = 63                                                                         
+         871397  871291   SSC    Hindi    FULL-    SSC     SSC     200    60    Wed, Feb Tue, Dec View View         
+               So, the value of a = 8 and b = 1.                                                                    
+                         CGL T-          LENGTH            CGL                  11, 2026, 30, 2025,                 
+               Thus, correct option is (c).                                                                         
+                           I                                                    22:28:37 12:56:18                   
+                         Similar                                                                                    
+                         Paper                                                                                      
+                         (Held                                                                                      
+                         on 12                                                                                      
+                          Sep                                                                                       
+           Q.2 How many letter2s 0w2i5ll remain unchanged if the word EDUCATION is arranged alphabetically?         
+                          S3)                                                                                       
+              A. One                                                                                                
+              B. Zero                                                                                               
+         871291 C. Th8re7e1291 SSC English FULL-   SSC     SSC     200    60    Wed, Feb Tue, Dec View View         
+              D. Two     CGL T-          LENGTH            CGL                  11, 2026, 30, 2025,                 
+                           I                                                    22:28:39 11:50:55                   
+           Answer: B     Similar                                                                                    
+                         Paper                                                                                      
+                         (Held                                                                                      
+            Sol: Given: EDUCATION                                                                                   
+                         on 12                                                                                      
+                          Sep                                                                                       
+                 Given Letters EDUCAT ION                                                                           
+                         2025                                                                                       
+                          S3)                                                                                       
+               Alphabetical OrderACDEINOTU                                                                          
+               Transformed letters: A, C, D, E, I, N, O, T, U                                                       
+               So, zero letters will remain unchanged if the word is arranged alphabetically.                       
+               Thus, correct option is (b).                                                                         
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+           Q.3 Select the letter-cluster that will replace (?):                                                     
+               B, F, J, N, R, V, Z, ?                                                                               
+              A. A                                                                                                  
+              B. C                                                                                                  
+              C. B                                                                                                  
+                                                                                                                    
+              D. D                                                                                                  
+                                                                                                                    
+           Answer: D                                                                                                
+                                                                                                                    
+                                                                                                                    
+            Sol: Given: B, F, J, N, R, V, Z, ?                                                                      
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+               Logic: Letters are increasing + 4 place.                                                             
+               B + 4 = F                         Copyright © 2026 Adda247                                           
+                                                                                                                    
+               F + 4 = J                                                                                            
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+--- PAGE 3 ---
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+               J + 4 = N                                                                                            
+               N + 4 = R                                                                                            
+               R + 4 = V                                                                                            
+               V + 4 = Z                                                                                            
+               Z + 4 = D                                                                                            
+               So, the missing term is D.                                                                           
+               Thus, correct option is (d).                                                                         
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+           Q.4 Pointing to a boy, a woman said, “He is the son of my father’s only daughter.” How is the boy related to the woman?
+                                                                                                                    
+              A. Son                                                                                                
+              B. Brother                                                                                            
+              C. Nephew                                                                                             
+              D. Cousin                                                                                             
+                                                                                                                    
+           Answer: A                                                                                                
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+            Sol: Given:                                                                                             
+               Pointing to a boy, a woman said, “He is the son of my father’s only daughter.”                       
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+               From the given information blood relation diagram will be.                                           
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+               So, the boy is the son of the woman.                                                                 
+               Thus, correct option is (a).                                                                         
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+           Q.5 If 4 ⊕ 3 = 19 and 5 ⊕ 2 = 17, then 6 ⊕ 4 = ?                                                         
+              A. 24                                                                                                 
+                                                                                                                    
+              B. 28                                                                                                 
+              C. 34                                                                                                 
+              D. 32                                                                                                 
+                                                                                                                    
+           Answer: C                                                                                                
+                                                                                                                    
+                                                                                                                    
+            Sol: Given:                                                                                             
+               If 4 ⊕ 3 = 19 and 5 ⊕ 2 = 17                                                                         
+               Logic: (1st number × 2nd number) + (1st number + 2nd number) = 3rd number                            
+               For, 4 ⊕ 3 = 19                                                                                      
+                                                                                                                    
+               (4 × 3) + (4 + 3) = 12 + 7 = 19                                                                      
+               For, 5 ⊕ 2 = 17                                                                                      
+               (5 × 2) + (5 + 2) = 10 + 7 = 17                                                                      
+               Similarly,                                                                                           
+               6 ⊕ 4 = ?                                                                                            
+               (6 × 4) + (6 + 4) = 24 + 10 = 34                                                                     
+               Thus, correct option is (c).                                                                         
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+           Q.6 If 3x + 7 = 28, find x.                                                                              
+                                                                                                                    
+              A. 7                                                                                                  
+              B. 6                               Copyright © 2026 Adda247                                           
+              C. 5                                                                                                  
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+--- PAGE 4 ---
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+              D. 8                                                                                                  
+                                                                                                                    
+           Answer: A                                                                                                
+                                                                                                                    
+                                                                                                                    
+            Sol: Given:                                                                                             
+               If 3x + 7 = 28                                                                                       
+               Solution:                                                                                            
+               3x + 7 = 28                                                                                          
+               3x = 28 - 7                                                                                          
+                                                                                                                    
+               3x = 21                                                                                              
+                  21                                                                                                
+               x =                                                                                                  
+                  3                                                                                                 
+               x = 7                                                                                                
+               So, the value of x = 7                                                                               
+               Thus, correct option is (a).                                                                         
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+           Q.7 Apply the same pattern used in the following group and find the correct option.                      
+               METAL : LATEM :: FIBER : ?                                                                           
+                                                                                                                    
+              A. ERFIB                                                                                              
+              B. BIFER                                                                                              
+              C. REBIF                                                                                              
+              D. RIFEB                                                                                              
+                                                                                                                    
+           Answer: C                                                                                                
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+            Sol: Given: METAL : LATEM :: FIBER : ?                                                                  
+               Logic: Place value of letters are interchanged.                                                      
+               For, METAL : LATEM                                                                                   
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+               Similarly,                                                                                           
+               FIBER : ?                                                                                            
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+               So, FIBER : REBIF                                                                                    
+               Thus, correct option is (c).                                                                         
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+           Q.8 If '+' = '-' and '-' = '×', find the value of:                                                       
+               12 + 4 - 3 = ?                                                                                       
+              A. 5                                                                                                  
+                                                                                                                    
+              B. 0                                                                                                  
+              C. 1                                                                                                  
+              D. 3                                                                                                  
+                                                                                                                    
+           Answer: B                                                                                                
+                                                                                                                    
+                                                                                                                    
+            Sol: Given: 12 + 4 - 3 = ?                                                                              
+                                                                                                                    
+               Given Sign+-                                                                                         
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                New Sign -×                                                                                         
+                                                                                                                    
+               Using BODMAS rule.                                                                                   
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                 Copyright © 2026 Adda247                                           
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+--- PAGE 5 ---
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                Operation preference wise  Symbol                                                                   
+                        Brackets            [],,()                                                                  
+                       Orders, of      (power),√(root),of                                                           
+                        Division             ÷                                                                      
+                      Multiplication         ×                                                                      
+                        Addition             +                                                                      
+                       Subtraction           −                                                                      
+               New equation: 12 - 4 × 3 = ?                                                                         
+               12 - 12 = ?                                                                                          
+                                                                                                                    
+               ? = 0                                                                                                
+               Thus, correct option is (b).                                                                         
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+           Q.9 Find the odd one out.                                                                                
+                                                                                                                    
+              A. 4 : 16 : 256                                                                                       
+              B. 3 : 9 : 81                                                                                         
+              C. 5 : 25 : 125                                                                                       
+              D. 6 : 36 : 1296                                                                                      
+                                                                                                                    
+           Answer: C                                                                                                
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+            Sol: Logic: (1st number)2= 2nd number, (2nd number)2= 3rd number                                        
+               Now, we check each options.                                                                          
+               Option (a): 4 : 16 : 256 (Follow)                                                                    
+               (4)2= 16, (16)2= 256                                                                                 
+               Option (b): 3 : 9 : 81 (Follow)                                                                      
+               (3)2= 9, (9)2= 81                                                                                    
+               Option (c): 5 : 25 : 125 (Not Follow)                                                                
+               (5)2= 25, (25)2= 125                                                                                
+                                                                                                                    
+               Option (d): 6 : 36 : 1296 (Follow)                                                                   
+               (6)2= 36, (36)2= 1296                                                                                
+               So, 5 : 25 : 125 is odd one out.                                                                     
+               Thus, correct option is (c).                                                                         
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+           Q.10 Eight people P, Q, R, S, T, U, V, W sit around a circle facing the center. P is second right of Q. R is opposite P. S is immediate left of R. T is third to the
+               right of Q. U is sits to the immediate left of S. W is opposite T. Who is immediate right of Q?      
+                                                                                                                    
+              A. P                                                                                                  
+              B. R                                                                                                  
+              C. W                                                                                                  
+              D. V                                                                                                  
+                                                                                                                    
+           Answer: D                                                                                                
+                                                                                                                    
+                                                                                                                    
+            Sol: Given:                                                                                             
+                                                                                                                    
+               Eight people P, Q, R, S, T, U, V, W sit around a circle facing the center.                           
+               P is second right of Q.                                                                              
+               R is opposite P.                                                                                     
+               S is immediate left of R.                                                                            
+               T is third to the right of Q.                                                                        
+               U is sits to the immediate left of S.                                                                
+               W is opposite T.                                                                                     
+               From the given information seating arrangement will be.                                              
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+               So, V is immediate right of Q.                                                                       
+               Thus, correct option is (d).                                                                         
+                                                                                                                    
+                                                                                                                    
+                                                 Copyright © 2026 Adda247                                           
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    
+                                                                                                                    

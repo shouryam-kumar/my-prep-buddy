@@ -489,6 +489,34 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
   // TAB 3: VELOCITY & EFFICIENCY
   // ==========================================
   Widget _buildVelocityView() {
+    final List<dynamic>? velocityData = _analyticsData?['velocityCurve'];
+    
+    List<FlSpot> spots = [];
+    double firstVal = 0;
+    double lastVal = 0;
+    
+    if (velocityData != null && velocityData.isNotEmpty) {
+      spots = velocityData.map((e) => FlSpot((e['day'] as num).toDouble(), (e['accuracy'] as num).toDouble())).toList();
+      firstVal = (velocityData.first['accuracy'] as num).toDouble();
+      lastVal = (velocityData.last['accuracy'] as num).toDouble();
+    } else {
+      // Fallback dummy data if no data yet
+      spots = [
+        const FlSpot(0, 30),
+        const FlSpot(1, 45),
+        const FlSpot(2, 40),
+        const FlSpot(3, 65),
+        const FlSpot(4, 72),
+        const FlSpot(5, 78),
+        const FlSpot(6, 82),
+      ];
+      firstVal = 30;
+      lastVal = 82;
+    }
+
+    final double trend = lastVal - firstVal;
+    final bool isUp = trend >= 0;
+
     return Column(
       key: const ValueKey('velocity'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -517,15 +545,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
                     borderData: FlBorderData(show: false),
                     lineBarsData: [
                       LineChartBarData(
-                        spots: [
-                          const FlSpot(0, 30),
-                          const FlSpot(1, 45),
-                          const FlSpot(2, 40),
-                          const FlSpot(3, 65),
-                          const FlSpot(4, 72),
-                          const FlSpot(5, 78),
-                          const FlSpot(6, 82),
-                        ],
+                        spots: spots,
                         isCurved: true,
                         color: DesignSystem.accent,
                         barWidth: 4,
@@ -541,7 +561,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
                 ),
               ),
               const SizedBox(height: 12),
-              const Center(child: Text('Performance trending UP (+12%)', style: TextStyle(color: DesignSystem.accent, fontSize: 10, fontWeight: FontWeight.bold))),
+              Center(child: Text('Performance trending ${isUp ? 'UP' : 'DOWN'} (${isUp ? '+' : ''}${trend.toStringAsFixed(1)}%)', style: TextStyle(color: isUp ? DesignSystem.accent : DesignSystem.error, fontSize: 10, fontWeight: FontWeight.bold))),
             ],
           ),
         ),

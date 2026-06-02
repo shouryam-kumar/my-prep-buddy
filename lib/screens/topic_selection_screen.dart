@@ -14,16 +14,20 @@ class TopicSelectionScreen extends StatefulWidget {
 }
 
 class _TopicSelectionScreenState extends State<TopicSelectionScreen> {
-  // Level 1: Root Subjects
+  // Level 1: Root Subjects (Sections like GA & GS)
   List<Topic>? _subjects;
   Topic? _selectedSubject;
 
-  // Level 2: Parent Topics
+  // Level 2: Parent Topics (Subjects like Geography)
   List<Topic>? _topics;
   Topic? _selectedTopic;
 
-  // Level 3: Terminal Subtopics
+  // Level 3: Topics (e.g. Atmosphere and Weather)
   List<Topic>? _subtopics;
+  Topic? _selectedSubtopic;
+
+  // Level 4: Terminal Subtopics (e.g. Heat Budget, Humidity and Clouds)
+  List<Topic>? _terminalSubtopics;
   
   final Map<String, double> _performanceMap = {};
   bool _isLoading = true;
@@ -129,15 +133,13 @@ class _TopicSelectionScreenState extends State<TopicSelectionScreen> {
     if (subtopics.isEmpty) {
       if (topic.name.contains('Geography') || topic.name.contains('Solar') || topic.name.contains('Geodesy')) {
         subtopics = [
-          Topic(id: 'gs-sub-universe', parentId: topic.id, name: 'Universe, Cosmos & Solar System Dynamics', description: 'Planetary structures, nebular origin cores, and sun metrics'),
-          Topic(id: 'gs-sub-celestial', parentId: topic.id, name: 'Celestial Bodies, Moons & Star Systems', description: 'Comets, asteroid configurations, and space exploration missions'),
-          Topic(id: 'gs-sub-geodesy', parentId: topic.id, name: 'Earth Geodesy, Grids & Orbital Cycles', description: 'Inclination angles, coordinate grid lines, and high tide cycles'),
-          Topic(id: 'gs-sub-geophysics', parentId: topic.id, name: 'Internal Geophysics & Global Plate Tectonics', description: 'Seismic body waves, lithospheric plate boundaries, and ring of fire dynamics'),
+          Topic(id: 'gs-sub-universe', parentId: topic.id, name: 'Universe and Solar System', description: 'Planetary structures, nebular origin cores, and sun metrics'),
+          Topic(id: 'gs-sub-rocks', parentId: topic.id, name: 'Rocks, Volcanoes, Continents and Oceans', description: 'Rock formations and continental dynamics'),
         ];
       } else if (topic.name.contains('Math')) {
         subtopics = [
-          Topic(id: 'quant-sub-geometry', parentId: topic.id, name: 'Geometry Formulas', description: 'Triangle chords, right angles, and boundary vectors'),
-          Topic(id: 'quant-sub-numbers', parentId: topic.id, name: 'Number Systems', description: 'Prime logic, divisibility parity, and modulus cycles'),
+          Topic(id: 'quant-sub-geometry', parentId: topic.id, name: 'Geometry', description: 'Triangle chords, right angles, and boundary vectors'),
+          Topic(id: 'quant-sub-numbers', parentId: topic.id, name: 'Number Theory', description: 'Prime logic, divisibility parity, and modulus cycles'),
         ];
       } else if (topic.name.contains('Deductive')) {
         subtopics = [
@@ -155,6 +157,47 @@ class _TopicSelectionScreenState extends State<TopicSelectionScreen> {
     });
 
     final performance = await service.getPerformanceForTopics(subtopics.map((s) => s.id).toList());
+    if (!mounted) return;
+
+    setState(() {
+      _performanceMap.addAll(performance);
+      _isLoading = false;
+    });
+  }
+
+  Future<void> _loadTerminalSubtopics(Topic subtopic) async {
+    setState(() {
+      _selectedSubtopic = subtopic;
+      _isLoading = true;
+    });
+    final service = context.read<SupabaseService>();
+    List<Topic> terminalSubtopics = [];
+    try {
+      terminalSubtopics = await service.getSubTopics(subtopic.id, parentName: subtopic.name);
+    } catch (e) {
+      debugPrint('Supabase terminal subtopic fetch error: $e');
+    }
+    if (!mounted) return;
+    
+    // DUMMY FALLBACK DATA FOR LEVEL 4
+    if (terminalSubtopics.isEmpty) {
+      if (subtopic.name.contains('Rocks')) {
+        terminalSubtopics = [
+          Topic(id: 'gs-term-rock-types', parentId: subtopic.id, name: 'Rock Types and Rock Cycle', description: 'Igneous, sedimentary, and metamorphic formations'),
+          Topic(id: 'gs-term-volcanoes', parentId: subtopic.id, name: 'Volcanoes and Volcanic Features', description: 'Types of volcanic eruptions and landforms'),
+        ];
+      } else {
+        terminalSubtopics = [
+          Topic(id: 'fallback-term-001', parentId: subtopic.id, name: '${subtopic.name} Basics', description: 'Core principles and fundamental exercises'),
+        ];
+      }
+    }
+
+    setState(() {
+      _terminalSubtopics = terminalSubtopics;
+    });
+
+    final performance = await service.getPerformanceForTopics(terminalSubtopics.map((s) => s.id).toList());
     if (!mounted) return;
 
     setState(() {
@@ -181,11 +224,13 @@ class _TopicSelectionScreenState extends State<TopicSelectionScreen> {
       appBar: AppBar(
         title: Text(widget.isMixedDrill 
           ? 'Select Subject (Mixed)' 
-          : _selectedTopic != null 
-              ? _selectedTopic!.name 
-              : _selectedSubject != null 
-                  ? _selectedSubject!.name 
-                  : 'Select Subject'),
+          : _selectedSubtopic != null 
+              ? _selectedSubtopic!.name
+              : _selectedTopic != null 
+                  ? _selectedTopic!.name 
+                  : _selectedSubject != null 
+                      ? _selectedSubject!.name 
+                      : 'Select Subject'),
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: (_selectedSubject != null && !widget.isMixedDrill)
@@ -193,7 +238,11 @@ class _TopicSelectionScreenState extends State<TopicSelectionScreen> {
               icon: const Icon(Icons.arrow_back),
               onPressed: () {
                 setState(() {
-                  if (_selectedTopic != null) {
+                  if (_selectedSubtopic != null) {
+                    // Back from Level 4 to Level 3
+                    _selectedSubtopic = null;
+                    _terminalSubtopics = null;
+                  } else if (_selectedTopic != null) {
                     // Back from Level 3 to Level 2
                     _selectedTopic = null;
                     _subtopics = null;
@@ -213,7 +262,9 @@ class _TopicSelectionScreenState extends State<TopicSelectionScreen> {
           ? _buildSubjectList() 
           : _selectedTopic == null 
             ? _buildTopicList() 
-            : _buildSubtopicList(),
+            : _selectedSubtopic == null
+              ? _buildSubtopicList()
+              : _buildTerminalSubtopicList(),
     );
   }
 
@@ -260,7 +311,7 @@ class _TopicSelectionScreenState extends State<TopicSelectionScreen> {
     );
   }
 
-  // Level 3 Terminal Renderer
+  // Level 3 Renderer
   Widget _buildSubtopicList() {
     return ListView.builder(
       padding: const EdgeInsets.all(DesignSystem.padding),
@@ -269,17 +320,33 @@ class _TopicSelectionScreenState extends State<TopicSelectionScreen> {
         final subtopic = _subtopics![index];
         return _buildTopicCard(
           subtopic, 
-          onTap: () => context.push('/practice/active', extra: subtopic).then((_) {
-            _refreshFromCache();
-            if (_selectedTopic != null) _loadSubtopics(_selectedTopic!);
-          }),
-          isSubtopic: true, // Triggers ultimate actions layer
+          onTap: () => _loadTerminalSubtopics(subtopic),
+          icon: Icons.account_tree_outlined,
         );
       },
     );
   }
 
-  Widget _buildTopicCard(Topic topic, {required VoidCallback onTap, IconData? icon, bool isSubtopic = false}) {
+  // Level 4 Terminal Renderer
+  Widget _buildTerminalSubtopicList() {
+    return ListView.builder(
+      padding: const EdgeInsets.all(DesignSystem.padding),
+      itemCount: _terminalSubtopics?.length ?? 0,
+      itemBuilder: (context, index) {
+        final terminalSubtopic = _terminalSubtopics![index];
+        return _buildTopicCard(
+          terminalSubtopic, 
+          onTap: () => context.push('/practice/active', extra: terminalSubtopic).then((_) {
+            _refreshFromCache();
+            if (_selectedSubtopic != null) _loadTerminalSubtopics(_selectedSubtopic!);
+          }),
+          isTerminal: true, // Triggers ultimate actions layer
+        );
+      },
+    );
+  }
+
+  Widget _buildTopicCard(Topic topic, {required VoidCallback onTap, IconData? icon, bool isTerminal = false}) {
     final rawAccuracy = _performanceMap[topic.id];
     final attempts = _performanceMap['${topic.id}-attempts'] ?? 0.0;
     
@@ -292,7 +359,7 @@ class _TopicSelectionScreenState extends State<TopicSelectionScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       child: InkWell(
-        onTap: isSubtopic ? null : onTap,
+        onTap: isTerminal ? null : onTap,
         borderRadius: BorderRadius.circular(24),
         child: Container(
           padding: const EdgeInsets.all(20),
@@ -341,7 +408,7 @@ class _TopicSelectionScreenState extends State<TopicSelectionScreen> {
                       ],
                     ),
                   ),
-                  if (!isSubtopic)
+                  if (!isTerminal)
                     const Icon(Icons.chevron_right, color: DesignSystem.onSurfaceVariant),
                 ],
               ),
@@ -398,7 +465,7 @@ class _TopicSelectionScreenState extends State<TopicSelectionScreen> {
                 ),
               ),
 
-              if (isSubtopic) ...[
+              if (isTerminal) ...[
                 const SizedBox(height: 20),
                 Row(
                   children: [
@@ -453,5 +520,3 @@ class _TopicSelectionScreenState extends State<TopicSelectionScreen> {
     return DesignSystem.accent;
   }
 }
-
-

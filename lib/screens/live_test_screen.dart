@@ -2,9 +2,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
+import 'package:exam_prep_os/services/supabase_service.dart';
+import 'package:provider/provider.dart';
 
 class LiveTestScreen extends StatefulWidget {
-  const LiveTestScreen({super.key});
+  final Map<String, dynamic> config;
+  const LiveTestScreen({super.key, this.config = const {}});
 
   @override
   State<LiveTestScreen> createState() => _LiveTestScreenState();
@@ -12,9 +15,17 @@ class LiveTestScreen extends StatefulWidget {
 
 class _LiveTestScreenState extends State<LiveTestScreen> {
   int _currentQuestion = 1;
-  final int _totalQuestions = 100;
-  int _timeRemaining = 3600; // 1 hour in seconds
+  int _totalQuestions = 10;
+  int _timeRemaining = 3600; 
   Timer? _timer;
+  
+  bool _isLoading = true;
+  String? _testId;
+  
+  // Section Locking State
+  bool _isFullMock = false;
+  List<String> _sections = [];
+  int _currentSectionIndex = 0;
   
   // Question selection states
   int _selectedOption = -1;
@@ -22,69 +33,75 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
   final Set<int> _markedForReview = {};
   final Set<int> _answeredQuestions = {};
 
-  // Generated dynamic bundle of 100 subject questions
-  late final List<Map<String, dynamic>> _mockQuestionsBundle;
+  List<Map<String, dynamic>> _mockQuestionsBundle = [];
+
+  List<int> get _currentSectionIndices {
+    if (!_isFullMock || _sections.isEmpty) {
+      return List.generate(_totalQuestions, (i) => i);
+    }
+    final sec = _sections[_currentSectionIndex];
+    List<int> indices = [];
+    for (int i = 0; i < _mockQuestionsBundle.length; i++) {
+      if (_mockQuestionsBundle[i]['section_name'] == sec) {
+        indices.add(i);
+      }
+    }
+    return indices;
+  }
 
   @override
   void initState() {
     super.initState();
-    // Dynamically spawn 100 distinct testing items segregated by exam subject bands
-    _mockQuestionsBundle = List.generate(_totalQuestions, (index) {
-      final qNum = index + 1;
-      if (qNum <= 30) {
-        // Quantitative Aptitude
-        final speed = (qNum * 2) + 40;
-        final time = qNum + 10;
-        return {
-          'subject': 'Quantitative Aptitude',
-          'text': "Question #$qNum: A freight train moving at a constant speed of $speed km/h crosses a secondary tunnel in precisely $time seconds. Calculate the absolute absolute length of the structure.",
-          'options': [
-            "${(qNum * 12) + 110} meters",
-            "${(qNum * 12) + 130} meters",
-            "${(qNum * 12) + 150} meters",
-            "Data inadequate"
-          ],
-        };
-      } else if (qNum <= 60) {
-        // Logical Reasoning
-        return {
-          'subject': 'Logical Reasoning',
-          'text': "Question #$qNum: In a standardized matrix encryption, if symbol series ALPHA yields weight ${qNum * 3} and series BETA yields ${qNum * 4}, what is the mapped absolute output for symbol sequence DELTA?",
-          'options': [
-            "CIPHER-${qNum * 6}",
-            "CIPHER-${(qNum * 6) + 3}",
-            "CIPHER-${(qNum * 6) + 5}",
-            "None of the derived sequences"
-          ],
-        };
-      } else if (qNum <= 85) {
-        // Verbal Ability
-        return {
-          'subject': 'Verbal Ability',
-          'text': "Question #$qNum: Select the contextually optimized synonym structural equivalent for the underlined segment: 'The corporate mandate was proven to be absolutely implacable.'",
-          'options': [
-            "Uncompromising",
-            "Benevolent",
-            "Sporadic",
-            "Vulnerable"
-          ],
-        };
-      } else {
-        // General Awareness
-        return {
-          'subject': 'General Awareness',
-          'text': "Question #$qNum: Which primary legislative regulatory act governed the statutory inter-bank capital allocation ratios authorized during the recent summit convention?",
-          'options': [
-            "Apex Credit Directive",
-            "Sovereign Equity Ordinance",
-            "Statutory Solvency Tier",
-            "Liquidity Validation Provision"
-          ],
-        };
-      }
-    });
+    _totalQuestions = widget.config['questionCount'] as int? ?? 10;
+    _isFullMock = widget.config['subject'] == null;
+    
+    _initializeTest();
+  }
 
-    _startTimer();
+  Future<void> _initializeTest() async {
+    final service = context.read<SupabaseService>();
+    final title = widget.config['title'] as String? ?? 'Custom Mock Run';
+    final subject = widget.config['subject'] as String?;
+    final tag = widget.config['tag'] as String?;
+    
+    _testId = await service.createMockTestSession(title, _totalQuestions);
+    _mockQuestionsBundle = await service.generateMockTestQuestions(_totalQuestions, subject: subject, tag: tag);
+    
+    if (_mockQuestionsBundle.length < _totalQuestions) {
+      _totalQuestions = _mockQuestionsBundle.length;
+    }
+    
+    if (_isFullMock) {
+      for (var q in _mockQuestionsBundle) {
+        final sec = q['section_name'] as String?;
+        if (sec != null && !_sections.contains(sec)) {
+          _sections.add(sec);
+        }
+      }
+    }
+
+    _resetTimerForSection();
+    
+    if (mounted) {
+      setState(() {
+        _isLoading = false;
+        if (_totalQuestions > 0) {
+          if (_currentSectionIndices.isNotEmpty) {
+            _currentQuestion = _currentSectionIndices.first + 1;
+          }
+          _startTimer();
+        }
+      });
+    }
+  }
+
+  void _resetTimerForSection() {
+    final int totalMins = widget.config['timeLimit'] as int? ?? 60;
+    if (_isFullMock && _sections.isNotEmpty) {
+      _timeRemaining = (totalMins * 60) ~/ _sections.length;
+    } else {
+      _timeRemaining = totalMins * 60;
+    }
   }
 
   @override
@@ -94,16 +111,25 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
   }
 
   void _startTimer() {
+    _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       setState(() {
         if (_timeRemaining > 0) {
           _timeRemaining--;
         } else {
-          _timer?.cancel();
-          _submitTest();
+          _handleTimeUp();
         }
       });
     });
+  }
+
+  void _handleTimeUp() {
+    if (_isFullMock && _currentSectionIndex < _sections.length - 1) {
+      _submitSection(); 
+    } else {
+      _timer?.cancel();
+      _submitTest();
+    }
   }
 
   String _formatTime(int seconds) {
@@ -151,21 +177,26 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
       });
     }
     
-    if (_currentQuestion < _totalQuestions) {
+    final indices = _currentSectionIndices;
+    final currentIndexInList = indices.indexOf(_currentQuestion - 1);
+    
+    if (currentIndexInList < indices.length - 1) {
       setState(() {
-        _currentQuestion++;
+        _currentQuestion = indices[currentIndexInList + 1] + 1;
         _selectedOption = _answers[_currentQuestion - 1] ?? -1;
       });
     } else {
-      // Prompt finishing dialog
-      _showSubmitDialog();
+      _showSectionSubmitDialog();
     }
   }
 
   void _previousQuestion() {
-    if (_currentQuestion > 1) {
+    final indices = _currentSectionIndices;
+    final currentIndexInList = indices.indexOf(_currentQuestion - 1);
+    
+    if (currentIndexInList > 0) {
       setState(() {
-        _currentQuestion--;
+        _currentQuestion = indices[currentIndexInList - 1] + 1;
         _selectedOption = _answers[_currentQuestion - 1] ?? -1;
       });
     }
@@ -182,47 +213,111 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
   }
 
   void _goToQuestion(int questionNumber) {
-    setState(() {
-      _currentQuestion = questionNumber;
-      _selectedOption = _answers[_currentQuestion - 1] ?? -1;
-    });
+    // Only allow going to question if it belongs to current section
+    if (_currentSectionIndices.contains(questionNumber - 1)) {
+      setState(() {
+        _currentQuestion = questionNumber;
+        _selectedOption = _answers[_currentQuestion - 1] ?? -1;
+      });
+    }
   }
 
-  void _submitTest() {
+  void _submitSection() {
+    if (_isFullMock && _currentSectionIndex < _sections.length - 1) {
+      setState(() {
+        _currentSectionIndex++;
+        _resetTimerForSection();
+        _currentQuestion = _currentSectionIndices.first + 1;
+        _selectedOption = _answers[_currentQuestion - 1] ?? -1;
+      });
+    } else {
+      _submitTest();
+    }
+  }
+
+  Future<void> _submitTest() async {
     _timer?.cancel();
-    // Dispatch seamlessly to final test result dashboard
-    context.push('/tests/result-detail');
+    
+    double score = 0;
+    List<Map<String, dynamic>> attempts = [];
+    final int totalMins = widget.config['timeLimit'] as int? ?? 60;
+    int totalTimeAllowed = totalMins * 60;
+    // Rough estimate for multi-section
+    int timeTaken = _isFullMock ? (totalTimeAllowed) : (totalTimeAllowed - _timeRemaining);
+    
+    for (int i = 0; i < _totalQuestions; i++) {
+      final q = _mockQuestionsBundle[i];
+      final selectedOptIndex = _answers[i];
+      final isCorrect = selectedOptIndex != null && q['options'][selectedOptIndex] == q['correct_option'];
+      
+      if (isCorrect) score += 1;
+      
+      if (_testId != null) {
+        attempts.add({
+          'test_id': _testId,
+          'question_id': q['id'],
+          'selected_option': selectedOptIndex != null ? q['options'][selectedOptIndex] : null,
+          'is_correct': isCorrect,
+          'attempt_order': i + 1,
+        });
+      }
+    }
+    
+    if (_testId != null) {
+      final service = context.read<SupabaseService>();
+      await service.submitMockTestResults(_testId!, score, timeTaken, attempts);
+    }
+    
+    if (mounted) {
+      context.pushReplacement('/tests/result-detail', extra: {
+        'score': score,
+        'total': _totalQuestions,
+        'timeTaken': timeTaken,
+        'title': widget.config['title'] ?? 'Mock Test',
+      });
+    }
   }
 
-  void _showSubmitDialog() {
+  void _showSectionSubmitDialog() {
+    final bool isLastSection = !_isFullMock || _currentSectionIndex == _sections.length - 1;
+    final sectionName = _isFullMock && _sections.isNotEmpty ? _sections[_currentSectionIndex] : 'Test';
+    
+    int answeredInSection = 0;
+    for (int i in _currentSectionIndices) {
+      if (_answeredQuestions.contains(i)) answeredInSection++;
+    }
+
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: AppTheme.surface,
-        title: const Text('Submit Simulation Sprint?', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        title: Text('Submit $sectionName?', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Questions committed: ${_answeredQuestions.length}/$_totalQuestions', style: const TextStyle(color: Colors.white70)),
-            const SizedBox(height: 4),
-            Text('Marked for review buffers: ${_markedForReview.length}', style: const TextStyle(color: AppTheme.warning)),
+            Text('Committed in this section: $answeredInSection/${_currentSectionIndices.length}', style: const TextStyle(color: Colors.white70)),
             const SizedBox(height: 12),
-            const Text('Locking in finishes active timers & routes directly to granular performance analysis matrices.', style: TextStyle(color: AppTheme.onSurfaceVariant, fontSize: 12)),
+            Text(
+              isLastSection 
+                ? 'Locking in finishes the entire sprint & routes to analysis.'
+                : 'Warning: Strict Section Locking is ON. You cannot return to $sectionName once you proceed.', 
+              style: const TextStyle(color: AppTheme.warning, fontSize: 12, fontWeight: FontWeight.bold)
+            ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Resume Sprint', style: TextStyle(color: AppTheme.primary)),
+            child: const Text('Resume', style: TextStyle(color: AppTheme.primary)),
           ),
           ElevatedButton(
             onPressed: () {
               Navigator.of(context).pop();
-              _submitTest();
+              _submitSection();
             },
             style: ElevatedButton.styleFrom(backgroundColor: AppTheme.error),
-            child: const Text('Confirm Lock-in', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: Text(isLastSection ? 'Final Submit' : 'Lock Section', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -231,11 +326,30 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Read actively pointed dynamic runtime payload
+    if (_isLoading) {
+      return Scaffold(
+        backgroundColor: AppTheme.background,
+        body: const Center(child: CircularProgressIndicator(color: AppTheme.primary)),
+      );
+    }
+    
+    if (_mockQuestionsBundle.isEmpty) {
+      return Scaffold(
+        backgroundColor: AppTheme.background,
+        appBar: AppBar(backgroundColor: Colors.transparent),
+        body: const Center(child: Text('Not enough questions available in the database.', style: TextStyle(color: Colors.white))),
+      );
+    }
+
     final currentQData = _mockQuestionsBundle[_currentQuestion - 1];
-    final String activeSubject = currentQData['subject'] as String;
-    final String activeQuestionText = currentQData['text'] as String;
-    final List<String> activeOptions = currentQData['options'] as List<String>;
+    final String activeSubject = currentQData['section_name'] ?? currentQData['topics']?['subject'] ?? 'General';
+    final String activeQuestionText = currentQData['question_text'] as String;
+    final List<String> activeOptions = (currentQData['options'] as List).map((e) => e.toString()).toList();
+    
+    final indices = _currentSectionIndices;
+    final currentIndexInList = indices.indexOf(_currentQuestion - 1);
+    final bool isLastInSection = currentIndexInList == indices.length - 1;
+    final bool isLastSectionOverall = !_isFullMock || _currentSectionIndex == _sections.length - 1;
 
     return Scaffold(
       backgroundColor: AppTheme.background,
@@ -243,8 +357,10 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Endurance Mock Run', style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 10, letterSpacing: 1.1)),
-            Text('Item $_currentQuestion of $_totalQuestions', style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)),
+            Text(_isFullMock ? 'Section ${_currentSectionIndex + 1}/${_sections.length}: $activeSubject' : 'Endurance Mock Run', 
+              style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 10, letterSpacing: 1.1)),
+            Text('Item ${currentIndexInList + 1} of ${indices.length}', 
+              style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)),
           ],
         ),
         backgroundColor: Colors.transparent,
@@ -253,6 +369,7 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
           Center(
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              margin: const EdgeInsets.only(right: 12),
               decoration: BoxDecoration(
                 color: _timeRemaining < 300 ? AppTheme.error : AppTheme.success.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(20),
@@ -275,12 +392,11 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
               ),
             ),
           ),
-          const SizedBox(width: AppTheme.padding),
         ],
       ),
       body: Column(
         children: [
-          // Collapsible Navigation map palette
+          // Navigation map palette for CURRENT SECTION
           Container(
             height: 135,
             padding: const EdgeInsets.symmetric(horizontal: AppTheme.padding, vertical: 8),
@@ -294,9 +410,9 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'Cross-Subject Matrix Map',
-                      style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                    Text(
+                      _isFullMock ? 'Section Matrix Map' : 'Cross-Subject Matrix Map',
+                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
                     ),
                     Text(
                       activeSubject.toUpperCase(),
@@ -313,11 +429,12 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
                       crossAxisSpacing: 4,
                       childAspectRatio: 1,
                     ),
-                    itemCount: _totalQuestions,
+                    itemCount: indices.length,
                     itemBuilder: (context, index) {
-                      final questionNumber = index + 1;
+                      final globalIndex = indices[index];
+                      final questionNumber = globalIndex + 1;
                       final isCurrent = questionNumber == _currentQuestion;
-                      final statusColor = _getQuestionColor(index);
+                      final statusColor = _getQuestionColor(globalIndex);
                       
                       return GestureDetector(
                         onTap: () => _goToQuestion(questionNumber),
@@ -331,7 +448,7 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
                           ),
                           child: Center(
                             child: Text(
-                              '$questionNumber',
+                              '${index + 1}',
                               style: TextStyle(
                                 color: statusColor == AppTheme.surface ? Colors.white60 : Colors.white,
                                 fontSize: 9,
@@ -364,7 +481,6 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Active category badge header
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
@@ -378,7 +494,6 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
                   ),
                   const SizedBox(height: 12),
 
-                  // Tailored dynamic statement string
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(18),
@@ -399,7 +514,6 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
                   ),
                   const SizedBox(height: 24),
 
-                  // Option triggers selection loops
                   ...List.generate(activeOptions.length, (index) {
                     final isSelected = _selectedOption == index;
                     return Padding(
@@ -478,7 +592,7 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
                     Expanded(
                       flex: 3,
                       child: OutlinedButton(
-                        onPressed: _currentQuestion > 1 ? _previousQuestion : null,
+                        onPressed: currentIndexInList > 0 ? _previousQuestion : null,
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           side: const BorderSide(color: Colors.white24),
@@ -526,7 +640,7 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
                         child: Text(
-                          _currentQuestion == _totalQuestions ? 'Finish' : 'Save & Next',
+                          isLastInSection ? 'Review' : 'Save & Next',
                           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
                         ),
                       ),
@@ -538,14 +652,17 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
                   width: double.infinity,
                   height: 38,
                   child: ElevatedButton(
-                    onPressed: _showSubmitDialog,
+                    onPressed: _showSectionSubmitDialog,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppTheme.error.withValues(alpha: 0.8),
                       foregroundColor: Colors.white,
                       elevation: 0,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),
-                    child: const Text('SUBMIT SIMULATION SPRINT', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.1)),
+                    child: Text(
+                      isLastSectionOverall ? 'SUBMIT SIMULATION SPRINT' : 'LOCK SECTION & PROCEED',
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.1)
+                    ),
                   ),
                 ),
               ],
@@ -577,5 +694,4 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
     );
   }
 }
-
 enum QuestionStatus { answered, unanswered, markedForReview }

@@ -181,6 +181,7 @@ final GoRouter appRouter = GoRouter(
                 ),
                 GoRoute(
                   path: 'active',
+                  parentNavigatorKey: _rootNavigatorKey,
                   builder: (context, state) {
                     if (state.extra is Map<String, dynamic>) {
                       final map = state.extra as Map<String, dynamic>;
@@ -195,6 +196,7 @@ final GoRouter appRouter = GoRouter(
                 ),
                 GoRoute(
                   path: 'summary',
+                  parentNavigatorKey: _rootNavigatorKey,
                   builder: (context, state) {
                     final data = state.extra as Map<String, dynamic>? ?? {};
                     return SessionSummaryScreen(summaryData: data);
@@ -202,6 +204,7 @@ final GoRouter appRouter = GoRouter(
                 ),
                 GoRoute(
                   path: 'feedback',
+                  parentNavigatorKey: _rootNavigatorKey,
                   builder: (context, state) {
                     final extra = state.extra as Map<String, dynamic>?;
                     return QuestionFeedbackScreen(isCorrect: extra?['isCorrect'] ?? true);
@@ -236,11 +239,17 @@ final GoRouter appRouter = GoRouter(
                 ),
                 GoRoute(
                   path: 'live-test',
-                  builder: (context, state) => const LiveTestScreen(),
+                  builder: (context, state) {
+                    final config = state.extra as Map<String, dynamic>? ?? {};
+                    return LiveTestScreen(config: config);
+                  },
                 ),
                 GoRoute(
                   path: 'result-detail',
-                  builder: (context, state) => const ResultDetailScreen(),
+                  builder: (context, state) {
+                    final args = state.extra as Map<String, dynamic>? ?? {};
+                    return ResultDetailScreen(args: args);
+                  },
                 ),
               ],
             ),

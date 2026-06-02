@@ -2,14 +2,32 @@ import 'package:flutter/material.dart';
 import 'package:exam_prep_os/theme/design_system.dart';
 
 class ResultDetailScreen extends StatelessWidget {
-  const ResultDetailScreen({super.key});
+  final Map<String, dynamic> args;
+  const ResultDetailScreen({super.key, this.args = const {}});
 
   @override
   Widget build(BuildContext context) {
+    final double score = (args['score'] as num?)?.toDouble() ?? 154.0;
+    final int total = (args['total'] as num?)?.toInt() ?? 200;
+    final int timeTakenSeconds = (args['timeTaken'] as num?)?.toInt() ?? 3504;
+    final String title = args['title'] as String? ?? 'Mock Test Result';
+    
+    final percentage = total > 0 ? (score / total) * 100 : 0.0;
+    
+    // Formatting time
+    final hours = timeTakenSeconds ~/ 3600;
+    final minutes = (timeTakenSeconds % 3600) ~/ 60;
+    final secs = timeTakenSeconds % 60;
+    String timeStr = '';
+    if (hours > 0) timeStr += '${hours.toString().padLeft(2, '0')}:';
+    timeStr += '${minutes.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
+    
+    final avgTimePerQ = total > 0 ? timeTakenSeconds ~/ total : 0;
+
     return Scaffold(
       backgroundColor: DesignSystem.background,
       appBar: AppBar(
-        title: const Text('Mock Test #13 Result'),
+        title: Text(title),
         backgroundColor: Colors.transparent,
         elevation: 0,
       ),
@@ -17,14 +35,14 @@ class ResultDetailScreen extends StatelessWidget {
         padding: const EdgeInsets.all(DesignSystem.padding),
         child: Column(
           children: [
-            const GlassCard(
+            GlassCard(
               child: Column(
                 children: [
-                  Text('Overall Score', style: TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 16)),
-                  SizedBox(height: 8),
-                  Text('154 / 200', style: TextStyle(color: DesignSystem.accent, fontSize: 40, fontWeight: FontWeight.bold)),
-                  SizedBox(height: 8),
-                  Text('Percentile: 92.4%', style: TextStyle(color: Colors.white70, fontSize: 16)),
+                  const Text('Overall Score', style: TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 16)),
+                  const SizedBox(height: 8),
+                  Text('${score.toInt()} / $total', style: const TextStyle(color: DesignSystem.accent, fontSize: 40, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  Text('Accuracy: ${percentage.toStringAsFixed(1)}%', style: const TextStyle(color: Colors.white70, fontSize: 16)),
                 ],
               ),
             ),
@@ -36,16 +54,12 @@ class ResultDetailScreen extends StatelessWidget {
             const SizedBox(height: DesignSystem.padding),
             Text('Time Analysis', style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: DesignSystem.gap),
-            const GlassCard(
+            GlassCard(
               child: Column(
                 children: [
-                  _TimeRow(label: 'Total Time Spent', value: '58:24'),
-                  Divider(color: Colors.white10),
-                  _TimeRow(label: 'Avg. Time per Q', value: '35s'),
-                  Divider(color: Colors.white10),
-                  _TimeRow(label: 'Time on Correct Q', value: '28s'),
-                  Divider(color: Colors.white10),
-                  _TimeRow(label: 'Time on Incorrect Q', value: '54s'),
+                  _TimeRow(label: 'Total Time Spent', value: timeStr),
+                  const Divider(color: Colors.white10),
+                  _TimeRow(label: 'Avg. Time per Q', value: '${avgTimePerQ}s'),
                 ],
               ),
             ),
