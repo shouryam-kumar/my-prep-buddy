@@ -211,7 +211,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
             title: '${wt['subject']}: ${wt['name']}',
             accuracy: '${(wt['accuracy'] as num).toInt()}%',
             priorityColor: (wt['accuracy'] as num) < 40 ? DesignSystem.error : DesignSystem.warning,
-            onTap: () => _launchTargetedDrill(wt['name'], wt['id']),
+            onTap: () => _launchTargetedReview(wt['name'], wt['id']),
           )),
         ] else ...[
           Text('Recommended Focus', style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
@@ -327,7 +327,13 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: priorityColor.withValues(alpha: 0.4))),
               ),
-              child: const Text('REMEDY', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+              child: const Row(
+                children: [
+                  Icon(Icons.menu_book, size: 12),
+                  SizedBox(width: 4),
+                  Text('REVIEW', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                ],
+              ),
             ),
           ],
         ),
@@ -335,10 +341,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
     );
   }
 
-  // Helper integration firing targeted drills
-  void _launchTargetedDrill(String topicName, String topicId) {
-    final targetTopic = Topic(id: topicId, name: topicName, description: 'Targeted Analytics Handoff Recovery Drill');
-    context.push('/practice/active', extra: targetTopic);
+  // Helper integration firing targeted theory review
+  void _launchTargetedReview(String topicName, String topicId) {
+    final targetTopic = Topic(id: topicId, name: topicName, description: 'Targeted Analytics Handoff Recovery Review');
+    context.push('/practice/concepts', extra: targetTopic);
   }
 
   // ==========================================

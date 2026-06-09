@@ -197,8 +197,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
                   _buildStat('Streak', '$streak Days', Icons.local_fire_department, DesignSystem.warning),
+                  _buildStat('XP', '${_profile?.totalXp ?? 0}', Icons.stars, DesignSystem.accent),
                   _buildStat('Solved', '$solvedCount Qs', Icons.task_alt, DesignSystem.primary),
-                  _buildStat('Mock Tests', '$mockCount', Icons.assignment, DesignSystem.accent),
                 ],
               ),
               const SizedBox(height: 30),

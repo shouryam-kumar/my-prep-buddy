@@ -70,19 +70,44 @@ class _HomeScreenState extends State<HomeScreen> {
         elevation: 0,
         actions: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: DesignSystem.padding),
-            child: InkWell(
-              onTap: () => context.push('/home/leaderboard'),
-              child: Row(
-                children: [
-                  const Icon(Icons.local_fire_department, color: DesignSystem.warning),
-                  const SizedBox(width: 4),
-                  Text(
-                    '${_stats?['streak'] ?? 0} Day Streak',
-                    style: const TextStyle(color: DesignSystem.warning, fontWeight: FontWeight.bold),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(
+              children: [
+                // XP Badge
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: DesignSystem.accent.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: DesignSystem.accent.withValues(alpha: 0.3)),
                   ),
-                ],
-              ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.stars, color: DesignSystem.accent, size: 14),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${_profile?.totalXp ?? 0}',
+                        style: const TextStyle(color: DesignSystem.accent, fontWeight: FontWeight.bold, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                InkWell(
+                  onTap: () => context.push('/home/leaderboard'),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.local_fire_department, color: DesignSystem.warning),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${_stats?['streak'] ?? 0}',
+                        style: const TextStyle(color: DesignSystem.warning, fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: DesignSystem.padding),
+              ],
             ),
           )
         ],

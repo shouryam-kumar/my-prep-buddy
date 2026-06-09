@@ -17,6 +17,7 @@ class _RevisionScreenState extends State<RevisionScreen> {
   bool _isLoading = true;
   List<Question> _incorrectQuestions = [];
   Map<String, List<Question>> _groupedMistakes = {};
+  List<Map<String, dynamic>> _scheduledTasks = [];
   
   double _day1Memory = 0.95;
   double _day3Memory = 0.75;
@@ -33,6 +34,7 @@ class _RevisionScreenState extends State<RevisionScreen> {
     final service = context.read<SupabaseService>();
     try {
       final incorrect = await service.getIncorrectQuestions();
+      final scheduled = await service.getScheduledRevisionTasks();
       final stats = await service.getDashboardStats();
       final totalSolved = (stats['solved'] as num?)?.toInt() ?? 0;
       
@@ -61,6 +63,7 @@ class _RevisionScreenState extends State<RevisionScreen> {
         setState(() {
           _incorrectQuestions = incorrect;
           _groupedMistakes = groups;
+          _scheduledTasks = scheduled;
           _isLoading = false;
         });
       }
@@ -74,17 +77,26 @@ class _RevisionScreenState extends State<RevisionScreen> {
     }
   }
 
-  String _getSubject(Question q) {
-    if (q.tags.isEmpty) return 'General Studies';
-    final tags = q.tags.map((t) => t.toLowerCase()).toList();
-    if (tags.any((t) => t.contains('math') || t.contains('arithmetic') || t.contains('quant'))) {
-      return 'Quantitative Aptitude';
-    }
-    if (tags.any((t) => t.contains('english') || t.contains('vocabulary') || t.contains('grammar') || t.contains('spelling') || t.contains('reading'))) {
-      return 'Verbal Ability';
-    }
-    if (tags.any((t) => t.contains('reasoning') || t.contains('logic') || t.contains('syllogism') || t.contains('aptitude'))) {
-      return 'Logical Reasoning';
+  String _getSubject(dynamic item) {
+    if (item is Question) {
+      if (item.tags.isEmpty) return 'General Studies';
+      final tags = item.tags.map((t) => t.toLowerCase()).toList();
+      if (tags.any((t) => t.contains('math') || t.contains('arithmetic') || t.contains('quant'))) {
+        return 'Quantitative Aptitude';
+      }
+      if (tags.any((t) => t.contains('english') || t.contains('vocabulary') || t.contains('grammar') || t.contains('spelling') || t.contains('reading'))) {
+        return 'Verbal Ability';
+      }
+      if (tags.any((t) => t.contains('reasoning') || t.contains('logic') || t.contains('syllogism') || t.contains('aptitude'))) {
+        return 'Logical Reasoning';
+      }
+      return 'General Studies';
+    } else if (item is String) {
+      final s = item.toLowerCase();
+      if (s.contains('quant') || s.contains('math')) return 'Quantitative Aptitude';
+      if (s.contains('reasoning') || s.contains('logic')) return 'Logical Reasoning';
+      if (s.contains('verbal') || s.contains('english')) return 'Verbal Ability';
+      return 'General Studies';
     }
     return 'General Studies';
   }
@@ -160,22 +172,57 @@ class _RevisionScreenState extends State<RevisionScreen> {
                 child: ListView(
                   scrollDirection: Axis.horizontal,
                   children: [
-                    _buildIntervalNode('Day 1', 'Immediate Decay', _day1Memory, DesignSystem.error, true),
-                    _buildIntervalNode('Day 3', 'Reinforcement', _day3Memory, DesignSystem.warning, true),
-                    _buildIntervalNode('Day 7', 'Stabilization', _day7Memory, DesignSystem.primary, false),
-                    _buildIntervalNode('Day 15', 'Long-Term Anchor', _day15Memory, DesignSystem.accent, false),
+                    _buildIntervalNode('Day 1', 'Immediate Decay', _day1Memory, DesignSystem.error, _scheduledTasks.any((t) => t['cycle_count'] == 1)),
+                    _buildIntervalNode('Day 3', 'Reinforcement', _day3Memory, DesignSystem.warning, _scheduledTasks.any((t) => t['cycle_count'] == 3)),
+                    _buildIntervalNode('Day 7', 'Stabilization', _day7Memory, DesignSystem.primary, _scheduledTasks.any((t) => t['cycle_count'] == 7)),
+                    _buildIntervalNode('Day 15', 'Long-Term Anchor', _day15Memory, DesignSystem.accent, _scheduledTasks.any((t) => t['cycle_count'] == 15)),
                   ],
                 ),
               ),
               
               const SizedBox(height: 32),
               
+              // NEW: Scheduled Topic Revisions
+              if (_scheduledTasks.isNotEmpty) ...[
+                Text(
+                  'Scheduled for Today',
+                  style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Topics due for reinforcement based on your last practice session.',
+                  style: TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 12),
+                ),
+                const SizedBox(height: 16),
+                ..._scheduledTasks.map((task) {
+                  final topicData = task['topics'] as Map<String, dynamic>;
+                  final subject = topicData['subject'] ?? 'General Studies';
+                  final name = topicData['name'] ?? 'Topic';
+                  final color = _getSubjectColor(subject);
+                  final icon = _getSubjectIcon(subject);
+                  final cycle = task['cycle_count'] ?? 1;
+
+                  return _buildDispatchCard(
+                    context: context,
+                    subject: subject,
+                    title: name,
+                    subtitle: 'Spaced Repetition: Day $cycle reinforcement cycle active.',
+                    progress: 0.0,
+                    icon: icon,
+                    badgeColor: color,
+                    targetTopic: Topic(id: topicData['id'], name: name, subject: subject),
+                    isScheduled: true,
+                  );
+                }),
+                const SizedBox(height: 24),
+              ],
+
               // Active Revision Action Queue Header
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Priority Review Sets',
+                    'Mistake Recovery',
                     style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                   Container(
@@ -186,7 +233,7 @@ class _RevisionScreenState extends State<RevisionScreen> {
                       border: Border.all(color: hasRealMistakes ? DesignSystem.accent.withValues(alpha: 0.3) : Colors.white12),
                     ),
                     child: Text(
-                      hasRealMistakes ? '${_groupedMistakes.length} Active Queues' : '0 Active Queues',
+                      hasRealMistakes ? '${_groupedMistakes.length} Sets' : '0 Sets',
                       style: TextStyle(color: hasRealMistakes ? DesignSystem.accent : Colors.white54, fontSize: 10, fontWeight: FontWeight.bold),
                     ),
                   ),
@@ -228,8 +275,8 @@ class _RevisionScreenState extends State<RevisionScreen> {
                   return _buildDispatchCard(
                     context: context,
                     subject: subject,
-                    title: '$subject Recovery Drill',
-                    subtitle: '${list.length} High-impact conceptual errors waiting to be cleared',
+                    title: '$subject Recovery',
+                    subtitle: '${list.length} high-impact errors waiting to be cleared.',
                     progress: 0.0,
                     icon: icon,
                     badgeColor: color,
@@ -237,8 +284,8 @@ class _RevisionScreenState extends State<RevisionScreen> {
                     questions: list,
                   );
                 }),
-              ] else ...[
-                // Rich, premium fallbacks to ensure welcoming onboarding experience and warmup templates
+              ] else if (_scheduledTasks.isEmpty) ...[
+                // Rich, premium fallbacks only if BOTH lists are empty
                 _buildDispatchCard(
                   context: context,
                   subject: 'Quantitative Aptitude',
@@ -355,11 +402,13 @@ class _RevisionScreenState extends State<RevisionScreen> {
     required Color badgeColor,
     required Topic targetTopic,
     List<Question>? questions,
+    bool isScheduled = false,
   }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       child: GlassCard(
         padding: const EdgeInsets.all(18),
+        borderColor: isScheduled ? badgeColor.withValues(alpha: 0.3) : null,
         onTap: () {
           if (questions != null && questions.isNotEmpty) {
             // Trigger dynamic recovery handoff directly to practice drill state with preloaded incorrect questions
@@ -389,8 +438,8 @@ class _RevisionScreenState extends State<RevisionScreen> {
                   ],
                 ),
                 Text(
-                  questions != null ? 'Remedy Loop' : '${(progress * 100).toInt()}% Reviewed',
-                  style: TextStyle(color: questions != null ? DesignSystem.accent : Colors.white54, fontSize: 11, fontWeight: questions != null ? FontWeight.bold : FontWeight.normal),
+                  isScheduled ? 'DUE NOW' : (questions != null ? 'Remedy Loop' : '${(progress * 100).toInt()}% Reviewed'),
+                  style: TextStyle(color: (isScheduled || questions != null) ? (isScheduled ? DesignSystem.warning : DesignSystem.accent) : Colors.white54, fontSize: 11, fontWeight: (isScheduled || questions != null) ? FontWeight.bold : FontWeight.normal),
                 ),
               ],
             ),
@@ -411,9 +460,9 @@ class _RevisionScreenState extends State<RevisionScreen> {
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(4),
                     child: LinearProgressIndicator(
-                      value: progress,
+                      value: isScheduled ? 1.0 : progress,
                       backgroundColor: Colors.white.withValues(alpha: 0.05),
-                      color: badgeColor,
+                      color: isScheduled ? badgeColor.withValues(alpha: 0.4) : badgeColor,
                       minHeight: 4,
                     ),
                   ),
@@ -421,7 +470,7 @@ class _RevisionScreenState extends State<RevisionScreen> {
                 const SizedBox(width: 16),
                 Row(
                   children: [
-                    Text('LAUNCH DRILL', style: TextStyle(color: badgeColor, fontSize: 11, fontWeight: FontWeight.bold)),
+                    Text(isScheduled ? 'START REVISION' : 'LAUNCH DRILL', style: TextStyle(color: badgeColor, fontSize: 11, fontWeight: FontWeight.bold)),
                     const SizedBox(width: 2),
                     Icon(Icons.arrow_forward, color: badgeColor, size: 12),
                   ],

@@ -83,11 +83,11 @@ class _PlannerScreenState extends State<PlannerScreen> {
     }
   }
 
-  Future<void> _generatePlans() async {
+  Future<void> _generatePlans({bool isRecoveryMode = false}) async {
     setState(() => _isGenerating = true);
     final service = context.read<SupabaseService>();
     try {
-      await service.generateDailyStudyPlans();
+      await service.generateDailyStudyPlans(isRecoveryMode: isRecoveryMode);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -105,43 +105,50 @@ class _PlannerScreenState extends State<PlannerScreen> {
     }
   }
 
-  void _launchTheory(StudyPlan plan) {
-    if (plan.topicId == null) return;
-    final topic = Topic(
-      id: plan.topicId!,
-      name: plan.topicName ?? 'Concept Topic',
-    );
-    context.push('/practice/concepts', extra: topic).then((_) {
-      if (mounted) {
-        _toggleStatus(plan, forceComplete: true);
+  Future<void> _handleManualResync() async {
+    final service = context.read<SupabaseService>();
+    setState(() => _isGenerating = true);
+    
+    final isBurntOut = await service.checkPotentialBurnout();
+    
+    if (isBurntOut && mounted) {
+      setState(() => _isGenerating = false);
+      final useRecovery = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          backgroundColor: DesignSystem.surface,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Row(
+            children: [
+              Icon(Icons.bolt, color: DesignSystem.warning),
+              SizedBox(width: 8),
+              Text('Recovery Mode?', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            ],
+          ),
+          content: const Text(
+            'It looks like you\'ve missed several tasks recently. Would you like to switch to Recovery Mode? \n\nWe\'ll prioritize shorter, revision-focused tasks to help you catch up without burnout.',
+            style: TextStyle(color: DesignSystem.onSurfaceVariant),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('NO, KEEP PLAN', style: TextStyle(color: Colors.white54)),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              style: ElevatedButton.styleFrom(backgroundColor: DesignSystem.warning),
+              child: const Text('YES, START RECOVERY', style: TextStyle(color: DesignSystem.background, fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+      );
+      
+      if (useRecovery != null) {
+        _generatePlans(isRecoveryMode: useRecovery);
       }
-    });
-  }
-
-  void _launchPractice(StudyPlan plan) {
-    if (plan.topicId == null) return;
-    final topic = Topic(
-      id: plan.topicId!,
-      name: plan.topicName ?? 'Practice Topic',
-    );
-    context.push('/practice/active', extra: topic).then((_) {
-      if (mounted) {
-        _loadPlans();
-      }
-    });
-  }
-
-  void _showAddTaskSheet() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => AddTaskSheet(selectedDate: _selectedDate),
-    ).then((added) {
-      if (added == true && mounted) {
-        _loadPlans();
-      }
-    });
+    } else {
+      _generatePlans(isRecoveryMode: false);
+    }
   }
 
   @override
@@ -153,6 +160,11 @@ class _PlannerScreenState extends State<PlannerScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         actions: [
+          IconButton(
+            icon: const Icon(Icons.sync_problem, color: DesignSystem.primary),
+            tooltip: 'Re-sync & Adapt',
+            onPressed: _isLoading || _isGenerating ? null : _handleManualResync,
+          ),
           if (_plans != null && _plans!.isNotEmpty)
             IconButton(
               icon: const Icon(Icons.add, color: DesignSystem.primary),
@@ -160,6 +172,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
             ),
         ],
       ),
+
       floatingActionButton: (_plans != null && _plans!.isNotEmpty)
           ? FloatingActionButton(
               backgroundColor: DesignSystem.primary,

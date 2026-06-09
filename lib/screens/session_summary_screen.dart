@@ -161,33 +161,68 @@ class SessionSummaryScreen extends StatelessWidget {
 
               // Interactive Action Lifecycles
               if (incorrectQuestions.isNotEmpty)
-                Container(
-                  margin: const EdgeInsets.only(bottom: DesignSystem.gap),
-                  height: 56,
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      final reviewTopic = Topic(
-                        id: 'review_mistakes',
-                        name: 'Review: $topicName',
-                        description: 'Targeted feedback loop on mistaken items',
-                      );
-                      // Launch target sub-session directly
-                      context.push('/practice/active', extra: {
-                        'topic': reviewTopic,
-                        'questions': incorrectQuestions,
-                      });
-                    },
-                    icon: const Icon(Icons.refresh, color: DesignSystem.warning),
-                    label: Text(
-                      'REVIEW ${incorrectQuestions.length} MISTAKES',
-                      style: const TextStyle(color: DesignSystem.warning, fontWeight: FontWeight.bold, letterSpacing: 1.1),
+                Column(
+                  children: [
+                    // New CTA: Fast Theory Review
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      height: 56,
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          final topicId = summaryData['topicId'] as String?;
+                          if (topicId != null) {
+                            final reviewTopic = Topic(
+                              id: topicId,
+                              name: topicName,
+                              description: 'Targeted theory review for mistake recovery',
+                            );
+                            context.push('/practice/concepts', extra: reviewTopic);
+                          }
+                        },
+                        icon: const Icon(Icons.menu_book, color: DesignSystem.accent),
+                        label: const Text(
+                          'REVIEW THEORY TO FIX MISTAKES',
+                          style: TextStyle(color: DesignSystem.accent, fontWeight: FontWeight.bold, letterSpacing: 1.1),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(color: DesignSystem.accent.withValues(alpha: 0.4), width: 1.5),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          backgroundColor: DesignSystem.accent.withValues(alpha: 0.05),
+                        ),
+                      ),
                     ),
-                    style: OutlinedButton.styleFrom(
-                      side: BorderSide(color: DesignSystem.warning.withValues(alpha: 0.4), width: 1.5),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                      backgroundColor: DesignSystem.warning.withValues(alpha: 0.05),
+                    // Existing CTA: Practice Review
+                    Container(
+                      margin: const EdgeInsets.only(bottom: DesignSystem.gap),
+                      height: 56,
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          final reviewTopic = Topic(
+                            id: 'review_mistakes',
+                            name: 'Review: $topicName',
+                            description: 'Targeted feedback loop on mistaken items',
+                          );
+                          // Launch target sub-session directly
+                          context.push('/practice/active', extra: {
+                            'topic': reviewTopic,
+                            'questions': incorrectQuestions,
+                          });
+                        },
+                        icon: const Icon(Icons.refresh, color: DesignSystem.warning),
+                        label: Text(
+                          'RE-ATTEMPT ${incorrectQuestions.length} MISTAKES',
+                          style: const TextStyle(color: DesignSystem.warning, fontWeight: FontWeight.bold, letterSpacing: 1.1),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(color: DesignSystem.warning.withValues(alpha: 0.4), width: 1.5),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          backgroundColor: DesignSystem.warning.withValues(alpha: 0.05),
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
 
               // Safe stack clearing unmount redirect

@@ -11,6 +11,7 @@ class ResultDetailScreen extends StatelessWidget {
     final int total = (args['total'] as num?)?.toInt() ?? 200;
     final int timeTakenSeconds = (args['timeTaken'] as num?)?.toInt() ?? 3504;
     final String title = args['title'] as String? ?? 'Mock Test Result';
+    final Map<String, dynamic>? sectionStats = args['sectionStats'] as Map<String, dynamic>?;
     
     final percentage = total > 0 ? (score / total) * 100 : 0.0;
     
@@ -47,10 +48,29 @@ class ResultDetailScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: DesignSystem.padding),
-            _buildSectionResult(context, 'Quant', '42/50', 0.84, 'Strong'),
-            _buildSectionResult(context, 'Reasoning', '48/50', 0.96, 'Master'),
-            _buildSectionResult(context, 'English', '35/50', 0.70, 'Average'),
-            _buildSectionResult(context, 'Gen. Awareness', '29/50', 0.58, 'Weak'),
+            
+            if (sectionStats != null && sectionStats.isNotEmpty) ...[
+              ...sectionStats.entries.map((entry) {
+                final secName = entry.key;
+                final data = entry.value as Map<String, int>;
+                final c = data['correct'] ?? 0;
+                final t = data['total'] ?? 1;
+                final p = t > 0 ? c / t : 0.0;
+                
+                String label = 'Weak';
+                if (p >= 0.9) label = 'Master';
+                else if (p >= 0.75) label = 'Strong';
+                else if (p >= 0.6) label = 'Average';
+                
+                return _buildSectionResult(context, secName, '$c/$t', p, label);
+              }),
+            ] else ...[
+              _buildSectionResult(context, 'Quant', '42/50', 0.84, 'Strong'),
+              _buildSectionResult(context, 'Reasoning', '48/50', 0.96, 'Master'),
+              _buildSectionResult(context, 'English', '35/50', 0.70, 'Average'),
+              _buildSectionResult(context, 'Gen. Awareness', '29/50', 0.58, 'Weak'),
+            ],
+
             const SizedBox(height: DesignSystem.padding),
             Text('Time Analysis', style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: DesignSystem.gap),

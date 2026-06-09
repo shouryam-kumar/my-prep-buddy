@@ -245,12 +245,25 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
     // Rough estimate for multi-section
     int timeTaken = _isFullMock ? (totalTimeAllowed) : (totalTimeAllowed - _timeRemaining);
     
+    // Per-section tracking
+    Map<String, Map<String, int>> sectionStats = {};
+
     for (int i = 0; i < _totalQuestions; i++) {
       final q = _mockQuestionsBundle[i];
       final selectedOptIndex = _answers[i];
       final isCorrect = selectedOptIndex != null && q['options'][selectedOptIndex] == q['correct_option'];
       
-      if (isCorrect) score += 1;
+      final sectionName = q['section_name'] as String? ?? 'General';
+      if (!sectionStats.containsKey(sectionName)) {
+        sectionStats[sectionName] = {'correct': 0, 'total': 0};
+      }
+      
+      sectionStats[sectionName]!['total'] = sectionStats[sectionName]!['total']! + 1;
+
+      if (isCorrect) {
+        score += 1;
+        sectionStats[sectionName]!['correct'] = sectionStats[sectionName]!['correct']! + 1;
+      }
       
       if (_testId != null) {
         attempts.add({
@@ -274,6 +287,7 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
         'total': _totalQuestions,
         'timeTaken': timeTaken,
         'title': widget.config['title'] ?? 'Mock Test',
+        'sectionStats': sectionStats, // Passing dynamic section stats
       });
     }
   }

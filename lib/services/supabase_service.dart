@@ -213,6 +213,39 @@ class SupabaseService {
     }
   }
 
+  // --- Revision / Spaced Repetition Operations ---
+
+  /// Fetch all topics currently due for revision
+  Future<List<Map<String, dynamic>>> getScheduledRevisionTasks() async {
+    final userId = effectiveUserId;
+    final prefs = await SharedPreferences.getInstance();
+    final cacheKey = 'scheduled_revisions_$userId';
+
+    try {
+      final today = DateTime.now().toIso8601String().split('T').first;
+
+      final response = await _client
+          .from('topic_revision')
+          .select('*, topics(id, name, subject)')
+          .eq('user_id', userId)
+          .lte('next_revision_date', today)
+          .order('next_revision_date');
+
+      final tasks = List<Map<String, dynamic>>.from(response as List);
+      await prefs.setString(cacheKey, jsonEncode(tasks));
+      return tasks;
+    } catch (e) {
+      debugPrint('ERROR in getScheduledRevisionTasks: $e');
+      final cachedStr = prefs.getString(cacheKey);
+      if (cachedStr != null) {
+        try {
+          return List<Map<String, dynamic>>.from(jsonDecode(cachedStr));
+        } catch (_) {}
+      }
+      return [];
+    }
+  }
+
   // --- Practice Operations ---
 
   /// Log a practice attempt
@@ -252,9 +285,11 @@ class SupabaseService {
 
   /// Get high-level dashboard stats
   Future<Map<String, dynamic>> getDashboardStats() async {
+    final userId = effectiveUserId;
+    final prefs = await SharedPreferences.getInstance();
+    final cacheKey = 'dashboard_stats_$userId';
+    
     try {
-      final userId = effectiveUserId;
-
       // 1. Fetch solved questions
       final response = await _client
           .from('user_topic_performance')
@@ -296,14 +331,23 @@ class SupabaseService {
         mockTestsCount = (testsRes as List).length;
       } catch (_) {}
 
-      return {
+      final data = {
         'accuracy': accuracy.toStringAsFixed(1),
         'solved': totalSolved,
         'streak': streak,
         'mockTestsCount': mockTestsCount,
       };
+
+      await prefs.setString(cacheKey, jsonEncode(data));
+      return data;
     } catch (e) {
       debugPrint('ERROR in getDashboardStats: $e');
+      final cachedStr = prefs.getString(cacheKey);
+      if (cachedStr != null) {
+        try {
+          return Map<String, dynamic>.from(jsonDecode(cachedStr));
+        } catch (_) {}
+      }
       return {
         'accuracy': '0.0',
         'solved': 0,
@@ -484,6 +528,8 @@ class SupabaseService {
   /// Fetch daily missions based on weak areas
   Future<List<Map<String, dynamic>>> getDailyMissions() async {
     final userId = effectiveUserId;
+    final prefs = await SharedPreferences.getInstance();
+    final cacheKey = 'daily_missions_$userId';
     
     try {
       // 1. Get topics with accuracy < 70% or unattempted
@@ -494,8 +540,9 @@ class SupabaseService {
           .order('accuracy', ascending: true)
           .limit(3);
       
+      List<Map<String, dynamic>> missions;
       if ((response as List).isNotEmpty) {
-        return (response as List).map((item) {
+        missions = (response as List).map((item) {
           final topic = item['topics'] as Map<String, dynamic>;
           final accuracy = (item['accuracy'] as num).toDouble();
           
@@ -506,15 +553,24 @@ class SupabaseService {
             'isCritical': accuracy < 0.5,
           };
         }).toList();
+      } else {
+        // Fallback: suggest 2 random subjects if no data yet
+        missions = [
+          {'title': 'Diagnostic Assessment', 'subtitle': 'Analyze your current baseline', 'isCritical': true},
+          {'title': 'Topic-wise Practice', 'subtitle': 'Start mastering subjects', 'isCritical': false},
+        ];
       }
-      
-      // Fallback: suggest 2 random subjects if no data yet
-      return [
-        {'title': 'Diagnostic Assessment', 'subtitle': 'Analyze your current baseline', 'isCritical': true},
-        {'title': 'Topic-wise Practice', 'subtitle': 'Start mastering subjects', 'isCritical': false},
-      ];
+
+      await prefs.setString(cacheKey, jsonEncode(missions));
+      return missions;
     } catch (e) {
       debugPrint('Error fetching daily missions: $e');
+      final cachedStr = prefs.getString(cacheKey);
+      if (cachedStr != null) {
+        try {
+          return List<Map<String, dynamic>>.from(jsonDecode(cachedStr));
+        } catch (_) {}
+      }
       return [];
     }
   }
@@ -525,18 +581,33 @@ class SupabaseService {
   Future<List<StudyPlan>> getStudyPlans({DateTime? start, DateTime? end}) async {
     final user = currentUser;
     if (user == null) return [];
+    final prefs = await SharedPreferences.getInstance();
+    final cacheKey = 'study_plans_${user.id}_${start?.toIso8601String()}_${end?.toIso8601String()}';
 
-    var query = _client
-        .from('study_plans')
-        .select('*, topics(name)')
-        .eq('user_id', user.id);
+    try {
+      var query = _client
+          .from('study_plans')
+          .select('*, topics(name)')
+          .eq('user_id', user.id);
 
-    if (start != null) query = query.gte('scheduled_date', start.toIso8601String());
-    if (end != null) query = query.lte('scheduled_date', end.toIso8601String());
+      if (start != null) query = query.gte('scheduled_date', start.toIso8601String());
+      if (end != null) query = query.lte('scheduled_date', end.toIso8601String());
 
-    final response = await query.order('scheduled_date');
-    
-    return (response as List).map((json) => StudyPlan.fromJson(json)).toList();
+      final response = await query.order('scheduled_date');
+
+      await prefs.setString(cacheKey, jsonEncode(response));
+      return (response as List).map((json) => StudyPlan.fromJson(json)).toList();
+    } catch (e) {
+      debugPrint('Error fetching study plans: $e');
+      final cachedStr = prefs.getString(cacheKey);
+      if (cachedStr != null) {
+        try {
+          final cachedList = jsonDecode(cachedStr) as List;
+          return cachedList.map((json) => StudyPlan.fromJson(json)).toList();
+        } catch (_) {}
+      }
+      return [];
+    }
   }
 
   /// Mark a task as completed/missed
@@ -572,11 +643,60 @@ class SupabaseService {
     }
   }
 
-  /// Generate personalized 7-day study plans based on weakest subjects/topics
-  Future<void> generateDailyStudyPlans() async {
+  /// Check if the user is potentially burnt out (missed tasks in the last 3 days)
+  Future<bool> checkPotentialBurnout() async {
     final userId = effectiveUserId;
     try {
-      // 1. Fetch active leaf topics (topics with parent_id)
+      final threeDaysAgo = DateTime.now().subtract(const Duration(days: 3));
+      final todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
+      
+      final response = await _client
+          .from('study_plans')
+          .select('status')
+          .eq('user_id', userId)
+          .gte('scheduled_date', DateFormat('yyyy-MM-dd').format(threeDaysAgo))
+          .lt('scheduled_date', todayStr);
+      
+      final tasks = response as List;
+      if (tasks.isEmpty) return false;
+      
+      final pendingCount = tasks.where((t) => t['status'] == 'pending').length;
+      return (pendingCount / tasks.length) > 0.6; // Burnout if > 60% missed
+    } catch (e) {
+      debugPrint('Error checking burnout: $e');
+      return false;
+    }
+  }
+
+  /// Fetch topics where accuracy is critically low (< 40%)
+  Future<List<Map<String, dynamic>>> getCriticalWeaknesses() async {
+    final userId = effectiveUserId;
+    try {
+      final response = await _client
+          .from('user_topic_performance')
+          .select('topic_id, accuracy, total_attempts, topics(name, subject)')
+          .eq('user_id', userId)
+          .lt('accuracy', 0.4)
+          .gt('total_attempts', 10)
+          .order('accuracy', ascending: true)
+          .limit(2);
+      
+      return List<Map<String, dynamic>>.from(response as List);
+    } catch (e) {
+      debugPrint('Error fetching critical weaknesses: $e');
+      return [];
+    }
+  }
+
+  /// Generate personalized 7-day study plans based on weakest subjects/topics
+  /// [isRecoveryMode] reduces study load and prioritizes revisions
+  Future<void> generateDailyStudyPlans({bool isRecoveryMode = false}) async {
+    final userId = effectiveUserId;
+    final now = DateTime.now();
+    final todayStr = DateFormat('yyyy-MM-dd').format(now);
+    
+    try {
+      // 1. Fetch active leaf topics
       final topicsRes = await _client
           .from('topics')
           .select()
@@ -584,13 +704,9 @@ class SupabaseService {
           .eq('is_active', true);
       
       final List<Map<String, dynamic>> leafTopics = List<Map<String, dynamic>>.from(topicsRes as List);
-      
-      if (leafTopics.isEmpty) {
-        debugPrint('DEBUG: No leaf topics found in DB. Skipping automated study plan generation.');
-        return;
-      }
+      if (leafTopics.isEmpty) return;
 
-      // 2. Fetch current performance for prioritization
+      // 2. Fetch current performance
       final perfRes = await _client
           .from('user_topic_performance')
           .select('topic_id, accuracy')
@@ -601,66 +717,130 @@ class SupabaseService {
         accuracyMap[p['topic_id'] as String] = (p['accuracy'] as num).toDouble();
       }
 
-      // 3. Prioritize: Lowest accuracy first, followed by unattempted ones
-      leafTopics.sort((a, b) {
-        final aId = a['id'] as String;
-        final bId = b['id'] as String;
-        final aAcc = accuracyMap[aId] ?? -1.0;
-        final bAcc = accuracyMap[bId] ?? -1.0;
+      // 3. Fetch due revisions
+      final revRes = await _client
+          .from('topic_revision')
+          .select('topic_id, next_revision_date, cycle_count')
+          .eq('user_id', userId)
+          .gte('next_revision_date', todayStr)
+          .lte('next_revision_date', DateFormat('yyyy-MM-dd').format(now.add(const Duration(days: 7))));
+      
+      final Map<String, List<Map<String, dynamic>>> revisionSchedules = {};
+      for (var r in (revRes as List)) {
+        final date = r['next_revision_date'] as String;
+        revisionSchedules.putIfAbsent(date, () => []).add(r);
+      }
 
-        if (aAcc != bAcc) {
-          return aAcc.compareTo(bAcc); // -1.0 (unattempted) will be first
-        }
-        return 0;
+      // 4. Fetch Critical Weaknesses for injection
+      final weakTopics = await getCriticalWeaknesses();
+
+      // 5. Prioritize leaf topics
+      leafTopics.sort((a, b) {
+        final aAcc = accuracyMap[a['id']] ?? -1.0;
+        final bAcc = accuracyMap[b['id']] ?? -1.0;
+        return aAcc.compareTo(bAcc);
       });
 
-      // 4. Generate morning (Theory) & evening (Practice) tasks for the next 7 days
       final List<Map<String, dynamic>> plansToInsert = [];
-      final now = DateTime.now();
 
       for (int i = 0; i < 7; i++) {
         final date = now.add(Duration(days: i));
         final dateStr = DateFormat('yyyy-MM-dd').format(date);
-        
-        final topic = leafTopics[i % leafTopics.length];
-        final topicId = topic['id'] as String;
-        final topicName = topic['name'] as String;
+        final isToday = i == 0;
+        final isTomorrow = i == 1;
 
-        // Morning Theory Milestone (Concept Cards)
-        plansToInsert.add({
-          'user_id': userId,
-          'topic_id': topicId,
-          'scheduled_date': dateStr,
-          'status': 'pending',
-          'priority': 3,
-          'execution_order': 1,
-          'estimated_time_minutes': 20,
-          'generated_by': 'ai_v1',
-          'ai_reason': 'Title: Theory: $topicName | Description: Flip through interactive cards to build foundational memory structures on $topicName.',
-        });
+        // INJECTION: Recovery Reset Task
+        if (isToday && isRecoveryMode) {
+          plansToInsert.add({
+            'user_id': userId,
+            'topic_id': leafTopics.first['id'],
+            'scheduled_date': dateStr,
+            'status': 'pending',
+            'priority': 5,
+            'execution_order': -1, // First task
+            'estimated_time_minutes': 5,
+            'generated_by': 'recovery_engine',
+            'ai_reason': 'Title: Quick Reset | Description: A 5-minute warm-up to help you get back into the flow after a break.',
+          });
+        }
 
-        // Evening Practice Milestone (Drills)
-        plansToInsert.add({
-          'user_id': userId,
-          'topic_id': topicId,
-          'scheduled_date': dateStr,
-          'status': 'pending',
-          'priority': 3,
-          'execution_order': 2,
-          'estimated_time_minutes': 30,
-          'generated_by': 'ai_v1',
-          'ai_reason': 'Title: Practice: $topicName | Description: Test your operational limits and solve dynamic practice questions on $topicName.',
-        });
+        // INJECTION: Emergency Remedy for Critical Weakness
+        if (isTomorrow && weakTopics.isNotEmpty) {
+          for (var wt in weakTopics) {
+            final wTopic = wt['topics'] as Map<String, dynamic>;
+            plansToInsert.add({
+              'user_id': userId,
+              'topic_id': wt['topic_id'],
+              'scheduled_date': dateStr,
+              'status': 'pending',
+              'priority': 5,
+              'execution_order': 0, // High priority
+              'estimated_time_minutes': 15,
+              'generated_by': 'emergency_remedy',
+              'ai_reason': 'Title: Emergency Remedy: ${wTopic['name']} | Description: Your accuracy is critically low (${(wt['accuracy'] * 100).toInt()}%). Fixing this now provides the highest score delta.',
+            });
+          }
+        }
+
+        // Add Revisions
+        if (revisionSchedules.containsKey(dateStr)) {
+          for (var rev in revisionSchedules[dateStr]!) {
+            final rTopicId = rev['topic_id'] as String;
+            final rTopic = leafTopics.firstWhere((t) => t['id'] == rTopicId, orElse: () => {});
+            if (rTopic.isNotEmpty) {
+              plansToInsert.add({
+                'user_id': userId,
+                'topic_id': rTopicId,
+                'scheduled_date': dateStr,
+                'status': 'pending',
+                'priority': 5,
+                'execution_order': 0,
+                'estimated_time_minutes': isRecoveryMode ? 10 : 15,
+                'generated_by': 'retention_engine',
+                'ai_reason': 'Title: Revision: ${rTopic['name']} | Description: Day ${rev['cycle_count']} reinforcement cycle.',
+              });
+            }
+          }
+        }
+
+        // Regular Topics (Skip or reduce in Recovery Mode)
+        if (!isRecoveryMode || i % 2 == 0) {
+          final topic = leafTopics[i % leafTopics.length];
+          final topicId = topic['id'] as String;
+          final topicName = topic['name'] as String;
+
+          plansToInsert.add({
+            'user_id': userId,
+            'topic_id': topicId,
+            'scheduled_date': dateStr,
+            'status': 'pending',
+            'priority': 3,
+            'execution_order': 1,
+            'estimated_time_minutes': isRecoveryMode ? 10 : 20,
+            'generated_by': 'ai_v1',
+            'ai_reason': 'Title: Theory: $topicName | Description: Core concept review.',
+          });
+
+          plansToInsert.add({
+            'user_id': userId,
+            'topic_id': topicId,
+            'scheduled_date': dateStr,
+            'status': 'pending',
+            'priority': 3,
+            'execution_order': 2,
+            'estimated_time_minutes': isRecoveryMode ? 15 : 30,
+            'generated_by': 'ai_v1',
+            'ai_reason': 'Title: Practice: $topicName | Description: Mastery drill.',
+          });
+        }
       }
 
-      // 5. Upsert plans into database
       await _client.from('study_plans').upsert(
         plansToInsert,
-        onConflict: 'user_id,topic_id,scheduled_date',
+        onConflict: 'user_id,topic_id,scheduled_date,execution_order',
       );
-      debugPrint('DEBUG: Automated Study Scheduler created/updated 14 daily plans.');
-    } catch (e, stackTrace) {
-      debugPrint('ERROR generating automated study plans: $e\n$stackTrace');
+    } catch (e, st) {
+      debugPrint('Error generating adaptive plans: $e\n$st');
       rethrow;
     }
   }
@@ -776,6 +956,21 @@ class SupabaseService {
           'last_updated': DateTime.now().toIso8601String(),
         });
       }
+      
+      // TRIGGER: Streak & Activity Hooks
+      if (totalCount >= 5) {
+        await incrementStreakLoop();
+        
+        // Award XP for drill completion (20 base + accuracy bonus)
+        final xpBonus = (accuracy * 20).toInt();
+        await awardXP(20 + xpBonus);
+      }
+      await logActivity('practice_complete', metadata: {
+        'topic_id': resolvedId,
+        'accuracy': accuracy,
+        'total_count': totalCount,
+      });
+
       debugPrint('DEBUG: Session save successful.');
     } catch (e) {
       debugPrint('ERROR: saveTopicSessionPerformance failed: $e');
@@ -840,6 +1035,16 @@ class SupabaseService {
       
       // NEW: Update parent and root subject progress recursively
       await _updateNestedProgress(resolvedId);
+
+      // TRIGGER: Activity Hook
+      await logActivity('theory_complete', metadata: {
+        'topic_id': resolvedId,
+        'progress': progress,
+      });
+
+      if (progress >= 1.0) {
+        await awardXP(30);
+      }
     } catch (e) {
       debugPrint('ERROR: saveTopicLearningProgress failed: $e (Progress cached locally)');
     }
@@ -1023,6 +1228,34 @@ class SupabaseService {
         'last_active_date': DateTime.now().toIso8601String().split('T').first,
       });
     } catch (_) {}
+  }
+
+  /// Log a generic user activity event
+  Future<void> logActivity(String type, {Map<String, dynamic>? metadata}) async {
+    try {
+      await _client.from('user_activity').insert({
+        'user_id': effectiveUserId,
+        'activity_type': type,
+        'metadata': metadata ?? {},
+      });
+
+      // Award small XP for daily app open (Hook)
+      if (type == 'app_open') {
+        await awardXP(5);
+      }
+    } catch (e) {
+      debugPrint('Error logging activity ($type): $e');
+    }
+  }
+
+  /// Atomically award XP to the current user
+  Future<void> awardXP(int amount) async {
+    try {
+      await _client.rpc('award_xp', params: {'p_amount': amount});
+      debugPrint('DEBUG: Awarded $amount XP to user.');
+    } catch (e) {
+      debugPrint('ERROR in awardXP: $e');
+    }
   }
 
   // --- Onboarding & Diagnostic Operations ---
@@ -1219,6 +1452,16 @@ class SupabaseService {
       if (attempts.isNotEmpty) {
         await _client.from('test_attempts').insert(attempts);
       }
+
+      // TRIGGER: Activity Hook
+      await logActivity('mock_test_complete', metadata: {
+        'test_id': testId,
+        'score': score,
+        'time_taken': timeTaken,
+      });
+
+      // Award XP for Mock Test based strictly on marks achieved
+      await awardXP(score.toInt());
     } catch (e) {
       debugPrint('Error submitting mock test results: $e');
     }
