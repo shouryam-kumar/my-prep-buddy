@@ -151,6 +151,45 @@ class _PlannerScreenState extends State<PlannerScreen> {
     }
   }
 
+  void _launchTheory(StudyPlan plan) {
+    if (plan.topicId == null) return;
+    final topic = Topic(
+      id: plan.topicId!,
+      name: plan.topicName ?? 'Concept Topic',
+    );
+    context.push('/practice/concepts', extra: topic).then((_) {
+      if (mounted) {
+        _toggleStatus(plan, forceComplete: true);
+      }
+    });
+  }
+
+  void _launchPractice(StudyPlan plan) {
+    if (plan.topicId == null) return;
+    final topic = Topic(
+      id: plan.topicId!,
+      name: plan.topicName ?? 'Practice Topic',
+    );
+    context.push('/practice/active', extra: topic).then((_) {
+      if (mounted) {
+        _loadPlans();
+      }
+    });
+  }
+
+  void _showAddTaskSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => AddTaskSheet(selectedDate: _selectedDate),
+    ).then((added) {
+      if (added == true && mounted) {
+        _loadPlans();
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(

@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -6,7 +7,8 @@ import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:exam_prep_os/models/profile.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+  final String? targetUserId;
+  const ProfileScreen({super.key, this.targetUserId});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -14,8 +16,14 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   bool _isLoading = true;
+  bool _isOwnProfile = true;
+  
   Profile? _profile;
   Map<String, dynamic>? _stats;
+  Map<String, double> _heatmap = {};
+  Map<String, dynamic>? _topStrength;
+  Map<String, dynamic>? _topWeakness;
+  String? _memberSince;
 
   @override
   void initState() {
@@ -27,17 +35,74 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() => _isLoading = true);
     try {
       final service = context.read<SupabaseService>();
-      final profile = await service.getProfile();
-      final stats = await service.getDashboardStats();
-      setState(() {
-        _profile = profile;
-        _stats = stats;
-        _isLoading = false;
-      });
+      final currentUser = service.effectiveUserId;
+      _isOwnProfile = widget.targetUserId == null || widget.targetUserId == currentUser;
+
+      if (_isOwnProfile) {
+        final profile = await service.getProfile();
+        final stats = await service.getDashboardStats();
+        final heatmap = await service.getActivityHeatmap(currentUser);
+        // Own profile needs public fetch for combat record
+        final pubData = await service.getPublicProfileData(currentUser);
+        
+        setState(() {
+          _profile = profile;
+          _stats = stats;
+          _heatmap = heatmap;
+          _topStrength = pubData['topStrength'] as Map<String, dynamic>?;
+          _topWeakness = pubData['topWeakness'] as Map<String, dynamic>?;
+          
+          final dateStr = pubData['created_at'] as String?;
+          if (dateStr != null) {
+            final date = DateTime.tryParse(dateStr);
+            if (date != null) {
+              const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+              _memberSince = '${months[date.month - 1]} ${date.year}';
+            }
+          }
+          _isLoading = false;
+        });
+      } else {
+        final pubData = await service.getPublicProfileData(widget.targetUserId!);
+        final heatmap = await service.getActivityHeatmap(widget.targetUserId!);
+        
+        setState(() {
+          _profile = pubData['profile'] as Profile?;
+          _stats = {
+            'streak': pubData['streak'],
+            'mockTestsCount': pubData['mockCount'],
+          };
+          _heatmap = heatmap;
+          _topStrength = pubData['topStrength'] as Map<String, dynamic>?;
+          _topWeakness = pubData['topWeakness'] as Map<String, dynamic>?;
+          
+          final dateStr = pubData['created_at'] as String?;
+          if (dateStr != null) {
+            final date = DateTime.tryParse(dateStr);
+            if (date != null) {
+              const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+              _memberSince = '${months[date.month - 1]} ${date.year}';
+            }
+          }
+          _isLoading = false;
+        });
+      }
     } catch (e) {
       debugPrint('Error loading profile: $e');
       setState(() => _isLoading = false);
     }
+  }
+
+  int _calculateLevel(int xp) {
+    return (sqrt(xp) / 5).floor() + 1; // Simple progression curve
+  }
+
+  String _getTitleForLevel(int level) {
+    if (level < 5) return 'Novice Aspirant';
+    if (level < 10) return 'Dedicated Scholar';
+    if (level < 20) return 'Tactical Expert';
+    if (level < 30) return 'Master Strategist';
+    return 'Prep OS Legend';
   }
 
   void _showEditNameDialog() {
@@ -105,7 +170,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 );
                 if (mounted) {
                   navigator.pop();
-                  _loadProfileData(); // Reload profile from DB
+                  _loadProfileData();
                 }
               }
             },
@@ -130,28 +195,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
 
     final displayName = _profile?.fullName ?? 'Aspirant';
-    final targetExam = _profile?.targetExam ?? 'SSC CGL';
-    final streak = _stats?['streak'] ?? 0;
-    final solvedCount = _stats?['solved'] ?? 0;
-    final mockCount = _stats?['mockTestsCount'] ?? 0;
-    final double accuracy = double.tryParse(_stats?['accuracy'] ?? '0.0') ?? 0.0;
+    final int totalXp = _profile?.totalXp ?? 0;
+    final int level = _calculateLevel(totalXp);
+    final String title = _getTitleForLevel(level);
+    
+    // Level progress calculation
+    final int currentLevelBaseXp = pow((level - 1) * 5, 2).toInt();
+    final int nextLevelBaseXp = pow(level * 5, 2).toInt();
+    final int xpIntoLevel = totalXp - currentLevelBaseXp;
+    final int xpRequiredForNextLevel = nextLevelBaseXp - currentLevelBaseXp;
+    final double levelProgress = xpRequiredForNextLevel > 0 ? (xpIntoLevel / xpRequiredForNextLevel) : 0.0;
 
     return Scaffold(
       backgroundColor: DesignSystem.background,
       appBar: AppBar(
-        title: const Text('Profile'),
+        title: Text(_isOwnProfile ? 'Your Profile' : '$displayName\'s Profile'),
         backgroundColor: Colors.transparent,
         elevation: 0,
-        actions: [
+        actions: _isOwnProfile ? [
           IconButton(
             icon: const Icon(Icons.settings), 
             onPressed: () async {
               await context.push('/settings');
-              // Reload when returning from settings (e.g. in case of progress reset)
               _loadProfileData();
             },
           ),
-        ],
+        ] : null,
       ),
       body: RefreshIndicator(
         onRefresh: _loadProfileData,
@@ -161,97 +230,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
           padding: const EdgeInsets.all(DesignSystem.padding),
           child: Column(
             children: [
-              const CircleAvatar(
-                radius: 50,
-                backgroundColor: DesignSystem.primary,
-                child: Icon(Icons.person, size: 60, color: Colors.white),
-              ),
+              // 1. Gamer Tag Header
+              _buildGamerTag(displayName, level, title, levelProgress),
+              
+              const SizedBox(height: 32),
+              
+              // 2. The Stat Bar
+              _buildStatBar(),
+              
+              const SizedBox(height: 32),
+              
+              // 3. Consistency Heatmap
+              _buildSectionHeader('Consistency Heatmap'),
               const SizedBox(height: 16),
+              _buildHeatmap(),
               
-              // Interactive editable Name display
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const SizedBox(width: 32), // spacer to offset edit button for visual centering
-                  Text(
-                    displayName,
-                    style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    icon: const Icon(Icons.edit, size: 18, color: DesignSystem.primary),
-                    onPressed: _showEditNameDialog,
-                    tooltip: 'Edit name',
-                  ),
-                ],
-              ),
+              const SizedBox(height: 32),
               
-              Text(
-                '$targetExam Aspirant',
-                style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 16),
-              ),
-              const SizedBox(height: 30),
+              // 4. Combat Record
+              _buildSectionHeader('Combat Record'),
+              const SizedBox(height: 16),
+              _buildCombatRecord(),
               
-              // Dynamic stats row
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _buildStat('Streak', '$streak Days', Icons.local_fire_department, DesignSystem.warning),
-                  _buildStat('XP', '${_profile?.totalXp ?? 0}', Icons.stars, DesignSystem.accent),
-                  _buildStat('Solved', '$solvedCount Qs', Icons.task_alt, DesignSystem.primary),
-                ],
-              ),
-              const SizedBox(height: 30),
-              
-              _buildSectionHeader(context, 'Achievements'),
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 120,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  children: [
-                    if (streak >= 7)
-                      _buildAchievement('Streak King', '7 Day Streak Active', Icons.bolt, DesignSystem.warning)
-                    else
-                      _buildAchievement('Early Bird', 'Active Study Track', Icons.wb_sunny, Colors.amber),
-                    
-                    if (accuracy >= 80 && solvedCount >= 10)
-                      _buildAchievement('Accuracy Ninja', '90%+ in Drills', Icons.gps_fixed, DesignSystem.primary)
-                    else
-                      _buildAchievement('Scholar', 'Began Practice Loop', Icons.school, DesignSystem.primary),
-
-                    if (mockCount > 0)
-                      _buildAchievement('Mock Pro', 'Attempted First Mock', Icons.star, DesignSystem.accent)
-                    else
-                      _buildAchievement('Rookie', 'Registered Account', Icons.verified_user, DesignSystem.accent),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 30),
-              
-              _buildSectionHeader(context, 'Recent Activity'),
-              const SizedBox(height: 12),
-              GlassCard(
-                child: Column(
-                  children: [
-                    if (solvedCount > 0)
-                      _ActivityItem(
-                        title: 'Solved $solvedCount adaptive study questions',
-                        time: 'Just now',
-                      )
-                    else
-                      const _ActivityItem(
-                        title: 'Completed setup and diagnostic placement test',
-                        time: 'Just now',
-                      ),
-                    const Divider(color: Colors.white10),
-                    _ActivityItem(
-                      title: 'Set target exam focus to $targetExam',
-                      time: 'Recent',
-                    ),
-                  ],
-                ),
-              ),
+              const SizedBox(height: 40),
             ],
           ),
         ),
@@ -259,64 +260,277 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildStat(String label, String value, IconData icon, Color color) {
+  Widget _buildGamerTag(String name, int level, String title, double progress) {
     return Column(
       children: [
-        Icon(icon, color: color, size: 28),
-        const SizedBox(height: 4),
-        Text(value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
-        Text(label, style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 12)),
-      ],
-    );
-  }
-
-  Widget _buildSectionHeader(BuildContext context, String title) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(title, style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontSize: 18)),
-        const Text('View All', style: TextStyle(color: DesignSystem.primary, fontSize: 14)),
-      ],
-    );
-  }
-
-  Widget _buildAchievement(String title, String desc, IconData icon, Color color) {
-    return Container(
-      width: 140,
-      margin: const EdgeInsets.only(right: 12),
-      child: GlassCard(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+        Stack(
+          alignment: Alignment.center,
           children: [
-            Icon(icon, color: color, size: 30),
-            const SizedBox(height: 8),
-            Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12), textAlign: TextAlign.center),
-            Text(desc, style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 10), textAlign: TextAlign.center),
+            SizedBox(
+              width: 120,
+              height: 120,
+              child: CircularProgressIndicator(
+                value: progress,
+                backgroundColor: Colors.white.withValues(alpha: 0.05),
+                color: DesignSystem.accent,
+                strokeWidth: 6,
+              ),
+            ),
+            const CircleAvatar(
+              radius: 50,
+              backgroundColor: DesignSystem.primary,
+              child: Icon(Icons.person, size: 50, color: Colors.white),
+            ),
+            Positioned(
+              bottom: 0,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                decoration: BoxDecoration(
+                  color: DesignSystem.accent,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: DesignSystem.background, width: 2),
+                ),
+                child: Text('LVL $level', style: const TextStyle(color: DesignSystem.background, fontWeight: FontWeight.bold, fontSize: 12)),
+              ),
+            ),
           ],
         ),
-      ),
+        const SizedBox(height: 16),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (_isOwnProfile) const SizedBox(width: 32),
+            Text(
+              name,
+              style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
+            ),
+            if (_isOwnProfile) ...[
+              const SizedBox(width: 8),
+              IconButton(
+                icon: const Icon(Icons.edit, size: 18, color: DesignSystem.primary),
+                onPressed: _showEditNameDialog,
+                tooltip: 'Edit name',
+              ),
+            ]
+          ],
+        ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.military_tech, color: DesignSystem.warning, size: 16),
+            const SizedBox(width: 4),
+            Text(
+              title.toUpperCase(),
+              style: const TextStyle(color: DesignSystem.warning, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1.1),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.05),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text('Member since ${_memberSince ?? "Recently"}', style: const TextStyle(color: Colors.white54, fontSize: 10)),
+        ),
+      ],
     );
   }
-}
 
-class _ActivityItem extends StatelessWidget {
-  final String title;
-  final String time;
+  Widget _buildStatBar() {
+    final streak = _stats?['streak'] ?? 0;
+    final totalXp = _profile?.totalXp ?? 0;
+    final mockCount = _stats?['mockTestsCount'] ?? 0;
 
-  const _ActivityItem({required this.title, required this.time});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12.0, horizontal: 16.0),
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.03),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+      ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          Expanded(child: Text(title, style: const TextStyle(color: Colors.white, fontSize: 14))),
-          Text(time, style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 12)),
+          _buildStatItem('$totalXp', 'Total XP', Icons.stars, DesignSystem.accent),
+          Container(width: 1, height: 40, color: Colors.white10),
+          _buildStatItem('$streak', 'Day Streak', Icons.local_fire_department, DesignSystem.warning),
+          Container(width: 1, height: 40, color: Colors.white10),
+          _buildStatItem('$mockCount', 'Mock Tests', Icons.assignment, DesignSystem.primary),
         ],
       ),
     );
   }
+
+  Widget _buildStatItem(String value, String label, IconData icon, Color color) {
+    return Column(
+      children: [
+        Icon(icon, color: color, size: 24),
+        const SizedBox(height: 8),
+        Text(value, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 2),
+        Text(label, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+      ],
+    );
+  }
+
+  Widget _buildSectionHeader(String title) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Text(
+        title,
+        style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+      ),
+    );
+  }
+
+  Widget _buildHeatmap() {
+    // Determine the last 30 days window
+    final today = DateTime.now();
+    
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.03),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Last 30 Days Activity', style: TextStyle(color: Colors.white54, fontSize: 12)),
+          const SizedBox(height: 16),
+          // Heatmap Grid (about 4 weeks, 7 days per column)
+          SizedBox(
+            height: 120, // 7 boxes * 12px + 6 gaps * 4px
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              reverse: true, // Scroll from right (today) to left
+              itemCount: 5, // ~30 days is about 4.5 columns
+              itemBuilder: (context, colIndex) {
+                return Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: List.generate(7, (rowIndex) {
+                      // Calculate the date for this cell
+                      final daysAgo = (colIndex * 7) + rowIndex;
+                      if (daysAgo >= 30) return const SizedBox(width: 14, height: 14); // Empty space for days > 30
+
+                      final dateStr = today.subtract(Duration(days: daysAgo)).toIso8601String().split('T').first;
+                      final intensity = _heatmap[dateStr] ?? 0.0;
+                      
+                      Color boxColor = Colors.white.withValues(alpha: 0.05);
+                      if (intensity > 0.0) {
+                        boxColor = DesignSystem.primary.withValues(alpha: 0.2 + (intensity * 0.8));
+                      }
+                      
+                      return Container(
+                        width: 14,
+                        height: 14,
+                        decoration: BoxDecoration(
+                          color: boxColor,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      );
+                    }),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              const Text('Less', style: TextStyle(color: Colors.white54, fontSize: 10)),
+              const SizedBox(width: 8),
+              _buildLegendBox(Colors.white.withValues(alpha: 0.05)),
+              const SizedBox(width: 4),
+              _buildLegendBox(DesignSystem.primary.withValues(alpha: 0.4)),
+              const SizedBox(width: 4),
+              _buildLegendBox(DesignSystem.primary.withValues(alpha: 0.7)),
+              const SizedBox(width: 4),
+              _buildLegendBox(DesignSystem.primary),
+              const SizedBox(width: 8),
+              const Text('More', style: TextStyle(color: Colors.white54, fontSize: 10)),
+            ],
+          )
+        ],
+      ),
+    );
+  }
+  
+  Widget _buildLegendBox(Color color) {
+    return Container(width: 10, height: 10, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2)));
+  }
+
+  Widget _buildCombatRecord() {
+    return Row(
+      children: [
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: DesignSystem.primary.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: DesignSystem.primary.withValues(alpha: 0.3)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.arrow_upward, color: DesignSystem.primary),
+                const SizedBox(height: 8),
+                const Text('Top Strength', style: TextStyle(color: Colors.white54, fontSize: 11)),
+                const SizedBox(height: 4),
+                Text(
+                  _topStrength?['topic'] ?? 'N/A', 
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _topStrength != null ? '${((_topStrength!['accuracy'] as num) * 100).toInt()}% Accuracy' : 'Need more data', 
+                  style: const TextStyle(color: DesignSystem.primary, fontSize: 12, fontWeight: FontWeight.bold)
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: DesignSystem.error.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: DesignSystem.error.withValues(alpha: 0.3)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.arrow_downward, color: DesignSystem.error),
+                const SizedBox(height: 8),
+                const Text('Top Weakness', style: TextStyle(color: Colors.white54, fontSize: 11)),
+                const SizedBox(height: 4),
+                Text(
+                  _topWeakness?['topic'] ?? 'N/A', 
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _topWeakness != null ? '${((_topWeakness!['accuracy'] as num) * 100).toInt()}% Accuracy' : 'Need more data', 
+                  style: const TextStyle(color: DesignSystem.error, fontSize: 12, fontWeight: FontWeight.bold)
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
+

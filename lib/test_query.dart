@@ -1,21 +1,26 @@
-import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'dart:io';
+import 'package:supabase/supabase.dart';
 
 void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  await dotenv.load();
-  await Supabase.initialize(
-    url: dotenv.env['SUPABASE_URL']!,
-    anonKey: dotenv.env['SUPABASE_ANON_KEY']!,
-  );
-  
-  final client = Supabase.instance.client;
+  // Mock dotenv or pass directly
+  final supabaseUrl = 'https://tydzylmalrujrpxxzrwh.supabase.co';
+  final supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR5ZHp5bG1hbHJ1anJweHh6cndoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgzMjQ3OTIsImV4cCI6MjA5MzkwMDc5Mn0.s_0z0hy9swbZapkSW4BL9uuo27Cinaeu-oPBriCVxf0';
+
+  final client = SupabaseClient(supabaseUrl, supabaseKey);
+
   try {
-    var query = client.from('questions').select('id, topics!inner(subject, name)').eq('topics.subject', 'General Awareness').limit(5);
-    var res = await query;
-    print('SUCCESS: \$res');
+    print('Checking Posts...');
+    final posts = await client.from('forum_posts').select('id, title');
+    print('Found ${posts.length} posts.');
+
+    print('Checking Comments...');
+    final comments = await client.from('forum_comments').select('id, content');
+    print('Found ${comments.length} comments.');
+
+    if (posts.isNotEmpty) {
+      print('First post: ${posts.first}');
+    }
   } catch (e) {
-    print('ERROR: \$e');
+    print('Error during debug query: $e');
   }
 }

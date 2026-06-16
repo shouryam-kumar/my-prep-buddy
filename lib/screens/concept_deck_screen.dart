@@ -102,7 +102,12 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
 
   Future<void> _loadRemoteCurriculum() async {
     final service = context.read<SupabaseService>();
-    final topicId = widget.topic?.id;
+    String? topicId = widget.topic?.id;
+    
+    // If the UI generated a fallback terminal child, its true content lies with its parent
+    if (topicId != null && topicId.startsWith('fallback') && widget.topic?.parentId != null) {
+      topicId = widget.topic?.parentId;
+    }
     
     if (topicId != null && topicId.isNotEmpty) {
       final remoteData = await service.fetchDeckContent(topicId, topicName: widget.topic?.name);
@@ -210,8 +215,8 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
         } else {
           _deckCards = _buildDeckWithQuizzes([
             {
-              'title': 'Euler Totient Cycle',
-              'subtitle': 'Counts positive integers up to a designated ceiling that maintain relative prime independence.',
+              'title': 'Fallback: $name',
+              'subtitle': 'Topic ID: ${widget.topic?.id}. Remote data was empty.',
               'formula': 'φ(n) = n ∏ (1 - 1/p)',
               'tip': 'Accelerates modular division processing nodes without manual remainder iterations.',
               'figureCaption': 'Fig 3.1: Prime modulo distribution map across integer parameters.',

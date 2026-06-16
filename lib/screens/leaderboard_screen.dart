@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:exam_prep_os/theme/design_system.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:provider/provider.dart';
@@ -32,6 +33,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
       final List<Map<String, dynamic>> dynamicList = realProfiles.map((p) {
         final name = p.fullName ?? 'Prep Soldier';
         return {
+          'userId': p.id,
           'name': name,
           'pts': p.totalXp,
           'ptsText': '${p.totalXp} pts',
@@ -43,13 +45,13 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
 
       // Backfill with high-quality mock candidates if database is small
       final List<Map<String, dynamic>> mockBackfills = [
-        {'name': 'Rahul S.', 'pts': 1420, 'ptsText': '1420 pts', 'streak': '15 day streak', 'isMe': false, 'avatarInitials': 'R'},
-        {'name': 'Anjali K.', 'pts': 1390, 'ptsText': '1390 pts', 'streak': '10 day streak', 'isMe': false, 'avatarInitials': 'A'},
-        {'name': 'Amit P.', 'pts': 1250, 'ptsText': '1250 pts', 'streak': '15 day streak', 'isMe': false, 'avatarInitials': 'A'},
-        {'name': 'Sriya M.', 'pts': 1180, 'ptsText': '1180 pts', 'streak': '8 day streak', 'isMe': false, 'avatarInitials': 'S'},
-        {'name': 'Vikram R.', 'pts': 1100, 'ptsText': '1100 pts', 'streak': '12 day streak', 'isMe': false, 'avatarInitials': 'V'},
-        {'name': 'Neha G.', 'pts': 1050, 'ptsText': '1050 pts', 'streak': '5 day streak', 'isMe': false, 'avatarInitials': 'N'},
-        {'name': 'Karan J.', 'pts': 980, 'ptsText': '980 pts', 'streak': '20 day streak', 'isMe': false, 'avatarInitials': 'K'},
+        {'userId': null, 'name': 'Rahul S.', 'pts': 1420, 'ptsText': '1420 pts', 'streak': '15 day streak', 'isMe': false, 'avatarInitials': 'R'},
+        {'userId': null, 'name': 'Anjali K.', 'pts': 1390, 'ptsText': '1390 pts', 'streak': '10 day streak', 'isMe': false, 'avatarInitials': 'A'},
+        {'userId': null, 'name': 'Amit P.', 'pts': 1250, 'ptsText': '1250 pts', 'streak': '15 day streak', 'isMe': false, 'avatarInitials': 'A'},
+        {'userId': null, 'name': 'Sriya M.', 'pts': 1180, 'ptsText': '1180 pts', 'streak': '8 day streak', 'isMe': false, 'avatarInitials': 'S'},
+        {'userId': null, 'name': 'Vikram R.', 'pts': 1100, 'ptsText': '1100 pts', 'streak': '12 day streak', 'isMe': false, 'avatarInitials': 'V'},
+        {'userId': null, 'name': 'Neha G.', 'pts': 1050, 'ptsText': '1050 pts', 'streak': '5 day streak', 'isMe': false, 'avatarInitials': 'N'},
+        {'userId': null, 'name': 'Karan J.', 'pts': 980, 'ptsText': '980 pts', 'streak': '20 day streak', 'isMe': false, 'avatarInitials': 'K'},
       ];
 
       for (var mock in mockBackfills) {
@@ -115,12 +117,12 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     if (second != null)
-                      _buildPodiumItem(second['name'], '2', second['ptsText'], 80, isMe: second['isMe'] ?? false),
+                      _buildPodiumItem(second['name'], '2', second['ptsText'], 80, isMe: second['isMe'] ?? false, userId: second['userId'], context: context),
                     const SizedBox(width: 20),
-                    _buildPodiumItem(first['name'], '1', first['ptsText'], 110, isPrimary: true, isMe: first['isMe'] ?? false),
+                    _buildPodiumItem(first['name'], '1', first['ptsText'], 110, isPrimary: true, isMe: first['isMe'] ?? false, userId: first['userId'], context: context),
                     const SizedBox(width: 20),
                     if (third != null)
-                      _buildPodiumItem(third['name'], '3', third['ptsText'], 70, isMe: third['isMe'] ?? false),
+                      _buildPodiumItem(third['name'], '3', third['ptsText'], 70, isMe: third['isMe'] ?? false, userId: third['userId'], context: context),
                   ],
                 ),
               ),
@@ -143,12 +145,19 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                         itemBuilder: (context, index) {
                           final rankIndex = index + 3;
                           final data = _leaderboardData[rankIndex];
-                          return _buildRankTile(
-                            '${rankIndex + 1}',
-                            data['name'],
-                            data['ptsText'],
-                            data['streak'],
-                            isMe: data['isMe'] ?? false,
+                          return GestureDetector(
+                            onTap: () {
+                              if (data['userId'] != null) {
+                                context.push('/profile?userId=${data['userId']}');
+                              }
+                            },
+                            child: _buildRankTile(
+                              '${rankIndex + 1}',
+                              data['name'],
+                              data['ptsText'],
+                              data['streak'],
+                              isMe: data['isMe'] ?? false,
+                            ),
                           );
                         },
                       ),
@@ -163,45 +172,52 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     );
   }
 
-  Widget _buildPodiumItem(String name, String rank, String pts, double height, {bool isPrimary = false, bool isMe = false}) {
+  Widget _buildPodiumItem(String name, String rank, String pts, double height, {bool isPrimary = false, bool isMe = false, String? userId, BuildContext? context}) {
     final initials = name.isNotEmpty ? name[0].toUpperCase() : 'P';
-    return Column(
-      children: [
-        Container(
-          decoration: isMe ? BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: DesignSystem.accent, width: 2),
-          ) : null,
-          child: CircleAvatar(
-            radius: isPrimary ? 35 : 25,
-            backgroundColor: isPrimary ? DesignSystem.primary : Colors.white12,
-            child: Text(initials, style: TextStyle(color: Colors.white, fontSize: isPrimary ? 24 : 18, fontWeight: FontWeight.bold)),
+    return GestureDetector(
+      onTap: () {
+        if (userId != null && context != null) {
+          context.push('/profile?userId=$userId');
+        }
+      },
+      child: Column(
+        children: [
+          Container(
+            decoration: isMe ? BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: DesignSystem.accent, width: 2),
+            ) : null,
+            child: CircleAvatar(
+              radius: isPrimary ? 35 : 25,
+              backgroundColor: isPrimary ? DesignSystem.primary : Colors.white12,
+              child: Text(initials, style: TextStyle(color: Colors.white, fontSize: isPrimary ? 24 : 18, fontWeight: FontWeight.bold)),
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          name, 
-          style: TextStyle(
-            color: isMe ? DesignSystem.accent : Colors.white, 
-            fontWeight: (isPrimary || isMe) ? FontWeight.bold : FontWeight.normal,
+          const SizedBox(height: 8),
+          Text(
+            name, 
+            style: TextStyle(
+              color: isMe ? DesignSystem.accent : Colors.white, 
+              fontWeight: (isPrimary || isMe) ? FontWeight.bold : FontWeight.normal,
+            ),
           ),
-        ),
-        const SizedBox(height: 12),
-        Container(
-          width: 60,
-          height: height,
-          decoration: BoxDecoration(
-            color: isPrimary ? DesignSystem.primary.withValues(alpha: 0.3) : Colors.white.withValues(alpha: 0.05),
-            borderRadius: const BorderRadius.only(topLeft: Radius.circular(12), topRight: Radius.circular(12)),
-            border: Border.all(color: isPrimary ? DesignSystem.primary : (isMe ? DesignSystem.accent : Colors.white12)),
+          const SizedBox(height: 12),
+          Container(
+            width: 60,
+            height: height,
+            decoration: BoxDecoration(
+              color: isPrimary ? DesignSystem.primary.withValues(alpha: 0.3) : Colors.white.withValues(alpha: 0.05),
+              borderRadius: const BorderRadius.only(topLeft: Radius.circular(12), topRight: Radius.circular(12)),
+              border: Border.all(color: isPrimary ? DesignSystem.primary : (isMe ? DesignSystem.accent : Colors.white12)),
+            ),
+            child: Center(
+              child: Text(rank, style: TextStyle(color: isPrimary ? DesignSystem.primary : (isMe ? DesignSystem.accent : Colors.white70), fontSize: 24, fontWeight: FontWeight.bold)),
+            ),
           ),
-          child: Center(
-            child: Text(rank, style: TextStyle(color: isPrimary ? DesignSystem.primary : (isMe ? DesignSystem.accent : Colors.white70), fontSize: 24, fontWeight: FontWeight.bold)),
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(pts, style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 10)),
-      ],
+          const SizedBox(height: 4),
+          Text(pts, style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 10)),
+        ],
+      ),
     );
   }
 

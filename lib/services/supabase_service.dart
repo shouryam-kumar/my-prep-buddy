@@ -155,6 +155,15 @@ class SupabaseService {
 
   // --- Content Operations ---
 
+  Future<Set<String>> _getAllParentIds() async {
+    try {
+      final response = await _client.from('topics').select('parent_id').not('parent_id', 'is', null);
+      return (response as List).map((row) => row['parent_id'] as String).toSet();
+    } catch (_) {
+      return {};
+    }
+  }
+
   /// Fetch all root subjects
   Future<List<Topic>> getSubjects() async {
     try {
@@ -164,7 +173,21 @@ class SupabaseService {
           .filter('parent_id', 'is', null)
           .eq('is_active', true);
       
-      return (response as List).map((json) => Topic.fromJson(json)).toList();
+      final parentIds = await _getAllParentIds();
+      
+      return (response as List).map((json) {
+        final topic = Topic.fromJson(json);
+        return Topic(
+          id: topic.id,
+          parentId: topic.parentId,
+          subject: topic.subject,
+          name: topic.name,
+          weightage: topic.weightage,
+          isActive: topic.isActive,
+          description: topic.description,
+          hasChildren: parentIds.contains(topic.id),
+        );
+      }).toList();
     } catch (e) {
       debugPrint('ERROR in getSubjects: $e');
       return [];
@@ -180,19 +203,21 @@ class SupabaseService {
           .eq('parent_id', parentId)
           .eq('is_active', true);
           
-      if ((response as List).isEmpty && parentName != null && parentName.isNotEmpty) {
-        final parentRes = await _client.from('topics').select('id').eq('name', parentName).limit(1);
-        if ((parentRes as List).isNotEmpty) {
-          final liveParentId = parentRes.first['id'] as String;
-          response = await _client
-              .from('topics')
-              .select()
-              .eq('parent_id', liveParentId)
-              .eq('is_active', true);
-        }
-      }
+      final parentIds = await _getAllParentIds();
       
-      return (response as List).map((json) => Topic.fromJson(json)).toList();
+      return (response as List).map((json) {
+        final topic = Topic.fromJson(json);
+        return Topic(
+          id: topic.id,
+          parentId: topic.parentId,
+          subject: topic.subject,
+          name: topic.name,
+          weightage: topic.weightage,
+          isActive: topic.isActive,
+          description: topic.description,
+          hasChildren: parentIds.contains(topic.id),
+        );
+      }).toList();
     } catch (_) {
       return [];
     }
@@ -370,6 +395,105 @@ class SupabaseService {
     } catch (e) {
       debugPrint('ERROR in getLeaderboardProfiles: $e');
       return [];
+    }
+  }
+
+  /// Fetch comprehensive public profile data for any user
+  Future<Map<String, dynamic>> getPublicProfileData(String targetUserId) async {
+    try {
+      // 1. Fetch basic profile
+      final profileRes = await _client.from('profiles').select().eq('id', targetUserId).maybeSingle();
+      if (profileRes == null) throw Exception('Profile not found');
+      
+      final profile = Profile.fromJson(profileRes);
+
+      // 2. Fetch stats (Streak, Mock Tests Count)
+      int streak = 0;
+      try {
+        final streakRes = await _client.from('user_streaks').select('current_streak').eq('user_id', targetUserId).maybeSingle();
+        if (streakRes != null) streak = (streakRes['current_streak'] as num).toInt();
+      } catch (_) {}
+
+      int mockCount = 0;
+      try {
+        final testsRes = await _client.from('tests').select('id').eq('user_id', targetUserId);
+        mockCount = (testsRes as List).length;
+      } catch (_) {}
+
+      // 3. Fetch Combat Record (Top Strength / Weakness)
+      final perfRes = await _client
+          .from('user_topic_performance')
+          .select('accuracy, total_attempts, topics(name, subject)')
+          .eq('user_id', targetUserId)
+          .gt('total_attempts', 5);
+
+      Map<String, dynamic>? topStrength;
+      Map<String, dynamic>? topWeakness;
+
+      if ((perfRes as List).isNotEmpty) {
+        final sortedList = List<Map<String, dynamic>>.from(perfRes);
+        sortedList.sort((a, b) => (a['accuracy'] as num).compareTo(b['accuracy'] as num));
+        
+        final weakest = sortedList.first;
+        final strongest = sortedList.last;
+
+        topWeakness = {
+          'subject': weakest['topics']?['subject'] ?? 'General',
+          'topic': weakest['topics']?['name'] ?? 'Unknown',
+          'accuracy': weakest['accuracy'],
+        };
+        
+        topStrength = {
+          'subject': strongest['topics']?['subject'] ?? 'General',
+          'topic': strongest['topics']?['name'] ?? 'Unknown',
+          'accuracy': strongest['accuracy'],
+        };
+      }
+
+      return {
+        'profile': profile,
+        'streak': streak,
+        'mockCount': mockCount,
+        'created_at': profileRes['created_at'],
+        'topStrength': topStrength,
+        'topWeakness': topWeakness,
+      };
+    } catch (e) {
+      debugPrint('ERROR in getPublicProfileData: $e');
+      rethrow;
+    }
+  }
+
+  /// Fetch activity intensity map for the last 30 days
+  Future<Map<String, double>> getActivityHeatmap(String targetUserId) async {
+    try {
+      final thirtyDaysAgo = DateTime.now().subtract(const Duration(days: 30)).toIso8601String();
+      final response = await _client
+          .from('user_activity')
+          .select('created_at, activity_type')
+          .eq('user_id', targetUserId)
+          .gte('created_at', thirtyDaysAgo);
+
+      final Map<String, double> heatmap = {};
+      
+      for (var act in (response as List)) {
+        final dateStr = (act['created_at'] as String).split('T').first;
+        final type = act['activity_type'] as String;
+        
+        // Weight activities
+        double weight = 0.2; // default e.g. app_open
+        if (type == 'practice_complete' || type == 'theory_complete') weight = 0.6;
+        if (type == 'mock_test_complete') weight = 1.0;
+
+        heatmap[dateStr] = (heatmap[dateStr] ?? 0.0) + weight;
+      }
+
+      // Normalize weights so max is 1.0 per day for the UI
+      heatmap.updateAll((key, value) => value > 1.0 ? 1.0 : value);
+      return heatmap;
+    } catch (e) {
+      debugPrint('ERROR in getActivityHeatmap: $e');
+      return {};
     }
   }
 
@@ -870,13 +994,12 @@ class SupabaseService {
     int executionOrder = 1,
   }) async {
     final userId = effectiveUserId;
-    final resolvedId = await _resolveTopicId(topicId);
     final dateStr = DateFormat('yyyy-MM-dd').format(date);
     final structuredReason = 'Title: $title | Description: $description';
 
     await _client.from('study_plans').insert({
       'user_id': userId,
-      'topic_id': resolvedId,
+      'topic_id': topicId,
       'scheduled_date': dateStr,
       'status': 'pending',
       'priority': 3,
@@ -906,25 +1029,19 @@ class SupabaseService {
     required int totalCount,
   }) async {
     final userId = effectiveUserId;
-    final resolvedId = await _resolveTopicId(topicId);
-    debugPrint('DEBUG: Saving session for topic: $topicId (resolved: $resolvedId), user: $userId');
+    debugPrint('DEBUG: Saving session for topic: $topicId, user: $userId');
     
     // Update local cache IMMEDIATELY for optimistic offline feedback
     _performanceCache[topicId] = accuracy;
     _performanceCache['$topicId-attempts'] = (_performanceCache['$topicId-attempts'] ?? 0.0) + totalCount;
-    if (resolvedId != topicId) {
-      _performanceCache[resolvedId] = accuracy;
-      _performanceCache['$resolvedId-attempts'] = (_performanceCache['$resolvedId-attempts'] ?? 0.0) + totalCount;
-    }
     _saveCache();
     
     try {
-      // 1. Get existing performance
-      final existingRes = await _client
-          .from('user_topic_performance')
-          .select()
+      // Check if entry exists
+      final existingRes = await _client.from('user_topic_performance')
+          .select('total_attempts, correct_attempts')
           .eq('user_id', userId)
-          .eq('topic_id', resolvedId)
+          .eq('topic_id', topicId)
           .maybeSingle();
       
       if (existingRes != null) {
@@ -943,12 +1060,12 @@ class SupabaseService {
           'accuracy': newAccuracy,
           'avg_time_seconds': avgTime,
           'last_updated': DateTime.now().toIso8601String(),
-        }).eq('user_id', userId).eq('topic_id', resolvedId);
+        }).eq('user_id', userId).eq('topic_id', topicId);
       } else {
         // Create new record
         await _client.from('user_topic_performance').insert({
           'user_id': userId,
-          'topic_id': resolvedId,
+          'topic_id': topicId,
           'total_attempts': totalCount,
           'correct_attempts': correctCount,
           'accuracy': accuracy,
@@ -966,7 +1083,7 @@ class SupabaseService {
         await awardXP(20 + xpBonus);
       }
       await logActivity('practice_complete', metadata: {
-        'topic_id': resolvedId,
+        'topic_id': topicId,
         'accuracy': accuracy,
         'total_count': totalCount,
       });
@@ -977,68 +1094,32 @@ class SupabaseService {
     }
   }
 
-  /// Internal helper to resolve fallback IDs to real DB UUIDs via name matching
-  Future<String> _resolveTopicId(String topicId) async {
-    // If it's already a UUID, return as is
-    final uuidRegex = RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', caseSensitive: false);
-    if (uuidRegex.hasMatch(topicId)) return topicId;
-
-    // Map of common fallback IDs to names for reverse lookup
-    final fallbackMap = {
-      'gs-sub-universe': 'Universe, Cosmos & Solar System Dynamics',
-      'gs-sub-celestial': 'Celestial Bodies, Moons & Star Systems',
-      'gs-sub-geodesy': 'Earth Geodesy, Grids & Orbital Cycles',
-      'gs-sub-geophysics': 'Internal Geophysics & Global Plate Tectonics',
-      'quant-sub-geometry': 'Geometry Formulas',
-      'quant-sub-numbers': 'Number Systems',
-      'reasoning-sub-syllogism': 'Syllogism Premises',
-      'root-subject-gs': 'GA & GS',
-      'root-subject-quant': 'Quantitative Aptitude',
-      'root-subject-reasoning': 'Logical Reasoning',
-      'root-subject-english': 'English Language',
-    };
-
-    final name = fallbackMap[topicId];
-    if (name != null) {
-      try {
-        final res = await _client.from('topics').select('id').eq('name', name).maybeSingle();
-        if (res != null) return res['id'] as String;
-      } catch (_) {}
-    }
-    
-    return topicId;
-  }
-
   /// Mark a topic as learned (e.g. after completing knowledge cards)
   Future<void> saveTopicLearningProgress(String topicId, double progress) async {
     final userId = effectiveUserId;
-    final resolvedId = await _resolveTopicId(topicId);
     
-    debugPrint('DEBUG: Updating learning progress for topic: $topicId (resolved: $resolvedId) to ${progress * 100}%');
+    debugPrint('DEBUG: Updating learning progress for topic: $topicId to ${progress * 100}%');
     
     // Update local cache IMMEDIATELY
     _performanceCache['$topicId-learned'] = progress;
-    if (resolvedId != topicId) {
-      _performanceCache['$resolvedId-learned'] = progress;
-    }
     _saveCache();
     
     try {
       await _client.from('user_topic_performance').upsert({
         'user_id': userId,
-        'topic_id': resolvedId,
+        'topic_id': topicId,
         'learning_progress': progress,
         'is_learned': progress >= 1.0,
         'last_updated': DateTime.now().toIso8601String(),
       });
-      debugPrint('DEBUG: Learning progress saved to cloud for $resolvedId');
+      debugPrint('DEBUG: Learning progress saved to cloud for $topicId');
       
       // NEW: Update parent and root subject progress recursively
-      await _updateNestedProgress(resolvedId);
+      await _updateNestedProgress(topicId);
 
       // TRIGGER: Activity Hook
       await logActivity('theory_complete', metadata: {
-        'topic_id': resolvedId,
+        'topic_id': topicId,
         'progress': progress,
       });
 
@@ -1116,26 +1197,53 @@ class SupabaseService {
   /// Fetch interactive review capsules for a given topic ID from cloud backend
   Future<List<Map<String, dynamic>>> fetchDeckContent(String topicId, {String? topicName}) async {
     try {
-      var response = await _client
-          .from('knowledge_capsules')
-          .select()
-          .eq('topic_id', topicId)
-          .order('sort_order', ascending: true);
+      var response = <dynamic>[];
       
-      if ((response as List).isEmpty && topicName != null && topicName.isNotEmpty) {
-        final topicRes = await _client.from('topics').select('id').eq('name', topicName).limit(1);
-        if ((topicRes as List).isNotEmpty) {
-          final liveTopicId = topicRes.first['id'] as String;
+      final uuidRegex = RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', caseSensitive: false);
+      
+      String? targetId = topicId;
+      if (!uuidRegex.hasMatch(topicId) && topicName != null) {
+        // Try to find by name if the ID is a fallback or non-UUID
+        final topicMatch = await _client
+            .from('topics')
+            .select('id')
+            .ilike('name', topicName)
+            .limit(1)
+            .maybeSingle();
+        if (topicMatch != null) {
+          targetId = topicMatch['id'];
+        }
+      }
+
+      if (targetId != null && uuidRegex.hasMatch(targetId)) {
+        try {
+          final validTopicIds = [targetId];
+          final childrenRes = await _client.from('topics').select('id').eq('parent_id', targetId);
+          
+          if (childrenRes.isNotEmpty) {
+            final childIds = (childrenRes as List).map((c) => c['id'] as String).toList();
+            validTopicIds.addAll(childIds);
+            
+            // Fetch grandchildren (Level 2)
+            final grandChildrenRes = await _client.from('topics').select('id').inFilter('parent_id', childIds);
+            if (grandChildrenRes.isNotEmpty) {
+              validTopicIds.addAll((grandChildrenRes as List).map((c) => c['id'] as String));
+            }
+          }
+
           response = await _client
               .from('knowledge_capsules')
               .select()
-              .eq('topic_id', liveTopicId)
+              .inFilter('topic_id', validTopicIds)
               .order('sort_order', ascending: true);
+        } catch (e) {
+          debugPrint('Error fetching capsules by id: $e');
         }
       }
       
-      return List<Map<String, dynamic>>.from(response as List);
-    } catch (_) {
+      return List<Map<String, dynamic>>.from(response);
+    } catch (e) {
+      debugPrint('Error in fetchDeckContent: $e');
       return [];
     }
   }
@@ -1255,6 +1363,91 @@ class SupabaseService {
       debugPrint('DEBUG: Awarded $amount XP to user.');
     } catch (e) {
       debugPrint('ERROR in awardXP: $e');
+    }
+  }
+
+  // --- Forum Operations ---
+
+  /// Fetch forum posts, optionally filtered by tag
+  Future<List<Map<String, dynamic>>> getForumPosts({String? tag}) async {
+    try {
+      var query = _client
+          .from('forum_posts')
+          .select('*, profiles!forum_posts_user_id_fkey(full_name, total_xp)');
+
+      if (tag != null && tag != 'Feed') {
+        query = query.eq('tag', tag);
+      }
+
+      final response = await query.order('created_at', ascending: false).limit(50);
+      return List<Map<String, dynamic>>.from(response as List);
+    } catch (e) {
+      debugPrint('ERROR fetching forum posts: $e');
+      return [];
+    }
+  }
+
+  /// Create a new forum post
+  Future<void> createForumPost(String title, String content, String tag, {String? questionId}) async {
+    final userId = effectiveUserId;
+    try {
+      await _client.from('forum_posts').insert({
+        'user_id': userId,
+        'title': title,
+        'content': content,
+        'tag': tag,
+        'embedded_question_id': questionId,
+      });
+      // Reward user for contributing to the community
+      await logActivity('forum_post_created');
+      await awardXP(10);
+    } catch (e) {
+      debugPrint('ERROR creating forum post: $e');
+      rethrow;
+    }
+  }
+
+  /// Toggle an upvote for a specific post
+  Future<int?> toggleForumUpvote(String postId) async {
+    try {
+      final response = await _client.rpc('toggle_forum_upvote', params: {'p_post_id': postId});
+      return response as int?;
+    } catch (e) {
+      debugPrint('ERROR toggling upvote: $e');
+      return null;
+    }
+  }
+
+  /// Fetch comments for a specific post
+  Future<List<Map<String, dynamic>>> getForumComments(String postId) async {
+    try {
+      final response = await _client
+          .from('forum_comments')
+          .select('*, profiles(full_name, total_xp)')
+          .eq('post_id', postId)
+          .order('created_at', ascending: true);
+      return List<Map<String, dynamic>>.from(response as List);
+    } catch (e) {
+      debugPrint('ERROR fetching forum comments: $e');
+      return [];
+    }
+  }
+
+  /// Add a comment to a specific post
+  Future<void> addForumComment(String postId, String content) async {
+    final userId = effectiveUserId;
+    try {
+      await _client.from('forum_comments').insert({
+        'post_id': postId,
+        'user_id': userId,
+        'content': content,
+      });
+      // Reward user for participating
+      await logActivity('forum_comment_created');
+      await awardXP(5);
+    } catch (e) {
+      debugPrint('ERROR adding forum comment: $e');
+      rethrow;
     }
   }
 

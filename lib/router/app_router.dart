@@ -33,6 +33,12 @@ import 'package:exam_prep_os/models/question.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:exam_prep_os/screens/sandbox/mock_profile_screen.dart';
+import 'package:exam_prep_os/screens/sandbox/mock_forum_screen.dart';
+import 'package:exam_prep_os/screens/forum/forum_screen.dart';
+import 'package:exam_prep_os/screens/forum/create_post_screen.dart';
+import 'package:exam_prep_os/screens/forum/post_detail_screen.dart';
+
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
 final GlobalKey<NavigatorState> _homeNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'home');
 final GlobalKey<NavigatorState> _plannerNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'planner');
@@ -96,6 +102,29 @@ final GoRouter appRouter = GoRouter(
   },
   routes: [
     GoRoute(
+      path: '/sandbox/profile',
+      builder: (context, state) => const MockProfileScreen(),
+    ),
+    GoRoute(
+      path: '/sandbox/forum',
+      builder: (context, state) => const MockForumScreen(),
+    ),
+    GoRoute(
+      path: '/forum',
+      builder: (context, state) => const ForumScreen(),
+    ),
+    GoRoute(
+      path: '/forum/create',
+      builder: (context, state) => const CreatePostScreen(),
+    ),
+    GoRoute(
+      path: '/forum/post',
+      builder: (context, state) {
+        final post = state.extra as Map<String, dynamic>;
+        return PostDetailScreen(post: post);
+      },
+    ),
+    GoRoute(
       path: '/onboarding',
       builder: (context, state) => const OnboardingScreen(),
     ),
@@ -125,7 +154,10 @@ final GoRouter appRouter = GoRouter(
     ),
     GoRoute(
       path: '/profile',
-      builder: (context, state) => const ProfileScreen(),
+      builder: (context, state) {
+        final userId = state.uri.queryParameters['userId'];
+        return ProfileScreen(targetUserId: userId);
+      },
     ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) {
@@ -233,10 +265,6 @@ final GoRouter appRouter = GoRouter(
               path: '/tests',
               builder: (context, state) => const TestsScreen(),
               routes: [
-                GoRoute(
-                  path: 'mock-test',
-                  builder: (context, state) => const MockTestScreen(),
-                ),
                 GoRoute(
                   path: 'live-test',
                   builder: (context, state) {
