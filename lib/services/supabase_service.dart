@@ -856,40 +856,24 @@ class SupabaseService {
 
   /// Generate personalized 7-day study plans based on weakest subjects/topics
   /// [isRecoveryMode] reduces study load and prioritizes revisions
+  /// Generate personalized 7-day study plans based on weakest subjects/topics
+  /// [isRecoveryMode] reduces study load and prioritizes revisions
   Future<void> generateDailyStudyPlans({bool isRecoveryMode = false}) async {
     final userId = effectiveUserId;
     final now = DateTime.now();
     final todayStr = DateFormat('yyyy-MM-dd').format(now);
     
     try {
+      final profile = await getProfile();
+      if (profile == null) return;
+
+      final dailyLimitMins = profile.studyHoursDaily * 60;
+      final examDate = profile.examDate ?? now.add(const Duration(days: 90));
+      final daysUntilExam = examDate.difference(now).inDays.clamp(1, 730);
+      
       final prefs = await SharedPreferences.getInstance();
       final strategyPriority = prefs.getString('strategy_priority') ?? 'Balanced Verbal Anchor';
       
-      // Map strategy to subject weights
-      final Map<String, double> subjectWeights = {
-        'Mathematics': 0.25,
-        'Reasoning': 0.25,
-        'English': 0.25,
-        'General Studies': 0.25,
-      };
-
-      if (strategyPriority == 'Aggressive Quant Sweep') {
-        subjectWeights['Mathematics'] = 0.50;
-        subjectWeights['Reasoning'] = 0.20;
-        subjectWeights['English'] = 0.18;
-        subjectWeights['General Studies'] = 0.12;
-      } else if (strategyPriority == 'Balanced Verbal Anchor') {
-        subjectWeights['Mathematics'] = 0.40;
-        subjectWeights['Reasoning'] = 0.25;
-        subjectWeights['English'] = 0.20;
-        subjectWeights['General Studies'] = 0.15;
-      } else if (strategyPriority == 'High-Speed Logic Sweep') {
-        subjectWeights['Mathematics'] = 0.35;
-        subjectWeights['Reasoning'] = 0.30;
-        subjectWeights['English'] = 0.22;
-        subjectWeights['General Studies'] = 0.13;
-      }
-
       // 1. Fetch active leaf topics
       final topicsRes = await _client
           .from('topics')
@@ -903,151 +887,137 @@ class SupabaseService {
       // 2. Fetch current performance
       final perfRes = await _client
           .from('user_topic_performance')
-          .select('topic_id, accuracy')
+          .select('topic_id, accuracy, learning_progress, last_studied_at')
           .eq('user_id', userId);
       
-      final Map<String, double> accuracyMap = {};
+      final Map<String, Map<String, dynamic>> perfMap = {};
+      double totalProgress = 0;
       for (var p in (perfRes as List)) {
-        accuracyMap[p['topic_id'] as String] = (p['accuracy'] as num).toDouble();
+        perfMap[p['topic_id'] as String] = p;
+        totalProgress += (p['learning_progress'] as num?)?.toDouble() ?? 0.0;
       }
 
-      // 3. Fetch due revisions
+      // 3. Calculate Required Velocity (Topics needed per day to finish syllabus)
+      // For simplicity, we assume every leaf topic is 1 "unit"
+      double remainingUnits = leafTopics.length - totalProgress;
+      double requiredVelocity = remainingUnits / daysUntilExam;
+      debugPrint('DEBUG: Required Velocity: ${requiredVelocity.toStringAsFixed(2)} topics/day');
+
+      // 4. Fetch due revisions from SRS system
       final revRes = await _client
           .from('topic_revision')
           .select('topic_id, next_revision_date, cycle_count')
           .eq('user_id', userId)
-          .gte('next_revision_date', todayStr)
-          .lte('next_revision_date', DateFormat('yyyy-MM-dd').format(now.add(const Duration(days: 7))));
+          .lte('next_revision_date', todayStr);
       
-      final Map<String, List<Map<String, dynamic>>> revisionSchedules = {};
-      for (var r in (revRes as List)) {
-        final date = r['next_revision_date'] as String;
-        revisionSchedules.putIfAbsent(date, () => []).add(r);
-      }
+      final List<Map<String, dynamic>> dueRevisions = List<Map<String, dynamic>>.from(revRes as List);
 
-      // 4. Fetch Critical Weaknesses for injection
-      final weakTopics = await getCriticalWeaknesses();
+      // 5. Multi-Factor Topic Scoring
+      // S = (Weakness * 0.4) + (Stale * 0.3) + (Weightage * 0.2) + (NewContent * 0.1)
+      List<Map<String, dynamic>> scoredTopics = leafTopics.map((topic) {
+        final id = topic['id'] as String;
+        final perf = perfMap[id];
+        final accuracy = (perf?['accuracy'] as num?)?.toDouble() ?? 0.5;
+        final progress = (perf?['learning_progress'] as num?)?.toDouble() ?? 0.0;
+        final lastStudiedStr = perf?['last_studied_at'] as String?;
+        final lastStudied = lastStudiedStr != null ? DateTime.parse(lastStudiedStr) : now.subtract(const Duration(days: 30));
+        final daysStale = now.difference(lastStudied).inDays.clamp(0, 30);
+        final weightage = (topic['weightage'] as num? ?? 1.0).toDouble();
 
-      // 5. Categorize topics by subject for prioritized selection
-      final Map<String, List<Map<String, dynamic>>> topicsBySubject = {};
-      for (var topic in leafTopics) {
-        final sub = topic['subject'] as String? ?? 'General Studies';
-        topicsBySubject.putIfAbsent(sub, () => []).add(topic);
-      }
+        double score = ((1.0 - accuracy) * 0.4) + 
+                       ((daysStale / 30.0) * 0.3) + 
+                       ((weightage / 10.0) * 0.2) + 
+                       ((1.0 - progress) * 0.1);
+        
+        return {
+          ...topic,
+          'plan_score': score,
+          'accuracy': accuracy,
+          'progress': progress,
+        };
+      }).toList();
 
-      // Sort within subjects by accuracy (weakest first)
-      topicsBySubject.forEach((sub, list) {
-        list.sort((a, b) {
-          final aAcc = accuracyMap[a['id']] ?? -1.0;
-          final bAcc = accuracyMap[b['id']] ?? -1.0;
-          return aAcc.compareTo(bAcc);
-        });
-      });
+      scoredTopics.sort((a, b) => (b['plan_score'] as num).compareTo(a['plan_score'] as num));
 
       final List<Map<String, dynamic>> plansToInsert = [];
 
       for (int i = 0; i < 7; i++) {
         final date = now.add(Duration(days: i));
         final dateStr = DateFormat('yyyy-MM-dd').format(date);
-        final isToday = i == 0;
-        final isTomorrow = i == 1;
+        int allocatedMins = 0;
+        int executionOrder = 0;
 
-        // INJECTION: Recovery Reset Task
-        if (isToday && isRecoveryMode) {
-          plansToInsert.add({
-            'user_id': userId,
-            'topic_id': leafTopics.first['id'],
-            'scheduled_date': dateStr,
-            'status': 'pending',
-            'priority': 5,
-            'execution_order': -1, // First task
-            'estimated_time_minutes': 5,
-            'generated_by': 'recovery_engine',
-            'ai_reason': 'Title: Quick Reset | Description: A 5-minute warm-up to help you get back into the flow after a break.',
-          });
-        }
-
-        // INJECTION: Emergency Remedy for Critical Weakness
-        if (isTomorrow && weakTopics.isNotEmpty) {
-          for (var wt in weakTopics) {
-            final wTopic = wt['topics'] as Map<String, dynamic>;
+        // A. MANDATORY REVISION TAX (Non-negotiable up to 40% of time)
+        final revisionLimit = (dailyLimitMins * 0.4).toInt();
+        for (var rev in dueRevisions) {
+          if (allocatedMins >= revisionLimit) break;
+          
+          final topicId = rev['topic_id'] as String;
+          final topic = leafTopics.firstWhere((t) => t['id'] == topicId, orElse: () => {});
+          if (topic.isNotEmpty) {
+            int taskTime = isRecoveryMode ? 10 : 15;
             plansToInsert.add({
               'user_id': userId,
-              'topic_id': wt['topic_id'],
+              'topic_id': topicId,
               'scheduled_date': dateStr,
               'status': 'pending',
               'priority': 5,
-              'execution_order': 0, // High priority
-              'estimated_time_minutes': 15,
-              'generated_by': 'emergency_remedy',
-              'ai_reason': 'Title: Emergency Remedy: ${wTopic['name']} | Description: Your accuracy is critically low (${(wt['accuracy'] * 100).toInt()}%). Fixing this now provides the highest score delta.',
+              'execution_order': executionOrder++,
+              'estimated_time_minutes': taskTime,
+              'generated_by': 'robust_v2_srs',
+              'ai_reason': 'Title: Mandatory Revision: ${topic['name']} | Description: Critical retention cycle to prevent memory decay.',
             });
+            allocatedMins += taskTime;
           }
         }
 
-        // Add Revisions
-        if (revisionSchedules.containsKey(dateStr)) {
-          for (var rev in revisionSchedules[dateStr]!) {
-            final rTopicId = rev['topic_id'] as String;
-            final rTopic = leafTopics.firstWhere((t) => t['id'] == rTopicId, orElse: () => {});
-            if (rTopic.isNotEmpty) {
-              plansToInsert.add({
-                'user_id': userId,
-                'topic_id': rTopicId,
-                'scheduled_date': dateStr,
-                'status': 'pending',
-                'priority': 5,
-                'execution_order': 0,
-                'estimated_time_minutes': isRecoveryMode ? 10 : 15,
-                'generated_by': 'retention_engine',
-                'ai_reason': 'Title: Revision: ${rTopic['name']} | Description: Day ${rev['cycle_count']} reinforcement cycle.',
-              });
-            }
-          }
-        }
+        // B. WEAKNESS FIX & NEW CONTENT (Bucket filler)
+        for (var topic in scoredTopics) {
+          if (allocatedMins >= dailyLimitMins) break;
 
-        // Strategy-Based Topic Selection
-        if (!isRecoveryMode || i % 2 == 0) {
-          // Select subject based on strategy weights for the day
-          String selectedSubject = 'Mathematics';
-          double roll = (i * 0.17) % 1.0; // Pseudo-random based on day
-          double cumulative = 0;
-          for (var entry in subjectWeights.entries) {
-            cumulative += entry.value;
-            if (roll <= cumulative) {
-              selectedSubject = entry.key;
-              break;
-            }
-          }
-
-          final subjectTopics = topicsBySubject[selectedSubject] ?? leafTopics;
-          final topic = subjectTopics[i % subjectTopics.length];
           final topicId = topic['id'] as String;
           final topicName = topic['name'] as String;
+          final accuracy = topic['accuracy'] as double;
+          
+          final subject = topic['subject'] as String? ?? 'General Studies';
+          final velocityFactor = profile.subjectVelocity?[subject] ?? 1.0;
+          
+          // Prescriptive Difficulty
+          String level = accuracy < 0.4 ? 'Foundation' : (accuracy > 0.8 ? 'Elite' : 'Performance');
+          int theoryTime = (isRecoveryMode ? 10 : (accuracy < 0.4 ? 25 : 15) * velocityFactor).toInt();
+          int practiceTime = (isRecoveryMode ? 15 : (accuracy < 0.4 ? 20 : 35) * velocityFactor).toInt();
 
-          plansToInsert.add({
-            'user_id': userId,
-            'topic_id': topicId,
-            'scheduled_date': dateStr,
-            'status': 'pending',
-            'priority': 3,
-            'execution_order': 1,
-            'estimated_time_minutes': isRecoveryMode ? 10 : (20 * subjectWeights[selectedSubject]! * 4).toInt(),
-            'generated_by': 'ai_v1',
-            'ai_reason': 'Title: Theory: $topicName | Description: Strategic focus on $selectedSubject.',
-          });
+          // Theory Block
+          if (allocatedMins + theoryTime <= dailyLimitMins) {
+            plansToInsert.add({
+              'user_id': userId,
+              'topic_id': topicId,
+              'scheduled_date': dateStr,
+              'status': 'pending',
+              'priority': 3,
+              'execution_order': executionOrder++,
+              'estimated_time_minutes': theoryTime,
+              'generated_by': 'robust_v2_velocity',
+              'ai_reason': 'Title: $level Theory: $topicName | Description: Calibrated for $strategyPriority at current velocity.',
+            });
+            allocatedMins += theoryTime;
+          }
 
-          plansToInsert.add({
-            'user_id': userId,
-            'topic_id': topicId,
-            'scheduled_date': dateStr,
-            'status': 'pending',
-            'priority': 3,
-            'execution_order': 2,
-            'estimated_time_minutes': isRecoveryMode ? 15 : (30 * subjectWeights[selectedSubject]! * 4).toInt(),
-            'generated_by': 'ai_v1',
-            'ai_reason': 'Title: Practice: $topicName | Description: Mastery drill for $selectedSubject.',
-          });
+          // Practice Block
+          if (allocatedMins + practiceTime <= dailyLimitMins) {
+            plansToInsert.add({
+              'user_id': userId,
+              'topic_id': topicId,
+              'scheduled_date': dateStr,
+              'status': 'pending',
+              'priority': 3,
+              'execution_order': executionOrder++,
+              'estimated_time_minutes': practiceTime,
+              'generated_by': 'robust_v2_velocity',
+              'ai_reason': 'Title: $level Practice: $topicName | Description: Precision drill target: ${(requiredVelocity * 100).toInt()}% mastery increase.',
+            });
+            allocatedMins += practiceTime;
+          }
         }
       }
 
@@ -1056,7 +1026,7 @@ class SupabaseService {
         onConflict: 'user_id,topic_id,scheduled_date,execution_order',
       );
     } catch (e, st) {
-      debugPrint('Error generating adaptive plans: $e\n$st');
+      debugPrint('Error generating robust adaptive plans: $e\n$st');
       rethrow;
     }
   }
@@ -1152,6 +1122,7 @@ class SupabaseService {
           'accuracy': newAccuracy,
           'avg_time_seconds': avgTime,
           'last_updated': DateTime.now().toIso8601String(),
+          'last_studied_at': DateTime.now().toIso8601String(),
         }).eq('user_id', userId).eq('topic_id', topicId);
       } else {
         // Create new record
@@ -1163,6 +1134,7 @@ class SupabaseService {
           'accuracy': accuracy,
           'avg_time_seconds': avgTime,
           'last_updated': DateTime.now().toIso8601String(),
+          'last_studied_at': DateTime.now().toIso8601String(),
         });
       }
       
@@ -1179,6 +1151,33 @@ class SupabaseService {
         'accuracy': accuracy,
         'total_count': totalCount,
       });
+
+      // NEW: Update Subject Velocity (Personal Speed calibration)
+      try {
+        final profile = await getProfile();
+        if (profile != null) {
+          // Assume 45s is the baseline target time per question
+          const baselineTarget = 45.0;
+          double factor = avgTime / baselineTarget;
+          
+          final topicsRes = await _client.from('topics').select('subject').eq('id', topicId).maybeSingle();
+          if (topicsRes != null) {
+            final subject = topicsRes['subject'] as String;
+            final velocityMap = Map<String, double>.from(profile.subjectVelocity ?? {});
+            
+            // Rolling average (alpha = 0.3)
+            double oldVelocity = velocityMap[subject] ?? 1.0;
+            double newVelocity = (oldVelocity * 0.7) + (factor * 0.3);
+            velocityMap[subject] = newVelocity;
+            
+            await _client.from('profiles').update({
+              'subject_velocity': velocityMap,
+            }).eq('id', userId);
+          }
+        }
+      } catch (e) {
+        debugPrint('Error calibrating subject velocity: $e');
+      }
 
       debugPrint('DEBUG: Session save successful.');
     } catch (e) {
@@ -1212,6 +1211,7 @@ class SupabaseService {
         'learning_progress': progress,
         'is_learned': progress >= 1.0,
         'last_updated': DateTime.now().toIso8601String(),
+        'last_studied_at': DateTime.now().toIso8601String(),
       });
       debugPrint('DEBUG: Learning progress saved to cloud for $resolvedId');
       
@@ -1287,6 +1287,7 @@ class SupabaseService {
         'learning_progress': average,
         'is_learned': average >= 1.0,
         'last_updated': DateTime.now().toIso8601String(),
+        'last_studied_at': DateTime.now().toIso8601String(),
       });
       
       debugPrint('DEBUG: Auto-updated parent $parentId progress to ${(average * 100).toStringAsFixed(1)}%');
@@ -1575,7 +1576,12 @@ class SupabaseService {
   }
 
   /// Update profile setup data
-  Future<void> updateProfileSetup({required String exam, required int hours, String? fullName}) async {
+  Future<void> updateProfileSetup({
+    required String exam,
+    required int hours,
+    String? fullName,
+    DateTime? examDate,
+  }) async {
     try {
       await _client.from('profiles').upsert({
         'id': effectiveUserId,
@@ -1583,6 +1589,7 @@ class SupabaseService {
         'study_hours_daily': hours,
         'onboarding_completed': false,
         'full_name': fullName,
+        'exam_date': examDate?.toIso8601String(),
       });
     } catch (e) {
       debugPrint('Error updating profile setup: $e');
@@ -1619,6 +1626,7 @@ class SupabaseService {
               'total_attempts': 0,
               'correct_attempts': 0,
               'last_updated': DateTime.now().toIso8601String(),
+              'last_studied_at': DateTime.now().toIso8601String(),
             });
             
             // Update local cache

@@ -15,6 +15,7 @@ class ProfileSetupScreen extends StatefulWidget {
 class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   String? _selectedExam;
   double _studyHours = 4.0;
+  DateTime _examDate = DateTime.now().add(const Duration(days: 90));
   final TextEditingController _nameController = TextEditingController();
 
   final List<Map<String, dynamic>> _exams = const [
@@ -99,6 +100,61 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                       onChanged: (val) {
                         setState(() {}); // Rebuild button disabled state
                       },
+                    ),
+                    const SizedBox(height: 28),
+
+                    Text(
+                      'When is your Exam?',
+                      style: TextStyle(color: c.ink, fontSize: 15, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 8),
+                    GestureDetector(
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: _examDate,
+                          firstDate: DateTime.now(),
+                          lastDate: DateTime.now().add(const Duration(days: 730)),
+                          builder: (context, child) {
+                            return Theme(
+                              data: Theme.of(context).copyWith(
+                                colorScheme: ColorScheme.light(
+                                  primary: c.accent,
+                                  onPrimary: Colors.white,
+                                  onSurface: c.ink,
+                                ),
+                              ),
+                              child: child!,
+                            );
+                          },
+                        );
+                        if (picked != null) {
+                          setState(() => _examDate = picked);
+                        }
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                        decoration: BoxDecoration(
+                          color: c.surface,
+                          borderRadius: BorderRadius.circular(R.btn),
+                          border: Border.all(color: c.line),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.calendar_today, color: c.accent, size: 20),
+                            const SizedBox(width: 16),
+                            Text(
+                              DateFormat('MMMM dd, yyyy').format(_examDate),
+                              style: TextStyle(color: c.ink, fontSize: 15),
+                            ),
+                            const Spacer(),
+                            Text(
+                              '${_examDate.difference(DateTime.now()).inDays} days left',
+                              style: TextStyle(color: c.accent, fontSize: 12, fontWeight: FontWeight.bold),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 28),
 
@@ -205,6 +261,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                       exam: _selectedExam!,
                       hours: _studyHours.toInt(),
                       fullName: _nameController.text.trim(),
+                      examDate: _examDate,
                     );
                     if (mounted) navigator.go('/diagnostic-test');
                   } : null,

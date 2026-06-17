@@ -336,68 +336,78 @@ class _PlannerScreenState extends State<PlannerScreen> {
     final total = _plans!.length;
     final completed = _plans!.where((p) => p.status == PlanStatus.completed).length;
     final percent = total > 0 ? completed / total : 0.0;
+    
+    final totalMins = _plans!.fold(0, (sum, p) => sum + p.estimatedTimeMinutes);
+    final completedMins = _plans!
+        .where((p) => p.status == PlanStatus.completed)
+        .fold(0, (sum, p) => sum + p.estimatedTimeMinutes);
+    
     final c = context.prep;
     
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: Gap.pad),
-      child: GlassCard(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Daily Objective Progress',
-                    style: TextStyle(
-                      color: c.ink,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    percent == 1.0 
-                        ? 'All daily study missions secured! 🚀'
-                        : '$completed of $total study modules completed.',
-                    style: TextStyle(
-                      color: c.ink2,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 16),
-            Stack(
-              alignment: Alignment.center,
+      child: Column(
+        children: [
+          GlassCard(
+            padding: const EdgeInsets.all(16),
+            child: Row(
               children: [
-                SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: CircularProgressIndicator(
-                    value: percent,
-                    strokeWidth: 5,
-                    backgroundColor: c.line,
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                      percent == 1.0 ? c.good : c.accent,
-                    ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Daily Objective Progress',
+                        style: TextStyle(
+                          color: c.ink,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        percent == 1.0 
+                            ? 'All daily study missions secured! 🚀'
+                            : '$completed of $total modules | $completedMins / $totalMins mins',
+                        style: TextStyle(
+                          color: c.ink2,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                Text(
-                  '${(percent * 100).toInt()}%',
-                  style: TextStyle(
-                    color: c.ink,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                  ),
+                const SizedBox(width: 16),
+                Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: CircularProgressIndicator(
+                        value: percent,
+                        strokeWidth: 5,
+                        backgroundColor: c.line,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          percent == 1.0 ? c.good : c.accent,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '${(percent * 100).toInt()}%',
+                      style: TextStyle(
+                        color: c.ink,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -530,6 +540,43 @@ class _PlannerScreenState extends State<PlannerScreen> {
                             Text(
                               plan.description,
                               style: TextStyle(color: c.ink2, fontSize: 13, height: 1.35),
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: isTheory ? c.accentWeak : c.goodWeak,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        isTheory ? Icons.menu_book_rounded : Icons.fitness_center_rounded,
+                                        size: 11,
+                                        color: isTheory ? c.accent : c.good,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        isTheory ? 'Theory' : 'Practice',
+                                        style: TextStyle(
+                                          color: isTheory ? c.accent : c.good,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Icon(Icons.timer_outlined, color: c.ink3, size: 12),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '${plan.estimatedTimeMinutes} mins',
+                                  style: TextStyle(color: c.ink3, fontSize: 11, fontWeight: FontWeight.bold),
+                                ),
+                              ],
                             ),
                           ],
                         ),
