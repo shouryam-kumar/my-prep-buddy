@@ -1,37 +1,399 @@
 import 'package:flutter/material.dart';
-import 'package:exam_prep_os/screens/mock_test_screen.dart';
-import 'package:exam_prep_os/theme/design_system.dart';
+import 'package:go_router/go_router.dart';
+import 'package:exam_prep_os/theme/app_theme.dart';
 
-class TestsScreen extends StatelessWidget {
+class TestsScreen extends StatefulWidget {
   const TestsScreen({super.key});
 
   @override
+  State<TestsScreen> createState() => _TestsScreenState();
+}
+
+class _TestsScreenState extends State<TestsScreen> {
+  String _customSubject = 'Quant';
+  int _customCount = 25;
+  int _customTime = 20;
+
+  final List<String> _subjects = ['Quant', 'Reasoning', 'English', 'GA/GS'];
+
+  @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        backgroundColor: DesignSystem.background,
-        appBar: AppBar(
-          title: Text('Simulation Engine', style: DesignSystem.interFont.copyWith(fontSize: 18, fontWeight: FontWeight.bold)),
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          bottom: const TabBar(
-            indicatorColor: DesignSystem.primary,
-            labelColor: DesignSystem.primary,
-            unselectedLabelColor: Colors.white54,
-            tabs: [
-              Tab(text: 'Official Patterns'),
-              Tab(text: 'Custom Sprints'),
-            ],
+    final c = context.prep;
+
+    return Scaffold(
+      backgroundColor: c.bg,
+      appBar: AppBar(
+        title: Text(
+          'Mock tests',
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w800,
+            fontSize: 20,
+            color: c.ink,
           ),
         ),
-        body: const TabBarView(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            OfficialPatternsTab(),
-            CustomEngineTab(),
+            // Readiness Strip Card
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Gap.pad),
+              child: GestureDetector(
+                onTap: () => context.push('/analytics'),
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: prepCard(context, radius: R.card),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: c.goodWeak,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(Icons.verified_rounded, color: c.good, size: 24),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'You\'re test-ready',
+                              style: TextStyle(color: c.ink, fontWeight: FontWeight.w800, fontSize: 16),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Readiness 72% · last mock scored 138/200',
+                              style: TextStyle(color: c.ink3, fontSize: 12.5, fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(Icons.chevron_right, color: c.ink3),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            // Choose a Format Header
+            _buildSectionHeader('Choose a format'),
+            
+            // Format List Cards
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Gap.pad),
+              child: Container(
+                decoration: prepCard(context, radius: R.card),
+                child: Column(
+                  children: [
+                    _buildFormatTile(
+                      context,
+                      title: 'Full-length test',
+                      subtitle: '200 questions · 2 hours · matches real exam',
+                      icon: Icons.assignment_rounded,
+                      onTap: () => _launchMockSimulation(context, isFull: true),
+                    ),
+                    Divider(height: 1, color: c.line),
+                    _buildFormatTile(
+                      context,
+                      title: 'Sectional test',
+                      subtitle: 'Focus one subject · 25 questions · 20 min',
+                      icon: Icons.pie_chart_rounded,
+                      onTap: () => _showSectionalSubjectPicker(context),
+                    ),
+                    Divider(height: 1, color: c.line),
+                    _buildFormatTile(
+                      context,
+                      title: 'Quick quiz',
+                      subtitle: '10 questions · 8 min · daily warm-up',
+                      icon: Icons.offline_bolt_rounded,
+                      onTap: () => _launchMockSimulation(context, isFull: false, questionCount: 10, timeLimit: 8, title: 'Quick Quiz'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            // Custom Practice Generator
+            _buildSectionHeader('Custom practice'),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Gap.pad),
+              child: Container(
+                padding: const EdgeInsets.all(18),
+                decoration: prepCard(context, radius: R.card),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Build a set to target weak spots',
+                      style: TextStyle(color: c.ink2, fontSize: 13.5, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 14),
+                    
+                    // Subject selection chips
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _subjects.map((subj) {
+                        final isSelected = _customSubject == subj;
+                        return ChoiceChip(
+                          label: Text(
+                            subj,
+                            style: TextStyle(
+                              color: isSelected ? Colors.white : c.ink2,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 12,
+                            ),
+                          ),
+                          selected: isSelected,
+                          selectedColor: c.accent,
+                          backgroundColor: c.bg2,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(R.pill),
+                            side: BorderSide(color: isSelected ? Colors.transparent : c.line),
+                          ),
+                          showCheckmark: false,
+                          onSelected: (val) {
+                            if (val) {
+                              setState(() {
+                                _customSubject = subj;
+                              });
+                            }
+                          },
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 20),
+
+                    // Sliders for Questions and Time Limit
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Question Volume',
+                          style: TextStyle(color: c.ink, fontSize: 13, fontWeight: FontWeight.w800),
+                        ),
+                        Text(
+                          '$_customCount Qs',
+                          style: TextStyle(color: c.accent, fontSize: 14, fontWeight: FontWeight.w900),
+                        ),
+                      ],
+                    ),
+                    SliderTheme(
+                      data: SliderThemeData(
+                        activeTrackColor: c.accent,
+                        inactiveTrackColor: c.line,
+                        thumbColor: Colors.white,
+                        trackHeight: 4,
+                      ),
+                      child: Slider(
+                        value: _customCount.toDouble(),
+                        min: 10,
+                        max: 100,
+                        divisions: 9,
+                        onChanged: (val) => setState(() => _customCount = val.toInt()),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Time Limit',
+                          style: TextStyle(color: c.ink, fontSize: 13, fontWeight: FontWeight.w800),
+                        ),
+                        Text(
+                          '$_customTime min',
+                          style: TextStyle(color: c.accent, fontSize: 14, fontWeight: FontWeight.w900),
+                        ),
+                      ],
+                    ),
+                    SliderTheme(
+                      data: SliderThemeData(
+                        activeTrackColor: c.accent,
+                        inactiveTrackColor: c.line,
+                        thumbColor: Colors.white,
+                        trackHeight: 4,
+                      ),
+                      child: Slider(
+                        value: _customTime.toDouble(),
+                        min: 5,
+                        max: 120,
+                        divisions: 23,
+                        onChanged: (val) => setState(() => _customTime = val.toInt()),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Start CTA
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: FilledButton(
+                        onPressed: _launchCustomSimulation,
+                        child: const Text('Start practice set'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildSectionHeader(String title) {
+    final c = context.prep;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Gap.pad, 0, Gap.pad, 12),
+      child: Text(
+        title.toUpperCase(),
+        style: TextStyle(
+          color: c.ink3,
+          fontWeight: FontWeight.w800,
+          fontSize: 10.5,
+          letterSpacing: 0.8,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFormatTile(
+    BuildContext context, {
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    final c = context.prep;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(R.card),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: c.accentWeak,
+                borderRadius: BorderRadius.circular(R.sm),
+              ),
+              child: Icon(icon, color: c.accent, size: 20),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(color: c.ink, fontWeight: FontWeight.w800, fontSize: 15),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: TextStyle(color: c.ink3, fontSize: 12.5, fontWeight: FontWeight.w500),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right, color: c.ink3),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showSectionalSubjectPicker(BuildContext context) {
+    final c = context.prep;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: c.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Select Sectional Subject',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: c.ink),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Launch a strict 25 Question / 20 Minute sectional sprint.',
+              style: TextStyle(color: c.ink3, fontSize: 13, fontWeight: FontWeight.w500),
+            ),
+            const SizedBox(height: 20),
+            ..._subjects.map((sub) => Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _launchMockSimulation(context, isFull: false, subject: sub == 'GA/GS' ? 'GA & GS' : sub, title: '$sub Sectional');
+                },
+                tileColor: c.bg2,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.sm)),
+                title: Text(sub, style: TextStyle(color: c.ink, fontSize: 14.5, fontWeight: FontWeight.w700)),
+                trailing: Icon(Icons.chevron_right, color: c.ink3),
+              ),
+            )),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _launchMockSimulation(
+    BuildContext context, {
+    required bool isFull,
+    String? subject,
+    int questionCount = 100,
+    int timeLimit = 120,
+    String? title,
+  }) {
+    context.push(
+      '/tests/live-test', 
+      extra: {
+        'title': title ?? (isFull ? 'Official Full Mock' : 'Sectional Mock'),
+        'questionCount': isFull ? 100 : questionCount,
+        'timeLimit': isFull ? 120 : timeLimit,
+        'subject': subject,
+        'strategy': 'Balanced Precision',
+        'tag': 'SSC CGL 2025',
+      }
+    );
+  }
+
+  void _launchCustomSimulation() {
+    final actualSubject = _customSubject == 'All Subjects'
+        ? null
+        : _customSubject == 'GA/GS'
+            ? 'GA & GS'
+            : _customSubject;
+    context.push(
+      '/tests/live-test', 
+      extra: {
+        'title': 'Custom Practice Set',
+        'questionCount': _customCount,
+        'timeLimit': _customTime,
+        'subject': actualSubject,
+        'strategy': 'Aggressive Attempt',
+        'tag': null,
+      }
     );
   }
 }

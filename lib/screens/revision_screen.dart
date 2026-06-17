@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:exam_prep_os/theme/design_system.dart';
+import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/models/topic.dart';
 import 'package:exam_prep_os/models/question.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:provider/provider.dart';
+import 'package:exam_prep_os/widgets/content_cards.dart';
 
 class RevisionScreen extends StatefulWidget {
   const RevisionScreen({super.key});
@@ -114,55 +115,60 @@ class _RevisionScreenState extends State<RevisionScreen> {
     }
   }
 
-  Color _getSubjectColor(String subject) {
+  Color _getSubjectColor(BuildContext context, String subject) {
+    final c = context.prep;
     switch (subject) {
       case 'Quantitative Aptitude':
-        return DesignSystem.accent;
+        return c.accent;
       case 'Logical Reasoning':
-        return DesignSystem.warning;
+        return c.warn;
       case 'Verbal Ability':
-        return DesignSystem.primary;
+        return c.good;
       default:
-        return Colors.white54;
+        return c.ink3;
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.prep;
     if (_isLoading) {
-      return const Scaffold(
-        backgroundColor: DesignSystem.background,
-        body: Center(child: CircularProgressIndicator(color: DesignSystem.primary)),
+      return Scaffold(
+        backgroundColor: c.bg,
+        body: Center(child: CircularProgressIndicator(color: c.accent)),
       );
     }
 
     final hasRealMistakes = _incorrectQuestions.isNotEmpty;
 
     return Scaffold(
-      backgroundColor: DesignSystem.background,
+      backgroundColor: c.bg,
       appBar: AppBar(
-        title: Text('Spaced Repetition Hub', style: DesignSystem.interFont.copyWith(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: Text(
+          'Spaced Repetition Hub',
+          style: TextStyle(color: c.ink, fontSize: 16, fontWeight: FontWeight.bold),
+        ),
         backgroundColor: Colors.transparent,
         elevation: 0,
       ),
       body: RefreshIndicator(
         onRefresh: _loadMistakesQueue,
-        color: DesignSystem.primary,
+        color: c.accent,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(DesignSystem.padding),
+          padding: const EdgeInsets.all(Gap.pad),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // Retention Curve Header Visualization
               Text(
                 'Memory Retention Timeline',
-                style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                style: TextStyle(color: c.ink, fontSize: 18, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Optimizing review frequency via exponential forgetting algorithms.',
-                style: TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 12),
+                style: TextStyle(color: c.ink2, fontSize: 12),
               ),
               const SizedBox(height: 16),
               
@@ -172,10 +178,10 @@ class _RevisionScreenState extends State<RevisionScreen> {
                 child: ListView(
                   scrollDirection: Axis.horizontal,
                   children: [
-                    _buildIntervalNode('Day 1', 'Immediate Decay', _day1Memory, DesignSystem.error, _scheduledTasks.any((t) => t['cycle_count'] == 1)),
-                    _buildIntervalNode('Day 3', 'Reinforcement', _day3Memory, DesignSystem.warning, _scheduledTasks.any((t) => t['cycle_count'] == 3)),
-                    _buildIntervalNode('Day 7', 'Stabilization', _day7Memory, DesignSystem.primary, _scheduledTasks.any((t) => t['cycle_count'] == 7)),
-                    _buildIntervalNode('Day 15', 'Long-Term Anchor', _day15Memory, DesignSystem.accent, _scheduledTasks.any((t) => t['cycle_count'] == 15)),
+                    _buildIntervalNode(context, 'Day 1', 'Immediate Decay', _day1Memory, const Color(0xFFEF4444), _scheduledTasks.any((t) => t['cycle_count'] == 1)),
+                    _buildIntervalNode(context, 'Day 3', 'Reinforcement', _day3Memory, c.warn, _scheduledTasks.any((t) => t['cycle_count'] == 3)),
+                    _buildIntervalNode(context, 'Day 7', 'Stabilization', _day7Memory, c.accent, _scheduledTasks.any((t) => t['cycle_count'] == 7)),
+                    _buildIntervalNode(context, 'Day 15', 'Long-Term Anchor', _day15Memory, c.good, _scheduledTasks.any((t) => t['cycle_count'] == 15)),
                   ],
                 ),
               ),
@@ -186,19 +192,19 @@ class _RevisionScreenState extends State<RevisionScreen> {
               if (_scheduledTasks.isNotEmpty) ...[
                 Text(
                   'Scheduled for Today',
-                  style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                  style: TextStyle(color: c.ink, fontSize: 18, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 4),
-                const Text(
+                Text(
                   'Topics due for reinforcement based on your last practice session.',
-                  style: TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 12),
+                  style: TextStyle(color: c.ink2, fontSize: 12),
                 ),
                 const SizedBox(height: 16),
                 ..._scheduledTasks.map((task) {
                   final topicData = task['topics'] as Map<String, dynamic>;
                   final subject = topicData['subject'] ?? 'General Studies';
                   final name = topicData['name'] ?? 'Topic';
-                  final color = _getSubjectColor(subject);
+                  final color = _getSubjectColor(context, subject);
                   final icon = _getSubjectIcon(subject);
                   final cycle = task['cycle_count'] ?? 1;
 
@@ -223,18 +229,18 @@ class _RevisionScreenState extends State<RevisionScreen> {
                 children: [
                   Text(
                     'Mistake Recovery',
-                    style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                    style: TextStyle(color: c.ink, fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(
-                      color: hasRealMistakes ? DesignSystem.accent.withValues(alpha: 0.1) : Colors.white10,
+                      color: hasRealMistakes ? c.accentWeak : c.bg2,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: hasRealMistakes ? DesignSystem.accent.withValues(alpha: 0.3) : Colors.white12),
+                      border: Border.all(color: hasRealMistakes ? c.accent.withOpacity(0.3) : c.line),
                     ),
                     child: Text(
                       hasRealMistakes ? '${_groupedMistakes.length} Sets' : '0 Sets',
-                      style: TextStyle(color: hasRealMistakes ? DesignSystem.accent : Colors.white54, fontSize: 10, fontWeight: FontWeight.bold),
+                      style: TextStyle(color: hasRealMistakes ? c.accent : c.ink3, fontSize: 10, fontWeight: FontWeight.bold),
                     ),
                   ),
                 ],
@@ -247,18 +253,18 @@ class _RevisionScreenState extends State<RevisionScreen> {
                   margin: const EdgeInsets.only(bottom: 16),
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: DesignSystem.accent.withValues(alpha: 0.08),
+                    color: c.accentWeak,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: DesignSystem.accent.withValues(alpha: 0.2)),
+                    border: Border.all(color: c.accent.withOpacity(0.2)),
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
-                      Icon(Icons.auto_awesome, color: DesignSystem.accent, size: 18),
-                      SizedBox(width: 8),
+                      Icon(Icons.auto_awesome, color: c.accent, size: 18),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           'Conceptual Weakness Loop is live. These sets contain questions you answered incorrectly in practice cycles.',
-                          style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.3),
+                          style: TextStyle(color: c.ink2, fontSize: 11, height: 1.3),
                         ),
                       ),
                     ],
@@ -269,7 +275,7 @@ class _RevisionScreenState extends State<RevisionScreen> {
                 ..._groupedMistakes.entries.map((entry) {
                   final subject = entry.key;
                   final list = entry.value;
-                  final color = _getSubjectColor(subject);
+                  final color = _getSubjectColor(context, subject);
                   final icon = _getSubjectIcon(subject);
                   
                   return _buildDispatchCard(
@@ -293,7 +299,7 @@ class _RevisionScreenState extends State<RevisionScreen> {
                   subtitle: '15 High-yield conceptual checkpoints based on standard exam models',
                   progress: 0.4,
                   icon: Icons.calculate,
-                  badgeColor: DesignSystem.accent,
+                  badgeColor: c.accent,
                   targetTopic: Topic(id: 'quant_rev', name: 'Quant Mistakes Review', subject: 'Quantitative Aptitude'),
                 ),
                 
@@ -304,7 +310,7 @@ class _RevisionScreenState extends State<RevisionScreen> {
                   subtitle: '8 Classic logic drills calibrated against standard syllogism boundaries',
                   progress: 0.7,
                   icon: Icons.psychology,
-                  badgeColor: DesignSystem.warning,
+                  badgeColor: c.warn,
                   targetTopic: Topic(id: 'logic_rev', name: 'Logic Review Drills', subject: 'Logical Reasoning'),
                 ),
                 
@@ -315,12 +321,12 @@ class _RevisionScreenState extends State<RevisionScreen> {
                   subtitle: 'Essential grammar structures and geometric formula guides',
                   progress: 0.2,
                   icon: Icons.rule_folder,
-                  badgeColor: DesignSystem.primary,
+                  badgeColor: c.good,
                   targetTopic: Topic(id: 'formula_rev', name: 'Formula Identity Drills', subject: 'Fundamentals'),
                 ),
               ],
               
-              const SizedBox(height: DesignSystem.padding * 2),
+              const SizedBox(height: Gap.pad * 2),
             ],
           ),
         ),
@@ -328,7 +334,8 @@ class _RevisionScreenState extends State<RevisionScreen> {
     );
   }
 
-  Widget _buildIntervalNode(String day, String phase, double memoryLevel, Color accentColor, bool isDue) {
+  Widget _buildIntervalNode(BuildContext context, String day, String phase, double memoryLevel, Color accentColor, bool isDue) {
+    final c = context.prep;
     return Container(
       width: 140,
       margin: const EdgeInsets.only(right: 12),
@@ -344,12 +351,12 @@ class _RevisionScreenState extends State<RevisionScreen> {
               children: [
                 Text(
                   day,
-                  style: TextStyle(color: isDue ? accentColor : Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                  style: TextStyle(color: isDue ? accentColor : c.ink, fontWeight: FontWeight.bold, fontSize: 14),
                 ),
                 if (isDue)
                   Container(
                     padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(color: accentColor.withValues(alpha: 0.2), shape: BoxShape.circle),
+                    decoration: BoxDecoration(color: accentColor.withOpacity(0.2), shape: BoxShape.circle),
                     child: Icon(Icons.bolt, color: accentColor, size: 12),
                   ),
               ],
@@ -359,7 +366,7 @@ class _RevisionScreenState extends State<RevisionScreen> {
               children: [
                 Text(
                   phase,
-                  style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.bold),
+                  style: TextStyle(color: c.ink2, fontSize: 11, fontWeight: FontWeight.bold),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -371,7 +378,7 @@ class _RevisionScreenState extends State<RevisionScreen> {
                         borderRadius: BorderRadius.circular(2),
                         child: LinearProgressIndicator(
                           value: memoryLevel,
-                          backgroundColor: Colors.white.withValues(alpha: 0.05),
+                          backgroundColor: c.bg2,
                           color: accentColor,
                           minHeight: 3,
                         ),
@@ -404,11 +411,12 @@ class _RevisionScreenState extends State<RevisionScreen> {
     List<Question>? questions,
     bool isScheduled = false,
   }) {
+    final c = context.prep;
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       child: GlassCard(
         padding: const EdgeInsets.all(18),
-        borderColor: isScheduled ? badgeColor.withValues(alpha: 0.3) : null,
+        borderColor: isScheduled ? badgeColor.withOpacity(0.3) : null,
         onTap: () {
           if (questions != null && questions.isNotEmpty) {
             // Trigger dynamic recovery handoff directly to practice drill state with preloaded incorrect questions
@@ -439,19 +447,25 @@ class _RevisionScreenState extends State<RevisionScreen> {
                 ),
                 Text(
                   isScheduled ? 'DUE NOW' : (questions != null ? 'Remedy Loop' : '${(progress * 100).toInt()}% Reviewed'),
-                  style: TextStyle(color: (isScheduled || questions != null) ? (isScheduled ? DesignSystem.warning : DesignSystem.accent) : Colors.white54, fontSize: 11, fontWeight: (isScheduled || questions != null) ? FontWeight.bold : FontWeight.normal),
+                  style: TextStyle(
+                    color: (isScheduled || questions != null) 
+                        ? (isScheduled ? c.warn : c.accent) 
+                        : c.ink3, 
+                    fontSize: 11, 
+                    fontWeight: (isScheduled || questions != null) ? FontWeight.bold : FontWeight.normal,
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 12),
             Text(
               title,
-              style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+              style: TextStyle(color: c.ink, fontSize: 16, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 4),
             Text(
               subtitle,
-              style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 12),
+              style: TextStyle(color: c.ink2, fontSize: 12),
             ),
             const SizedBox(height: 16),
             Row(
@@ -461,8 +475,8 @@ class _RevisionScreenState extends State<RevisionScreen> {
                     borderRadius: BorderRadius.circular(4),
                     child: LinearProgressIndicator(
                       value: isScheduled ? 1.0 : progress,
-                      backgroundColor: Colors.white.withValues(alpha: 0.05),
-                      color: isScheduled ? badgeColor.withValues(alpha: 0.4) : badgeColor,
+                      backgroundColor: c.bg2,
+                      color: isScheduled ? badgeColor.withOpacity(0.4) : badgeColor,
                       minHeight: 4,
                     ),
                   ),

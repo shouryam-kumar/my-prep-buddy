@@ -152,17 +152,6 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
     return QuestionStatus.unanswered;
   }
 
-  Color _getQuestionColor(int index) {
-    switch (_getQuestionStatus(index)) {
-      case QuestionStatus.answered:
-        return AppTheme.success;
-      case QuestionStatus.markedForReview:
-        return AppTheme.warning;
-      case QuestionStatus.unanswered:
-        return AppTheme.surface;
-    }
-  }
-
   void _selectOption(int option) {
     setState(() {
       _selectedOption = option;
@@ -213,7 +202,6 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
   }
 
   void _goToQuestion(int questionNumber) {
-    // Only allow going to question if it belongs to current section
     if (_currentSectionIndices.contains(questionNumber - 1)) {
       setState(() {
         _currentQuestion = questionNumber;
@@ -242,10 +230,8 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
     List<Map<String, dynamic>> attempts = [];
     final int totalMins = widget.config['timeLimit'] as int? ?? 60;
     int totalTimeAllowed = totalMins * 60;
-    // Rough estimate for multi-section
     int timeTaken = _isFullMock ? (totalTimeAllowed) : (totalTimeAllowed - _timeRemaining);
     
-    // Per-section tracking
     Map<String, Map<String, int>> sectionStats = {};
 
     for (int i = 0; i < _totalQuestions; i++) {
@@ -287,12 +273,13 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
         'total': _totalQuestions,
         'timeTaken': timeTaken,
         'title': widget.config['title'] ?? 'Mock Test',
-        'sectionStats': sectionStats, // Passing dynamic section stats
+        'sectionStats': sectionStats,
       });
     }
   }
 
   void _showSectionSubmitDialog() {
+    final c = context.prep;
     final bool isLastSection = !_isFullMock || _currentSectionIndex == _sections.length - 1;
     final sectionName = _isFullMock && _sections.isNotEmpty ? _sections[_currentSectionIndex] : 'Test';
     
@@ -304,34 +291,44 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: AppTheme.surface,
-        title: Text('Submit $sectionName?', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        backgroundColor: c.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.card)),
+        title: Text(
+          'Submit $sectionName?', 
+          style: TextStyle(color: c.ink, fontWeight: FontWeight.w800, fontSize: 18),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Committed in this section: $answeredInSection/${_currentSectionIndices.length}', style: const TextStyle(color: Colors.white70)),
+            Text(
+              'Committed in this section: $answeredInSection/${_currentSectionIndices.length}', 
+              style: TextStyle(color: c.ink2, fontWeight: FontWeight.w500),
+            ),
             const SizedBox(height: 12),
             Text(
               isLastSection 
                 ? 'Locking in finishes the entire sprint & routes to analysis.'
                 : 'Warning: Strict Section Locking is ON. You cannot return to $sectionName once you proceed.', 
-              style: const TextStyle(color: AppTheme.warning, fontSize: 12, fontWeight: FontWeight.bold)
+              style: TextStyle(color: c.warn, fontSize: 13, fontWeight: FontWeight.w800),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Resume', style: TextStyle(color: AppTheme.primary)),
+            child: Text('Resume', style: TextStyle(color: c.accent, fontWeight: FontWeight.bold)),
           ),
           ElevatedButton(
             onPressed: () {
               Navigator.of(context).pop();
               _submitSection();
             },
-            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.error),
-            child: Text(isLastSection ? 'Final Submit' : 'Lock Section', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            style: ElevatedButton.styleFrom(backgroundColor: c.warn),
+            child: Text(
+              isLastSection ? 'Final Submit' : 'Lock Section', 
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),
@@ -340,18 +337,20 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.prep;
+
     if (_isLoading) {
       return Scaffold(
-        backgroundColor: AppTheme.background,
-        body: const Center(child: CircularProgressIndicator(color: AppTheme.primary)),
+        backgroundColor: c.bg,
+        body: Center(child: CircularProgressIndicator(color: c.accent)),
       );
     }
     
     if (_mockQuestionsBundle.isEmpty) {
       return Scaffold(
-        backgroundColor: AppTheme.background,
+        backgroundColor: c.bg,
         appBar: AppBar(backgroundColor: Colors.transparent),
-        body: const Center(child: Text('Not enough questions available in the database.', style: TextStyle(color: Colors.white))),
+        body: Center(child: Text('No questions available in the database.', style: TextStyle(color: c.ink3))),
       );
     }
 
@@ -366,57 +365,88 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
     final bool isLastSectionOverall = !_isFullMock || _currentSectionIndex == _sections.length - 1;
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: c.bg,
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(_isFullMock ? 'Section ${_currentSectionIndex + 1}/${_sections.length}: $activeSubject' : 'Endurance Mock Run', 
-              style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 10, letterSpacing: 1.1)),
-            Text('Item ${currentIndexInList + 1} of ${indices.length}', 
-              style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)),
-          ],
-        ),
         backgroundColor: Colors.transparent,
         elevation: 0,
-        actions: [
-          Center(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              margin: const EdgeInsets.only(right: 12),
-              decoration: BoxDecoration(
-                color: _timeRemaining < 300 ? AppTheme.error : AppTheme.success.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: _timeRemaining < 300 ? Colors.white : AppTheme.success),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.timer, color: _timeRemaining < 300 ? Colors.white : AppTheme.success, size: 14),
-                  const SizedBox(width: 4),
-                  Text(
-                    _formatTime(_timeRemaining),
-                    style: TextStyle(
-                      color: _timeRemaining < 300 ? Colors.white : AppTheme.success,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12,
-                    ),
+        scrolledUnderElevation: 0,
+        leading: IconButton(
+          icon: Icon(Icons.close, color: c.ink, size: 20),
+          onPressed: () {
+            // Confirm exit dialog
+            showDialog(
+              context: context,
+              builder: (context) => AlertDialog(
+                backgroundColor: c.surface,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.card)),
+                title: Text('Exit mock test?', style: TextStyle(color: c.ink, fontWeight: FontWeight.w800)),
+                content: Text('Your progress will not be saved. Are you sure you want to exit?', style: TextStyle(color: c.ink2)),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: Text('Cancel', style: TextStyle(color: c.accent, fontWeight: FontWeight.bold)),
+                  ),
+                  ElevatedButton(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      context.pop();
+                    },
+                    style: ElevatedButton.styleFrom(backgroundColor: c.warn),
+                    child: const Text('Exit', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                   ),
                 ],
               ),
+            );
+          },
+        ),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _isFullMock ? 'Section ${_currentSectionIndex + 1}/${_sections.length}: $activeSubject' : 'Sectional Mock', 
+              style: TextStyle(color: c.ink3, fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.8),
+            ),
+            Text(
+              'Question ${currentIndexInList + 1} of ${indices.length}', 
+              style: TextStyle(color: c.ink, fontSize: 14.5, fontWeight: FontWeight.w800),
+            ),
+          ],
+        ),
+        actions: [
+          // Timer Widget Badge
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            margin: const EdgeInsets.only(right: Gap.pad),
+            decoration: BoxDecoration(
+              color: _timeRemaining < 300 ? c.warnWeak : c.accentWeak,
+              borderRadius: BorderRadius.circular(R.pill),
+              border: Border.all(color: _timeRemaining < 300 ? c.warn.withOpacity(0.5) : c.accent.withOpacity(0.2)),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.timer, color: _timeRemaining < 300 ? c.warn : c.accent, size: 14),
+                const SizedBox(width: 4),
+                Text(
+                  _formatTime(_timeRemaining),
+                  style: TextStyle(
+                    color: _timeRemaining < 300 ? c.warn : c.accent,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 11.5,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
       ),
       body: Column(
         children: [
-          // Navigation map palette for CURRENT SECTION
+          // REDESIGNED SECTION MATRIX MAP (Unified grid layout matching prototype)
           Container(
-            height: 135,
-            padding: const EdgeInsets.symmetric(horizontal: AppTheme.padding, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: Gap.pad, vertical: 12),
             decoration: BoxDecoration(
-              color: AppTheme.surface.withValues(alpha: 0.3),
-              border: const Border(bottom: BorderSide(color: Colors.white10)),
+              color: c.surface2,
+              border: Border(bottom: BorderSide(color: c.line, width: 1)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -425,48 +455,66 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      _isFullMock ? 'Section Matrix Map' : 'Cross-Subject Matrix Map',
-                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                      'Questions',
+                      style: TextStyle(color: c.ink, fontSize: 12, fontWeight: FontWeight.w800),
                     ),
                     Text(
                       activeSubject.toUpperCase(),
-                      style: const TextStyle(color: AppTheme.primary, fontSize: 9, fontWeight: FontWeight.bold, letterSpacing: 1.1),
+                      style: TextStyle(color: c.accent, fontSize: 9.5, fontWeight: FontWeight.w800, letterSpacing: 0.5),
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
-                Expanded(
-                  child: GridView.builder(
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 12,
-                      mainAxisSpacing: 4,
-                      crossAxisSpacing: 4,
-                      childAspectRatio: 1,
-                    ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 38,
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
                     itemCount: indices.length,
                     itemBuilder: (context, index) {
                       final globalIndex = indices[index];
                       final questionNumber = globalIndex + 1;
                       final isCurrent = questionNumber == _currentQuestion;
-                      final statusColor = _getQuestionColor(globalIndex);
+                      final status = _getQuestionStatus(globalIndex);
                       
+                      Color itemBg = Colors.transparent;
+                      Color borderCol = c.line;
+                      Color textCol = c.ink3;
+                      
+                      if (status == QuestionStatus.answered) {
+                        itemBg = c.accent;
+                        borderCol = c.accent;
+                        textCol = Colors.white;
+                      } else if (status == QuestionStatus.markedForReview) {
+                        itemBg = c.accentWeak;
+                        borderCol = c.accent;
+                        textCol = c.accent;
+                      }
+
+                      if (isCurrent) {
+                        borderCol = c.ink;
+                      }
+
                       return GestureDetector(
                         onTap: () => _goToQuestion(questionNumber),
                         child: Container(
+                          width: 32,
+                          height: 32,
+                          margin: const EdgeInsets.only(right: 6),
                           decoration: BoxDecoration(
-                            color: statusColor == AppTheme.surface ? Colors.white.withValues(alpha: 0.05) : statusColor,
-                            border: isCurrent 
-                                ? Border.all(color: Colors.white, width: 1.5)
-                                : null,
-                            borderRadius: BorderRadius.circular(4),
+                            color: itemBg,
+                            border: Border.all(
+                              color: borderCol,
+                              width: isCurrent ? 2 : 1,
+                            ),
+                            borderRadius: BorderRadius.circular(8),
                           ),
                           child: Center(
                             child: Text(
                               '${index + 1}',
                               style: TextStyle(
-                                color: statusColor == AppTheme.surface ? Colors.white60 : Colors.white,
-                                fontSize: 9,
-                                fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
+                                color: textCol,
+                                fontSize: 12,
+                                fontWeight: isCurrent || status != QuestionStatus.unanswered ? FontWeight.w800 : FontWeight.w600,
                               ),
                             ),
                           ),
@@ -475,59 +523,55 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
                     },
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 10),
+                // Legend
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    _legendItem('Committed', AppTheme.success),
-                    _legendItem('Pending', Colors.white38),
-                    _legendItem('Review Buffer', AppTheme.warning),
+                    _legendItem(context, 'Answered', c.accent),
+                    _legendItem(context, 'Unanswered', c.lineStrong),
+                    _legendItem(context, 'Marked', c.accentWeak),
                   ],
                 ),
               ],
             ),
           ),
 
-          // Generated dynamic core body question view
+          // Question Card & Options Scrollable Container
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(AppTheme.padding),
+              padding: const EdgeInsets.all(Gap.pad),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppTheme.primary.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      activeSubject,
-                      style: const TextStyle(color: AppTheme.primary, fontSize: 10, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
+                  // Redesigned Question card
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: AppTheme.surface.withValues(alpha: 0.5),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-                    ),
-                    child: Text(
-                      activeQuestionText,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        height: 1.4,
-                      ),
+                    decoration: prepCard(context, radius: R.card),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          activeSubject.toUpperCase(),
+                          style: TextStyle(color: c.accent, fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 0.8),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          activeQuestionText,
+                          style: TextStyle(
+                            color: c.ink,
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w700,
+                            height: 1.45,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 20),
 
+                  // Option selections
                   ...List.generate(activeOptions.length, (index) {
                     final isSelected = _selectedOption == index;
                     return Padding(
@@ -539,32 +583,33 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
                           width: double.infinity,
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: isSelected ? AppTheme.primary.withValues(alpha: 0.2) : Colors.white.withValues(alpha: 0.03),
-                            borderRadius: BorderRadius.circular(12),
+                            color: isSelected ? c.accentWeak : c.surface,
+                            borderRadius: BorderRadius.circular(R.sm),
                             border: Border.all(
-                              color: isSelected ? AppTheme.primary : Colors.white10,
-                              width: isSelected ? 1.5 : 1.0,
+                              color: isSelected ? c.accent : c.line,
+                              width: isSelected ? 2.0 : 1.0,
                             ),
                           ),
                           child: Row(
                             children: [
+                              // Circular key indicator (A, B, C, D)
                               Container(
-                                width: 26,
-                                height: 26,
+                                width: 24,
+                                height: 24,
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: isSelected ? AppTheme.primary : Colors.transparent,
+                                  color: isSelected ? c.accent : Colors.transparent,
                                   border: Border.all(
-                                    color: isSelected ? AppTheme.primary : Colors.white38,
-                                    width: 1.5,
+                                    color: isSelected ? c.accent : c.lineStrong,
+                                    width: 2,
                                   ),
                                 ),
                                 child: Center(
                                   child: Text(
                                     String.fromCharCode(65 + index),
                                     style: TextStyle(
-                                      color: isSelected ? Colors.white : Colors.white54,
-                                      fontWeight: FontWeight.bold,
+                                      color: isSelected ? Colors.white : c.ink2,
+                                      fontWeight: FontWeight.w800,
                                       fontSize: 11,
                                     ),
                                   ),
@@ -575,9 +620,9 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
                                 child: Text(
                                   activeOptions[index],
                                   style: TextStyle(
-                                    color: isSelected ? Colors.white : Colors.white70,
+                                    color: isSelected ? c.ink : c.ink2,
                                     fontSize: 14,
-                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
                                   ),
                                 ),
                               ),
@@ -592,92 +637,89 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
             ),
           ),
 
-          // Bottom Command Tray
+          // Redesigned Footer control bar (timer + prev/next + bookmark review)
           Container(
-            padding: const EdgeInsets.all(AppTheme.padding),
+            padding: const EdgeInsets.all(Gap.pad),
             decoration: BoxDecoration(
-              color: AppTheme.surface,
-              border: const Border(top: BorderSide(color: Colors.white10)),
+              color: c.surface,
+              border: Border(top: BorderSide(color: c.line, width: 1)),
             ),
             child: Column(
               children: [
+                // Submit Link
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: GestureDetector(
+                    onTap: _showSectionSubmitDialog,
+                    child: RichText(
+                      text: TextSpan(
+                        text: 'Done with the test? ',
+                        style: TextStyle(color: c.ink3, fontSize: 12.5, fontWeight: FontWeight.w500),
+                        children: [
+                          TextSpan(
+                            text: 'Submit now',
+                            style: TextStyle(color: c.accent, fontWeight: FontWeight.w800),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
                 Row(
                   children: [
-                    Expanded(
-                      flex: 3,
-                      child: OutlinedButton(
-                        onPressed: currentIndexInList > 0 ? _previousQuestion : null,
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          side: const BorderSide(color: Colors.white24),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    // Mark for review button
+                    OutlinedButton(
+                      onPressed: _toggleMarkForReview,
+                      style: OutlinedButton.styleFrom(
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.sm)),
+                        padding: const EdgeInsets.all(14),
+                        minimumSize: Size.zero,
+                        side: BorderSide(
+                          color: _markedForReview.contains(_currentQuestion - 1) ? c.accent : c.lineStrong,
                         ),
-                        child: const Text('Prev', style: TextStyle(fontSize: 11)),
+                      ),
+                      child: Icon(
+                        _markedForReview.contains(_currentQuestion - 1) ? Icons.bookmark : Icons.bookmark_border,
+                        color: _markedForReview.contains(_currentQuestion - 1) ? c.accent : c.ink3,
+                        size: 20,
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 10),
+                    // Prev Button
                     Expanded(
-                      flex: 4,
-                      child: OutlinedButton.icon(
-                        onPressed: _toggleMarkForReview,
-                        icon: Icon(
-                          _markedForReview.contains(_currentQuestion - 1) 
-                              ? Icons.bookmark 
-                              : Icons.bookmark_border,
-                          size: 14,
-                          color: _markedForReview.contains(_currentQuestion - 1) 
-                              ? AppTheme.warning 
-                              : Colors.white60,
-                        ),
-                        label: Text(
-                          _markedForReview.contains(_currentQuestion - 1) 
-                              ? 'Marked' 
-                              : 'Review',
-                          style: const TextStyle(fontSize: 11),
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          side: BorderSide(color: _markedForReview.contains(_currentQuestion - 1) ? AppTheme.warning : Colors.white24),
-                          foregroundColor: _markedForReview.contains(_currentQuestion - 1) ? AppTheme.warning : Colors.white60,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      child: SizedBox(
+                        height: 48,
+                        child: OutlinedButton(
+                          onPressed: currentIndexInList > 0 ? _previousQuestion : null,
+                          style: OutlinedButton.styleFrom(
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.sm)),
+                          ),
+                          child: const Text('Previous'),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 10),
+                    // Next / Save Button
                     Expanded(
-                      flex: 4,
-                      child: ElevatedButton(
-                        onPressed: _saveAndNext,
-                        style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          backgroundColor: AppTheme.primary,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
-                        child: Text(
-                          isLastInSection ? 'Review' : 'Save & Next',
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                      child: SizedBox(
+                        height: 48,
+                        child: FilledButton(
+                          onPressed: _saveAndNext,
+                          style: FilledButton.styleFrom(
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.sm)),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(isLastInSection ? 'Review' : 'Next'),
+                              const SizedBox(width: 4),
+                              Icon(Icons.arrow_forward, size: 14, color: c.surface),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ],
-                ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  height: 38,
-                  child: ElevatedButton(
-                    onPressed: _showSectionSubmitDialog,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.error.withValues(alpha: 0.8),
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    ),
-                    child: Text(
-                      isLastSectionOverall ? 'SUBMIT SIMULATION SPRINT' : 'LOCK SECTION & PROCEED',
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.1)
-                    ),
-                  ),
                 ),
               ],
             ),
@@ -687,13 +729,14 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
     );
   }
 
-  Widget _legendItem(String label, Color color) {
+  Widget _legendItem(BuildContext context, String label, Color color) {
+    final c = context.prep;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 10,
-          height: 10,
+          width: 8,
+          height: 8,
           decoration: BoxDecoration(
             color: color,
             borderRadius: BorderRadius.circular(2),
@@ -702,7 +745,7 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
         const SizedBox(width: 4),
         Text(
           label,
-          style: const TextStyle(color: Colors.white60, fontSize: 9),
+          style: TextStyle(color: c.ink3, fontSize: 10.5, fontWeight: FontWeight.bold),
         ),
       ],
     );

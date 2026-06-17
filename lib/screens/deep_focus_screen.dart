@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:exam_prep_os/theme/design_system.dart';
+import 'package:exam_prep_os/theme/app_theme.dart';
 
 class DeepFocusScreen extends StatefulWidget {
   const DeepFocusScreen({super.key});
@@ -46,8 +46,10 @@ class _DeepFocusScreenState extends State<DeepFocusScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.prep;
+
     return Scaffold(
-      backgroundColor: DesignSystem.background,
+      backgroundColor: c.bg,
       body: Container(
         width: double.infinity,
         decoration: BoxDecoration(
@@ -55,24 +57,33 @@ class _DeepFocusScreenState extends State<DeepFocusScreen> {
             center: Alignment.center,
             radius: 1.0,
             colors: [
-              DesignSystem.primary.withValues(alpha: 0.1),
-              DesignSystem.background,
+              c.accent.withOpacity(0.12),
+              c.bg,
             ],
           ),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.shield, color: DesignSystem.primary, size: 40),
+            Icon(Icons.shield, color: c.accent, size: 40),
             const SizedBox(height: 20),
             Text(
               'DEEP FOCUS MODE',
-              style: DesignSystem.interFont.copyWith(color: DesignSystem.onSurfaceVariant, fontWeight: FontWeight.bold, fontSize: 14, letterSpacing: 2),
+              style: TextStyle(
+                color: c.ink2,
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+                letterSpacing: 2,
+              ),
             ),
             const SizedBox(height: 60),
             Text(
               _formatTime(_seconds),
-              style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 80, fontWeight: FontWeight.w200),
+              style: TextStyle(
+                color: c.ink,
+                fontSize: 80,
+                fontWeight: FontWeight.w200,
+              ),
             ),
             const SizedBox(height: 60),
             GestureDetector(
@@ -82,26 +93,26 @@ class _DeepFocusScreenState extends State<DeepFocusScreen> {
                 height: 80,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: _isRunning ? Colors.white10 : DesignSystem.primary,
-                  border: Border.all(color: Colors.white24),
+                  color: _isRunning ? c.surface : c.accent,
+                  border: Border.all(color: c.line),
                 ),
                 child: Icon(
                   _isRunning ? Icons.pause : Icons.play_arrow,
-                  color: _isRunning ? Colors.white : Colors.white,
+                  color: _isRunning ? c.ink : Colors.white,
                   size: 40,
                 ),
               ),
             ),
             const SizedBox(height: 40),
-            const Text(
+            Text(
               'Distractions are blocked.\nFocus on your Number System mission.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 14, height: 1.5),
+              style: TextStyle(color: c.ink2, fontSize: 14, height: 1.5),
             ),
             const SizedBox(height: 80),
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Exit Session', style: TextStyle(color: DesignSystem.error)),
+              child: Text('Exit Session', style: TextStyle(color: c.warn)),
             ),
           ],
         ),

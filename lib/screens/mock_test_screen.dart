@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:exam_prep_os/theme/design_system.dart';
+import 'package:exam_prep_os/theme/app_theme.dart';
 
 final List<String> _globalSubjects = [
   'Quantitative Aptitude', 
@@ -20,11 +20,11 @@ class OfficialPatternsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(DesignSystem.padding),
+      padding: const EdgeInsets.all(Gap.pad),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _buildSectionHeader('Official Exam Patterns', 'Strict endurance runs following actual exam guidelines.'),
+          _buildSectionHeader(context, 'Official Exam Patterns', 'Strict endurance runs following actual exam guidelines.'),
           const SizedBox(height: 16),
           _buildStrictCard(
             context: context,
@@ -46,39 +46,41 @@ class OfficialPatternsTab extends StatelessWidget {
     );
   }
 
-  Widget _buildSectionHeader(String title, String subtitle) {
+  Widget _buildSectionHeader(BuildContext context, String title, String subtitle) {
+    final c = context.prep;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           title,
-          style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+          style: TextStyle(color: c.ink, fontSize: 18, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 4),
         Text(
           subtitle,
-          style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 12),
+          style: TextStyle(color: c.ink2, fontSize: 12),
         ),
       ],
     );
   }
 
   Widget _buildStrictCard({required BuildContext context, required String title, required String details, required IconData icon, required VoidCallback onTap}) {
+    final c = context.prep;
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.03),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white12),
+          color: c.surface,
+          borderRadius: BorderRadius.circular(R.card),
+          border: Border.all(color: c.line),
         ),
         child: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: DesignSystem.primary.withValues(alpha: 0.15), shape: BoxShape.circle),
-              child: Icon(icon, color: DesignSystem.primary, size: 24),
+              decoration: BoxDecoration(color: c.accentWeak, shape: BoxShape.circle),
+              child: Icon(icon, color: c.accent, size: 24),
             ),
             const SizedBox(width: 16),
             Expanded(
@@ -87,12 +89,12 @@ class OfficialPatternsTab extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                    style: TextStyle(color: c.ink, fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     details,
-                    style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 12, fontWeight: FontWeight.bold),
+                    style: TextStyle(color: c.ink2, fontSize: 12, fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
@@ -100,10 +102,10 @@ class OfficialPatternsTab extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.05),
+                color: c.bg,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(Icons.chevron_right, color: Colors.white, size: 20),
+              child: Icon(Icons.chevron_right, color: c.ink, size: 20),
             ),
           ],
         ),
@@ -112,9 +114,10 @@ class OfficialPatternsTab extends StatelessWidget {
   }
 
   void _showSectionalSubjectPicker(BuildContext context) {
+    final c = context.prep;
     showModalBottomSheet(
       context: context,
-      backgroundColor: DesignSystem.surface,
+      backgroundColor: c.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => Padding(
         padding: const EdgeInsets.all(24),
@@ -124,12 +127,12 @@ class OfficialPatternsTab extends StatelessWidget {
           children: [
             Text(
               'Select Sectional Subject',
-              style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+              style: TextStyle(color: c.ink, fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Launch a strict 25 Question / 15 Minute sprint.',
-              style: TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 12),
+              style: TextStyle(color: c.ink2, fontSize: 12),
             ),
             const SizedBox(height: 24),
             ..._globalSubjects.map((sub) => Padding(
@@ -139,10 +142,10 @@ class OfficialPatternsTab extends StatelessWidget {
                   Navigator.pop(ctx);
                   _launchStrictSimulation(context, isFull: false, subject: sub);
                 },
-                tileColor: Colors.white.withValues(alpha: 0.03),
+                tileColor: c.surface2,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                title: Text(sub, style: const TextStyle(color: Colors.white, fontSize: 14)),
-                trailing: const Icon(Icons.chevron_right, color: Colors.white54),
+                title: Text(sub, style: TextStyle(color: c.ink, fontSize: 14)),
+                trailing: Icon(Icons.chevron_right, color: c.ink3),
               ),
             )),
           ],
@@ -181,20 +184,22 @@ class _CustomEngineTabState extends State<CustomEngineTab> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.prep;
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(DesignSystem.padding),
+      padding: const EdgeInsets.all(Gap.pad),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _buildSectionHeader('Custom Practice Engine', 'Build flexible sprint sets to target specific weaknesses.'),
+          _buildSectionHeader(context, 'Custom Practice Engine', 'Build flexible sprint sets to target specific weaknesses.'),
           const SizedBox(height: 16),
           
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.02),
+              color: c.surface,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.white10),
+              border: Border.all(color: c.line),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -202,7 +207,7 @@ class _CustomEngineTabState extends State<CustomEngineTab> {
                 // Subject Scope
                 Text(
                   'Target Subject',
-                  style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+                  style: TextStyle(color: c.ink, fontSize: 14, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 12),
                 Wrap(
@@ -219,7 +224,7 @@ class _CustomEngineTabState extends State<CustomEngineTab> {
                 // Source Pool Selection
                 Text(
                   'Source Pool',
-                  style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+                  style: TextStyle(color: c.ink, fontSize: 14, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 12),
                 Wrap(
@@ -236,21 +241,21 @@ class _CustomEngineTabState extends State<CustomEngineTab> {
                   children: [
                     Text(
                       'Question Volume',
-                      style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+                      style: TextStyle(color: c.ink, fontSize: 14, fontWeight: FontWeight.bold),
                     ),
                     Text(
                       '$_customCount Qs',
-                      style: const TextStyle(color: DesignSystem.primary, fontWeight: FontWeight.bold),
+                      style: TextStyle(color: c.accent, fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
                 SliderTheme(
                   data: SliderThemeData(
-                    activeTrackColor: DesignSystem.primary,
-                    inactiveTrackColor: Colors.white10,
+                    activeTrackColor: c.accent,
+                    inactiveTrackColor: c.line,
                     thumbColor: Colors.white,
-                    overlayColor: DesignSystem.primary.withValues(alpha: 0.2),
+                    overlayColor: c.accentWeak,
                     trackHeight: 6,
                   ),
                   child: Slider(
@@ -270,21 +275,21 @@ class _CustomEngineTabState extends State<CustomEngineTab> {
                   children: [
                     Text(
                       'Time Available',
-                      style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+                      style: TextStyle(color: c.ink, fontSize: 14, fontWeight: FontWeight.bold),
                     ),
                     Text(
                       '$_customTime Mins',
-                      style: const TextStyle(color: DesignSystem.accent, fontWeight: FontWeight.bold),
+                      style: TextStyle(color: c.accent, fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
                 SliderTheme(
                   data: SliderThemeData(
-                    activeTrackColor: DesignSystem.accent,
-                    inactiveTrackColor: Colors.white10,
+                    activeTrackColor: c.accent,
+                    inactiveTrackColor: c.line,
                     thumbColor: Colors.white,
-                    overlayColor: DesignSystem.accent.withValues(alpha: 0.2),
+                    overlayColor: c.accentWeak,
                     trackHeight: 6,
                   ),
                   child: Slider(
@@ -306,8 +311,8 @@ class _CustomEngineTabState extends State<CustomEngineTab> {
                     icon: const Icon(Icons.tune, color: Colors.white, size: 18),
                     label: const Text('GENERATE CUSTOM SET', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold, letterSpacing: 1.1)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: DesignSystem.primary,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      backgroundColor: c.accent,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
                       elevation: 0,
                     ),
                   ),
@@ -321,24 +326,26 @@ class _CustomEngineTabState extends State<CustomEngineTab> {
     );
   }
 
-  Widget _buildSectionHeader(String title, String subtitle) {
+  Widget _buildSectionHeader(BuildContext context, String title, String subtitle) {
+    final c = context.prep;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           title,
-          style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+          style: TextStyle(color: c.ink, fontSize: 18, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 4),
         Text(
           subtitle,
-          style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 12),
+          style: TextStyle(color: c.ink2, fontSize: 12),
         ),
       ],
     );
   }
 
   Widget _buildSubjectChip(String subject) {
+    final c = context.prep;
     final isSelected = _customSubject == subject;
     return GestureDetector(
       onTap: () => setState(() => _customSubject = subject),
@@ -346,16 +353,16 @@ class _CustomEngineTabState extends State<CustomEngineTab> {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
-          color: isSelected ? DesignSystem.primary.withValues(alpha: 0.15) : Colors.white.withValues(alpha: 0.03),
+          color: isSelected ? c.accentWeak : c.surface2,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isSelected ? DesignSystem.primary : Colors.white10,
+            color: isSelected ? c.accent : c.line,
           ),
         ),
         child: Text(
           subject,
           style: TextStyle(
-            color: isSelected ? DesignSystem.primary : Colors.white54,
+            color: isSelected ? c.accent : c.ink2,
             fontSize: 12,
             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
           ),
@@ -365,6 +372,7 @@ class _CustomEngineTabState extends State<CustomEngineTab> {
   }
 
   Widget _buildTagChip(String tag) {
+    final c = context.prep;
     final isSelected = _customTag == tag;
     return GestureDetector(
       onTap: () => setState(() => _customTag = tag),
@@ -372,16 +380,16 @@ class _CustomEngineTabState extends State<CustomEngineTab> {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
-          color: isSelected ? Colors.white.withValues(alpha: 0.1) : Colors.white.withValues(alpha: 0.03),
+          color: isSelected ? c.accentWeak : c.surface2,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isSelected ? Colors.white : Colors.white10,
+            color: isSelected ? c.accent : c.line,
           ),
         ),
         child: Text(
           tag,
           style: TextStyle(
-            color: isSelected ? Colors.white : Colors.white54,
+            color: isSelected ? c.accent : c.ink2,
             fontSize: 12,
             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
           ),

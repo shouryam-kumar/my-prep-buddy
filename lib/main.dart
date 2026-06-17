@@ -4,6 +4,7 @@ import 'package:exam_prep_os/router/app_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
+import 'package:exam_prep_os/services/notification_service.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 void main() async {
@@ -25,10 +26,15 @@ void main() async {
   final supabaseService = SupabaseService();
   await supabaseService.init();
 
+  final notificationService = NotificationService();
+  notificationService.startNotificationSimulation(supabaseService);
+
   runApp(
     MultiProvider(
       providers: [
         Provider<SupabaseService>.value(value: supabaseService),
+        ChangeNotifierProvider<ThemeController>(create: (_) => ThemeController()),
+        ChangeNotifierProvider<NotificationService>.value(value: notificationService),
       ],
       child: const ExamPrepApp(),
     ),
@@ -40,11 +46,15 @@ class ExamPrepApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final themeController = Provider.of<ThemeController>(context);
     return MaterialApp.router(
       title: 'Exam Prep OS',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.darkTheme,
+      theme: buildPrepTheme(brightness: Brightness.light, accent: themeController.accent),
+      darkTheme: buildPrepTheme(brightness: Brightness.dark, accent: themeController.accent),
+      themeMode: themeController.themeMode,
       routerConfig: appRouter,
     );
   }
 }
+

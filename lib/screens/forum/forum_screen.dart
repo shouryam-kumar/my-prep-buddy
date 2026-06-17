@@ -2,8 +2,9 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
-import 'package:exam_prep_os/theme/design_system.dart';
+import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
+import 'package:exam_prep_os/widgets/content_cards.dart';
 
 class ForumScreen extends StatefulWidget {
   const ForumScreen({super.key});
@@ -13,39 +14,22 @@ class ForumScreen extends StatefulWidget {
 }
 
 class _ForumScreenState extends State<ForumScreen> with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+  int _selectedTabIndex = 0;
   bool _isLoading = true;
   List<Map<String, dynamic>> _posts = [];
-
-  final List<String> _tabs = ['Feed', 'Following', 'Community'];
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
-    _tabController.addListener(_handleTabSelection);
-    _loadPosts();
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
-
-  void _handleTabSelection() {
-    if (_tabController.indexIsChanging) return;
     _loadPosts();
   }
 
   Future<void> _loadPosts() async {
+    if (!mounted) return;
     setState(() => _isLoading = true);
     try {
       final service = context.read<SupabaseService>();
-      // The first tab (Feed) should show all posts.
-      // For now, we'll mock the 'Following' and 'Community' tabs as empty 
-      // since we haven't built those relational features yet.
-      final isFeedTab = _tabController.index == 0;
+      final isFeedTab = _selectedTabIndex == 0;
       
       if (isFeedTab) {
         final posts = await service.getForumPosts();
@@ -89,213 +73,966 @@ class _ForumScreenState extends State<ForumScreen> with SingleTickerProviderStat
     return 'Just now';
   }
 
-  Future<void> _handleUpvote(int index, String postId) async {
+  Future<void> _handleUpvote(String postId, int newCount) async {
     final service = context.read<SupabaseService>();
-    final newCount = await service.toggleForumUpvote(postId);
-    if (newCount != null && mounted) {
-      setState(() {
-        _posts[index]['upvote_count'] = newCount;
-      });
-    }
+    await service.toggleForumUpvote(postId);
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.prep;
+    final themeController = Provider.of<ThemeController>(context);
+
     return Scaffold(
-      backgroundColor: DesignSystem.background,
+      backgroundColor: c.bg,
       appBar: AppBar(
-        title: Text('Community Hub', style: DesignSystem.interFont.copyWith(fontWeight: FontWeight.bold)),
+        title: Text(
+          'Community',
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                color: c.ink,
+                fontWeight: FontWeight.w800,
+                fontSize: 22,
+                letterSpacing: -0.5,
+              ),
+        ),
         backgroundColor: Colors.transparent,
         elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.pop(),
-        ),
-        bottom: TabBar(
-          controller: _tabController,
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
-          indicatorColor: DesignSystem.primary,
-          labelColor: DesignSystem.primary,
-          unselectedLabelColor: Colors.white54,
-          labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-          tabs: const [
-            Tab(text: '🌐 Feed'),
-            Tab(text: '👥 Following'),
-            Tab(text: '🏫 Community'),
+        scrolledUnderElevation: 0,
+        actions: [
+          IconButton(
+            icon: Icon(Icons.search, color: c.ink2),
+            onPressed: () {},
+          ),
+          IconButton(
+            icon: Icon(
+              themeController.themeMode == ThemeMode.dark
+                  ? Icons.light_mode_rounded
+                  : Icons.dark_mode_rounded,
+              color: c.ink2,
+            ),
+            onPressed: () {
+              themeController.setThemeMode(
+                themeController.themeMode == ThemeMode.dark
+                    ? ThemeMode.light
+                    : ThemeMode.dark,
+              );
+            },
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      floatingActionButton: _selectedTabIndex == 0
+          ? FloatingActionButton(
+              onPressed: () => context.push('/forum/create').then((_) => _loadPosts()),
+              backgroundColor: c.accent,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              child: const Icon(Icons.add),
+            )
+          : null,
+      body: SafeArea(
+        child: Column(
+          children: [
+            const SizedBox(height: 12),
+            _buildTabSelector(),
+            const SizedBox(height: 20),
+            Expanded(
+              child: _buildSelectedTabView(),
+            ),
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push('/forum/create').then((_) => _loadPosts()),
-        backgroundColor: DesignSystem.primary,
-        icon: const Icon(Icons.edit, color: Colors.white),
-        label: const Text('NEW POST', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: DesignSystem.primary))
-          : RefreshIndicator(
-              onRefresh: _loadPosts,
-              color: DesignSystem.primary,
-              child: _posts.isEmpty
-                  ? ListView(
-                      children: const [
-                        SizedBox(height: 100),
-                        Center(child: Text('No posts found in this category.', style: TextStyle(color: Colors.white54))),
-                      ],
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.only(top: 16, bottom: 80),
-                      itemCount: _posts.length,
-                      separatorBuilder: (context, index) => const Divider(color: Colors.white10, height: 1),
-                      itemBuilder: (context, index) {
-                        final post = _posts[index];
-                        final profiles = post['profiles'] as Map<String, dynamic>? ?? {};
-                        final userName = profiles['full_name'] ?? 'Aspirant';
-                        final userXp = profiles['total_xp'] as int?;
-                        final userTitle = _calculateTitle(userXp);
-                        
-                        return InkWell(
-                          onTap: () => context.push('/forum/post', extra: post).then((_) => _loadPosts()),
-                          child: _buildStandardPost(
-                            index: index,
-                            postId: post['id'],
-                            userName: userName,
-                            userTitle: userTitle,
-                            timeAgo: _formatTimeAgo(post['created_at']),
-                            tag: post['tag'] ?? 'General',
-                            title: post['title'] ?? '',
-                            content: post['content'] ?? '',
-                            upvotes: post['upvote_count'] ?? 0,
-                            comments: post['comment_count'] ?? 0,
-                          ),
-                        );
-                      },
-                    ),
-            ),
     );
   }
 
-  Widget _buildStandardPost({
-    required int index,
-    required String postId,
-    required String userName,
-    required String userTitle,
-    required String timeAgo,
-    required String tag,
-    required String title,
-    required String content,
-    required int upvotes,
-    required int comments,
-  }) {
-    final isDoubt = tag == 'Doubt';
-    final avatarColor = isDoubt ? DesignSystem.accent : DesignSystem.primary;
-
+  Widget _buildTabSelector() {
+    final c = context.prep;
     return Container(
-      padding: const EdgeInsets.all(16),
-      color: DesignSystem.surface.withValues(alpha: 0.2),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      margin: const EdgeInsets.symmetric(horizontal: Gap.pad),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(R.btn),
+        border: Border.all(color: c.line),
+      ),
+      child: Row(
         children: [
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 16,
-                backgroundColor: avatarColor.withValues(alpha: 0.2),
-                child: Text(userName.isNotEmpty ? userName[0].toUpperCase() : 'A', style: TextStyle(color: avatarColor, fontWeight: FontWeight.bold, fontSize: 12)),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(userName, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
-                        const SizedBox(width: 8),
-                        Text(timeAgo, style: const TextStyle(color: Colors.white38, fontSize: 12)),
-                      ],
-                    ),
-                    Text(userTitle, style: const TextStyle(color: DesignSystem.warning, fontSize: 10, fontWeight: FontWeight.bold)),
-                  ],
-                ),
-              ),
-              const Icon(Icons.more_vert, color: Colors.white54, size: 20),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: Text(tag.toUpperCase(), style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 1.1)),
-          ),
-          const SizedBox(height: 8),
-          Text(title, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          Text(content, style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 14, height: 1.4)),
-          const SizedBox(height: 16),
-          _buildActionBar(index, postId, upvotes, comments, isDoubt),
+          _buildTabButton('Feed', 0),
+          _buildTabButton('Following', 1),
+          _buildTabButton('Groups', 2),
         ],
       ),
     );
   }
 
-  Widget _buildActionBar(int index, String postId, int upvotes, int comments, bool isDoubt) {
-    return Row(
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+  Widget _buildTabButton(String title, int index) {
+    final c = context.prep;
+    final isSelected = _selectedTabIndex == index;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () {
+          setState(() {
+            _selectedTabIndex = index;
+          });
+          _loadPosts();
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(vertical: 11),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.05),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.white10),
+            color: isSelected ? c.accentWeak : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
           ),
-          child: Row(
+          child: Text(
+            title,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: isSelected ? c.accent : c.ink2,
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  fontSize: 13.5,
+                ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSelectedTabView() {
+    if (_isLoading) {
+      return Center(child: CircularProgressIndicator(color: context.prep.accent));
+    }
+
+    switch (_selectedTabIndex) {
+      case 1:
+        return _buildFollowingPanel();
+      case 2:
+        return _buildGroupsPanel();
+      default:
+        return _buildFeedPanel();
+    }
+  }
+
+  // ==========================================
+  // TAB 1: FEED
+  // ==========================================
+  Widget _buildFeedPanel() {
+    final c = context.prep;
+
+    final List<Map<String, dynamic>> finalPosts = _posts.isNotEmpty
+        ? _posts
+        : [
+            {
+              'id': 'p1',
+              'tag': 'General',
+              'title': 'Testing',
+              'content': 'Testing the new forum feature 👀',
+              'upvote_count': 0,
+              'comment_count': 0,
+              'created_at': DateTime.now().toIso8601String(),
+              'profiles': {'full_name': 'Shouryam Kumar', 'total_xp': 80}
+            },
+            {
+              'id': 'p2',
+              'tag': 'General',
+              'title': 'Hey there!',
+              'content': 'Hey everyone! I\'m new here and preparing for SSC CGL 2026. Any tips on building a daily routine?',
+              'upvote_count': 7,
+              'comment_count': 3,
+              'created_at': DateTime.now().subtract(const Duration(hours: 4)).toIso8601String(),
+              'profiles': {'full_name': 'Shouryam Kumar', 'total_xp': 80}
+            },
+            {
+              'id': 'p3',
+              'tag': 'Quant',
+              'title': 'My 3-step trick for Time & Work',
+              'content': 'Convert everything to "units of work per day" first — it makes the rest trivial. Sharing a worked example inside.',
+              'upvote_count': 142,
+              'comment_count': 36,
+              'created_at': DateTime.now().subtract(const Duration(days: 1)).toIso8601String(),
+              'profiles': {'full_name': 'Priya Nair', 'total_xp': 450}
+            }
+          ];
+
+    return RefreshIndicator(
+      onRefresh: _loadPosts,
+      color: c.accent,
+      child: ListView.separated(
+        padding: EdgeInsets.zero,
+        itemCount: finalPosts.length,
+        physics: const AlwaysScrollableScrollPhysics(),
+        separatorBuilder: (context, index) => Divider(height: 1, color: c.line),
+        itemBuilder: (context, index) {
+          final post = finalPosts[index];
+          final String postId = post['id'] ?? '';
+          final profiles = post['profiles'] as Map<String, dynamic>? ?? {};
+          final userName = profiles['full_name'] ?? 'Aspirant';
+          final userXp = profiles['total_xp'] as int?;
+          final userTitle = _calculateTitle(userXp);
+          final timeAgo = _formatTimeAgo(post['created_at']);
+          final tag = post['tag'] ?? 'General';
+          final title = post['title'] ?? '';
+          final content = post['content'] ?? '';
+          final upvotes = post['upvote_count'] ?? 0;
+          final comments = post['comment_count'] ?? 0;
+
+          return InkWell(
+            onTap: () => context.push('/forum/post', extra: post).then((_) => _loadPosts()),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Gap.pad, vertical: 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 18,
+                        backgroundColor: c.accentWeak,
+                        child: Text(
+                          userName.isNotEmpty ? userName[0].toUpperCase() : 'A',
+                          style: TextStyle(color: c.accent, fontWeight: FontWeight.w800, fontSize: 13.5),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  userName,
+                                  style: TextStyle(
+                                    color: c.ink,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 14.5,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  timeAgo,
+                                  style: TextStyle(
+                                    color: c.ink3,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              userTitle,
+                              style: TextStyle(
+                                color: c.warn,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        icon: Icon(Icons.more_vert, color: c.ink3, size: 20),
+                        onPressed: () => _showOptionsSheet(context),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: c.bg2,
+                      borderRadius: BorderRadius.circular(R.sm - 4),
+                    ),
+                    child: Text(
+                      tag.toUpperCase(),
+                      style: TextStyle(
+                        color: c.ink2,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.1,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: TextStyle(
+                          color: c.ink,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        content,
+                        style: TextStyle(
+                          color: c.ink2,
+                          fontSize: 14,
+                          height: 1.45,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      VotePill(
+                        initialCount: upvotes,
+                        onVoteChanged: (newCount) => _handleUpvote(postId, newCount),
+                      ),
+                      const SizedBox(width: 14),
+                      Container(
+                        height: 38,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        decoration: BoxDecoration(
+                          color: c.surface2,
+                          borderRadius: BorderRadius.circular(R.pill),
+                          border: Border.all(color: c.line),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.chat_bubble_outline_rounded, size: 16, color: c.ink2),
+                            const SizedBox(width: 6),
+                            Text(
+                              '$comments',
+                              style: TextStyle(
+                                color: c.ink2,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Spacer(),
+                      IconButton(
+                        icon: Icon(Icons.share_outlined, size: 20, color: c.ink2),
+                        onPressed: () => _showShareSheet(context),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _showOptionsSheet(BuildContext context) {
+    final c = context.prep;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return Container(
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(R.card),
+              topRight: Radius.circular(R.card),
+            ),
+            border: Border(top: BorderSide(color: c.line, width: 1.5)),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              IconButton(
-                icon: const Icon(Icons.arrow_upward, size: 18, color: Colors.white54),
-                onPressed: () => _handleUpvote(index, postId),
-                visualDensity: VisualDensity.compact,
+              Container(
+                width: 38,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: c.lineStrong,
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
-              Text('$upvotes', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
-              IconButton(
-                icon: const Icon(Icons.arrow_downward, size: 18, color: Colors.white54),
-                onPressed: () => _handleUpvote(index, postId),
-                visualDensity: VisualDensity.compact,
-              ),
+              const SizedBox(height: 24),
+              _buildSheetAction(context, Icons.notifications_off_outlined, 'Mute notifications'),
+              _buildSheetAction(context, Icons.flag_outlined, 'Report post'),
+              _buildSheetAction(context, Icons.block_outlined, 'Hide post', isDestructive: true),
+              const SizedBox(height: 12),
             ],
           ),
-        ),
-        const SizedBox(width: 16),
-        Row(
-          children: [
-            const Icon(Icons.chat_bubble_outline, size: 18, color: Colors.white54),
-            const SizedBox(width: 6),
-            Text('$comments', style: const TextStyle(color: Colors.white54, fontWeight: FontWeight.bold, fontSize: 13)),
-          ],
-        ),
-        const Spacer(),
-        if (isDoubt)
-          OutlinedButton.icon(
-            onPressed: () {},
-            icon: const Icon(Icons.lightbulb_outline, size: 16, color: DesignSystem.accent),
-            label: const Text('SOLVE', style: TextStyle(color: DesignSystem.accent, fontSize: 12, fontWeight: FontWeight.bold)),
-            style: OutlinedButton.styleFrom(
-              side: BorderSide(color: DesignSystem.accent.withValues(alpha: 0.5)),
-              visualDensity: VisualDensity.compact,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        );
+      },
+    );
+  }
+
+  void _showShareSheet(BuildContext context) {
+    final c = context.prep;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return Container(
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(R.card),
+              topRight: Radius.circular(R.card),
             ),
-          )
-        else
-          IconButton(
-            icon: const Icon(Icons.share_outlined, size: 20, color: Colors.white54),
-            onPressed: () {},
-            visualDensity: VisualDensity.compact,
+            border: Border(top: BorderSide(color: c.line, width: 1.5)),
           ),
-      ],
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 38,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: c.lineStrong,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 24),
+              _buildSheetAction(context, Icons.link_rounded, 'Copy link'),
+              _buildSheetAction(context, Icons.chat_bubble_outline_rounded, 'Share to study groups'),
+              _buildSheetAction(context, Icons.send_rounded, 'Share to external apps'),
+              const SizedBox(height: 12),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildSheetAction(BuildContext context, IconData icon, String title, {bool isDestructive = false}) {
+    final c = context.prep;
+    return ListTile(
+      leading: Icon(icon, color: isDestructive ? Colors.redAccent : c.ink2),
+      title: Text(
+        title,
+        style: TextStyle(
+          color: isDestructive ? Colors.redAccent : c.ink,
+          fontWeight: FontWeight.w700,
+          fontSize: 14.5,
+        ),
+      ),
+      onTap: () => Navigator.pop(context),
+      contentPadding: EdgeInsets.zero,
+    );
+  }
+
+  // ==========================================
+  // TAB 2: FOLLOWING
+  // ==========================================
+  Widget _buildFollowingPanel() {
+    final c = context.prep;
+    return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 48),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(
+              color: c.accentWeak,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(Icons.person_add_outlined, color: c.accent, size: 32),
+          ),
+          const SizedBox(height: 24),
+          Text(
+            'Follow people you learn from',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: c.ink,
+              fontWeight: FontWeight.w800,
+              fontSize: 18,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'When you follow toppers and peers, their posts and tips show up here. Tap a name in the feed to follow.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: c.ink2,
+              fontSize: 14,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 24),
+          GestureDetector(
+            onTap: () => setState(() => _selectedTabIndex = 0),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+              decoration: BoxDecoration(
+                color: c.accentWeak,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                'Browse the feed',
+                style: TextStyle(
+                  color: c.accent,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ==========================================
+  // TAB 3: GROUPS
+  // ==========================================
+  Widget _buildGroupsPanel() {
+    final c = context.prep;
+    return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.symmetric(horizontal: Gap.pad),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Search Button
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(R.btn),
+              border: Border.all(color: c.line),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.search, color: c.ink3, size: 20),
+                const SizedBox(width: 10),
+                Text(
+                  'Search study groups',
+                  style: TextStyle(
+                    color: c.ink3,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          
+          Text(
+            'YOUR GROUPS',
+            style: TextStyle(
+              color: c.ink3,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.2,
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Group 1
+          _buildGroupCard(
+            title: 'SSC CGL 2026 Warriors',
+            members: '12.4k members',
+            online: '240 online',
+            joined: true,
+            gradient: const [Color(0xFF5B53E8), Color(0xFF8273F2)],
+            icon: Icons.school_outlined,
+            avatars: ['A', 'R', 'K', 'M'],
+            avatarColors: const [Color(0xFF5B53E8), Color(0xFF1F9E5E), Color(0xFFE0791C), Color(0xFF7C3AED)],
+            todayPostedText: '+18 posted today',
+          ),
+          const SizedBox(height: 16),
+
+          // Group 2
+          _buildGroupCard(
+            title: 'Quant Doubts & Shortcuts',
+            members: '8.1k members',
+            online: '96 online',
+            joined: true,
+            gradient: const [Color(0xFF1F9E5E), Color(0xFF34C77B)],
+            icon: Icons.check_circle_outline_rounded,
+            avatars: ['P', 'S', 'V'],
+            avatarColors: const [Color(0xFFE0791C), Color(0xFF5B53E8), Color(0xFF1F9E5E)],
+            todayPostedText: '+7 posted today',
+          ),
+          
+          const SizedBox(height: 24),
+          Text(
+            'SUGGESTED FOR YOU',
+            style: TextStyle(
+              color: c.ink3,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.2,
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Suggestion 1
+          _buildSuggestedGroupCard(
+            title: 'English & Vocabulary Daily',
+            members: '5.6k members',
+            status: 'Very active',
+            gradient: const [Color(0xFFE0791C), Color(0xFFF2A14C)],
+            icon: Icons.book_outlined,
+          ),
+          const SizedBox(height: 12),
+
+          // Suggestion 2
+          _buildSuggestedGroupCard(
+            title: 'Current Affairs · Daily Digest',
+            members: '14.9k members',
+            status: 'Very active',
+            gradient: const [Color(0xFF7C3AED), Color(0xFFA06BF5)],
+            icon: Icons.access_time_rounded,
+          ),
+          const SizedBox(height: 24),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGroupCard({
+    required String title,
+    required String members,
+    required String online,
+    required bool joined,
+    required List<Color> gradient,
+    required IconData icon,
+    required List<String> avatars,
+    required List<Color> avatarColors,
+    required String todayPostedText,
+  }) {
+    final c = context.prep;
+    return GlassCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            height: 64,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: gradient,
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(R.card - 1),
+                topRight: Radius.circular(R.card - 1),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: gradient,
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(icon, color: Colors.white, size: 20),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            style: TextStyle(
+                              color: c.ink,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14.5,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            '$members · $online',
+                            style: TextStyle(
+                              color: c.ink2,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: c.bg2,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: c.line),
+                      ),
+                      child: Text(
+                        'Joined',
+                        style: TextStyle(
+                          color: c.ink2,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Divider(color: c.line, height: 1),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    SizedBox(
+                      height: 24,
+                      width: 80,
+                      child: Stack(
+                        children: List.generate(avatars.length, (idx) {
+                          return Positioned(
+                            left: idx * 16.0,
+                            child: Container(
+                              width: 24,
+                              height: 24,
+                              decoration: BoxDecoration(
+                                color: avatarColors[idx],
+                                shape: BoxShape.circle,
+                                border: Border.all(color: c.surface, width: 1.5),
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                avatars[idx],
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ),
+                          );
+                        }),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      todayPostedText,
+                      style: TextStyle(
+                        color: c.accent,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSuggestedGroupCard({
+    required String title,
+    required String members,
+    required String status,
+    required List<Color> gradient,
+    required IconData icon,
+  }) {
+    final c = context.prep;
+    return Container(
+      decoration: prepCard(context),
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: gradient,
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, color: Colors.white, size: 20),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    color: c.ink,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14.5,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '$members · $status',
+                  style: TextStyle(
+                    color: c.ink2,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            decoration: BoxDecoration(
+              color: c.accentWeak,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              'Join',
+              style: TextStyle(
+                color: c.accent,
+                fontWeight: FontWeight.w800,
+                fontSize: 13,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ==========================================
+// VOTE PILL WITH POP ANIMATION ON TAP
+// ==========================================
+class VotePill extends StatefulWidget {
+  final int initialCount;
+  final bool initialIsUpvoted;
+  final ValueChanged<int> onVoteChanged;
+
+  const VotePill({
+    super.key,
+    required this.initialCount,
+    this.initialIsUpvoted = false,
+    required this.onVoteChanged,
+  });
+
+  @override
+  State<VotePill> createState() => _VotePillState();
+}
+
+class _VotePillState extends State<VotePill> with SingleTickerProviderStateMixin {
+  late int _count;
+  late bool _isUpvoted;
+  late AnimationController _controller;
+  late Animation<double> _scaleAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _count = widget.initialCount;
+    _isUpvoted = widget.initialIsUpvoted;
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 200),
+    );
+    _scaleAnimation = TweenSequence<double>([
+      TweenSequenceItem(tween: Tween<double>(begin: 1.0, end: 1.3), weight: 50),
+      TweenSequenceItem(tween: Tween<double>(begin: 1.3, end: 1.0), weight: 50),
+    ]).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _toggleUpvote() {
+    setState(() {
+      if (_isUpvoted) {
+        _isUpvoted = false;
+        _count--;
+      } else {
+        _isUpvoted = true;
+        _count++;
+        _controller.forward(from: 0.0);
+      }
+    });
+    widget.onVoteChanged(_count);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.prep;
+    return Container(
+      height: 38,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      decoration: BoxDecoration(
+        color: c.surface2,
+        borderRadius: BorderRadius.circular(R.pill),
+        border: Border.all(color: c.line),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ScaleTransition(
+            scale: _scaleAnimation,
+            child: IconButton(
+              icon: Icon(
+                Icons.arrow_upward_rounded,
+                size: 16,
+                color: _isUpvoted ? c.accent : c.ink2,
+              ),
+              onPressed: _toggleUpvote,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(),
+              splashRadius: 16,
+            ),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            '$_count',
+            style: TextStyle(
+              color: _isUpvoted ? c.accent : c.ink,
+              fontWeight: FontWeight.w800,
+              fontSize: 12.5,
+            ),
+          ),
+          const SizedBox(width: 4),
+          IconButton(
+            icon: Icon(
+              Icons.arrow_downward_rounded,
+              size: 16,
+              color: c.ink2,
+            ),
+            onPressed: () {
+              if (_isUpvoted) {
+                setState(() {
+                  _isUpvoted = false;
+                  _count--;
+                });
+                widget.onVoteChanged(_count);
+              }
+            },
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+            splashRadius: 16,
+          ),
+        ],
+      ),
     );
   }
 }

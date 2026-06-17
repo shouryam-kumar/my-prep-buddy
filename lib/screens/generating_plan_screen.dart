@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:exam_prep_os/theme/design_system.dart';
+import 'package:exam_prep_os/theme/app_theme.dart';
+import 'package:exam_prep_os/widgets/content_cards.dart';
 
 class GeneratingPlanScreen extends StatefulWidget {
   const GeneratingPlanScreen({super.key});
@@ -13,7 +14,7 @@ class GeneratingPlanScreen extends StatefulWidget {
 class _GeneratingPlanScreenState extends State<GeneratingPlanScreen> {
   double _progress = 0.0;
   String _currentStep = 'Analyzing syllabus...';
-  final List<String> _steps = [
+  final List<String> _steps = const [
     'Analyzing syllabus...',
     'Mapping weak areas...',
     'Calculating study slots...',
@@ -51,20 +52,21 @@ class _GeneratingPlanScreenState extends State<GeneratingPlanScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.prep;
     return Scaffold(
-      backgroundColor: DesignSystem.background,
+      backgroundColor: c.bg,
       body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(DesignSystem.padding * 2),
+          padding: const EdgeInsets.all(Gap.pad * 2),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.auto_awesome, color: DesignSystem.primary, size: 60),
+              Icon(Icons.auto_awesome, color: c.accent, size: 60),
               const SizedBox(height: 40),
               Text(
                 'Constructing Your Mission',
                 textAlign: TextAlign.center,
-                style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
+                style: TextStyle(color: c.ink, fontSize: 24, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 12),
               GlassCard(
@@ -74,7 +76,7 @@ class _GeneratingPlanScreenState extends State<GeneratingPlanScreen> {
                     Text(
                       _currentStep,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: DesignSystem.accent, fontSize: 13, fontWeight: FontWeight.bold),
+                      style: TextStyle(color: c.accent, fontSize: 13, fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 24),
                     ClipRRect(
@@ -82,14 +84,14 @@ class _GeneratingPlanScreenState extends State<GeneratingPlanScreen> {
                       child: LinearProgressIndicator(
                         value: _progress,
                         minHeight: 8,
-                        backgroundColor: Colors.white.withValues(alpha: 0.05),
-                        color: DesignSystem.primary,
+                        backgroundColor: c.bg2,
+                        color: c.accent,
                       ),
                     ),
                     const SizedBox(height: 16),
                     Text(
                       '${(_progress * 100).toInt()}%',
-                      style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold),
+                      style: TextStyle(color: c.ink, fontSize: 28, fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),

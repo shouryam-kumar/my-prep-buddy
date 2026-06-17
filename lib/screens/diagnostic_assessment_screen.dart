@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
-import 'package:exam_prep_os/theme/design_system.dart';
+import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:exam_prep_os/models/question.dart';
+import 'package:exam_prep_os/widgets/content_cards.dart';
 
 class DiagnosticAssessmentScreen extends StatefulWidget {
   const DiagnosticAssessmentScreen({super.key});
@@ -95,21 +96,23 @@ class _DiagnosticAssessmentScreenState extends State<DiagnosticAssessmentScreen>
 
   @override
   Widget build(BuildContext context) {
+    final c = context.prep;
+
     if (_isLoading) {
-      return const Scaffold(
-        backgroundColor: DesignSystem.background,
-        body: Center(child: CircularProgressIndicator(color: DesignSystem.primary)),
+      return Scaffold(
+        backgroundColor: c.bg,
+        body: Center(child: CircularProgressIndicator(color: c.accent)),
       );
     }
 
     if (_questions.isEmpty) {
       return Scaffold(
-        backgroundColor: DesignSystem.background,
+        backgroundColor: c.bg,
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Text('No diagnostic questions found.', style: TextStyle(color: Colors.white)),
+              Text('No diagnostic questions found.', style: TextStyle(color: c.ink)),
               const SizedBox(height: 20),
               ElevatedButton(onPressed: () => context.go('/home'), child: const Text('Back to Home')),
             ],
@@ -122,9 +125,12 @@ class _DiagnosticAssessmentScreenState extends State<DiagnosticAssessmentScreen>
     final progress = (_currentIdx + 1) / _questions.length;
 
     return Scaffold(
-      backgroundColor: DesignSystem.background,
+      backgroundColor: c.bg,
       appBar: AppBar(
-        title: Text('Baseline Diagnostic', style: DesignSystem.interFont.copyWith(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: Text(
+          'Baseline Diagnostic',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: c.ink),
+        ),
         backgroundColor: Colors.transparent,
         elevation: 0,
         actions: [
@@ -133,13 +139,13 @@ class _DiagnosticAssessmentScreenState extends State<DiagnosticAssessmentScreen>
               margin: const EdgeInsets.only(right: 16),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: DesignSystem.surface,
+                color: c.surface,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.white10),
+                border: Border.all(color: c.line),
               ),
               child: Text(
                 'Q${_currentIdx + 1} / ${_questions.length}', 
-                style: const TextStyle(color: DesignSystem.accent, fontWeight: FontWeight.bold, fontSize: 12),
+                style: TextStyle(color: c.accent, fontWeight: FontWeight.bold, fontSize: 12),
               ),
             ),
           )
@@ -151,21 +157,21 @@ class _DiagnosticAssessmentScreenState extends State<DiagnosticAssessmentScreen>
           children: [
             // Premium Animated Progress Strip
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: DesignSystem.padding),
+              padding: const EdgeInsets.symmetric(horizontal: Gap.pad),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     _getSubject(question).toUpperCase(),
-                    style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.2),
+                    style: TextStyle(color: c.ink2, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.2),
                   ),
                   const SizedBox(height: 8),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(10),
                     child: LinearProgressIndicator(
                       value: progress,
-                      backgroundColor: Colors.white.withValues(alpha: 0.05),
-                      color: DesignSystem.primary,
+                      backgroundColor: c.bg2,
+                      color: c.accent,
                       minHeight: 6,
                     ),
                   ),
@@ -176,14 +182,14 @@ class _DiagnosticAssessmentScreenState extends State<DiagnosticAssessmentScreen>
             // Dynamic Interactive Canvas
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(DesignSystem.padding),
+                padding: const EdgeInsets.all(Gap.pad),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const SizedBox(height: 12),
                     Text(
                       question.questionText,
-                      style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold, height: 1.4),
+                      style: TextStyle(color: c.ink, fontSize: 18, fontWeight: FontWeight.bold, height: 1.4),
                     ),
                     const SizedBox(height: 24),
 
@@ -215,13 +221,13 @@ class _DiagnosticAssessmentScreenState extends State<DiagnosticAssessmentScreen>
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
                           color: _selectedIdx == question.correctOption 
-                            ? DesignSystem.accent.withValues(alpha: 0.1) 
-                            : DesignSystem.warning.withValues(alpha: 0.1),
+                            ? c.goodWeak 
+                            : c.warnWeak,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
                             color: _selectedIdx == question.correctOption 
-                              ? DesignSystem.accent.withValues(alpha: 0.3) 
-                              : DesignSystem.warning.withValues(alpha: 0.3),
+                              ? c.good 
+                              : c.warn,
                           ),
                         ),
                         child: Column(
@@ -231,14 +237,14 @@ class _DiagnosticAssessmentScreenState extends State<DiagnosticAssessmentScreen>
                               children: [
                                 Icon(
                                   _selectedIdx == question.correctOption ? Icons.check_circle : Icons.lightbulb_outline,
-                                  color: _selectedIdx == question.correctOption ? DesignSystem.accent : DesignSystem.warning,
+                                  color: _selectedIdx == question.correctOption ? c.good : c.warn,
                                   size: 18,
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
                                   _selectedIdx == question.correctOption ? 'Correct Analysis' : 'Diagnostic Reference',
                                   style: TextStyle(
-                                    color: _selectedIdx == question.correctOption ? DesignSystem.accent : DesignSystem.warning,
+                                    color: _selectedIdx == question.correctOption ? c.good : c.warn,
                                     fontWeight: FontWeight.bold,
                                     fontSize: 12,
                                   ),
@@ -248,7 +254,7 @@ class _DiagnosticAssessmentScreenState extends State<DiagnosticAssessmentScreen>
                             const SizedBox(height: 8),
                             Text(
                               question.explanation ?? 'Analyze the logic behind this calibration step.',
-                              style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.4),
+                              style: TextStyle(color: c.ink, fontSize: 13, height: 1.4),
                             ),
                           ],
                         ),
@@ -261,7 +267,7 @@ class _DiagnosticAssessmentScreenState extends State<DiagnosticAssessmentScreen>
 
             // Continuous pipeline routing action
             Padding(
-              padding: const EdgeInsets.all(DesignSystem.padding),
+              padding: const EdgeInsets.all(Gap.pad),
               child: SizedBox(
                 height: 56,
                 child: ElevatedButton(
@@ -277,14 +283,19 @@ class _DiagnosticAssessmentScreenState extends State<DiagnosticAssessmentScreen>
                     }
                   } : null,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: DesignSystem.primary,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    elevation: 4,
-                    disabledBackgroundColor: Colors.white.withValues(alpha: 0.05),
+                    backgroundColor: c.accent,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
+                    elevation: 0,
+                    disabledBackgroundColor: c.line,
                   ),
                   child: Text(
                     _currentIdx < _questions.length - 1 ? 'PROCEED TO NEXT' : 'FINALIZE CALIBRATION',
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13, letterSpacing: 1.1),
+                    style: TextStyle(
+                      color: _isLocked ? Colors.white : c.ink3,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                      letterSpacing: 1.1,
+                    ),
                   ),
                 ),
               ),

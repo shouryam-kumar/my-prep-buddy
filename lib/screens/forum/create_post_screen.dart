@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
-import 'package:exam_prep_os/theme/design_system.dart';
+import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 
 class CreatePostScreen extends StatefulWidget {
@@ -22,10 +22,14 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   Future<void> _handlePost() async {
     final title = _titleController.text.trim();
     final content = _contentController.text.trim();
+    final c = context.prep;
     
     if (title.isEmpty || content.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Title and content are required'), backgroundColor: DesignSystem.error),
+        SnackBar(
+          content: const Text('Title and content are required'),
+          backgroundColor: c.warn,
+        ),
       );
       return;
     }
@@ -41,7 +45,10 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to post: $e'), backgroundColor: DesignSystem.error),
+          SnackBar(
+            content: Text('Failed to post: $e'),
+            backgroundColor: c.warn,
+          ),
         );
         setState(() => _isPosting = false);
       }
@@ -57,29 +64,58 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.prep;
+
     return Scaffold(
-      backgroundColor: DesignSystem.background,
+      backgroundColor: c.bg,
       appBar: AppBar(
-        backgroundColor: DesignSystem.surface,
+        backgroundColor: c.surface,
         elevation: 0,
+        scrolledUnderElevation: 0,
         leading: TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel', style: TextStyle(color: Colors.white54)),
+          child: Text(
+            'Cancel',
+            style: TextStyle(color: c.ink2, fontWeight: FontWeight.w700),
+          ),
         ),
         leadingWidth: 80,
-        title: const Text('Create Post', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+        title: Text(
+          'Create Post',
+          style: TextStyle(
+            color: c.ink,
+            fontWeight: FontWeight.w800,
+            fontSize: 16,
+            letterSpacing: -0.3,
+          ),
+        ),
         centerTitle: true,
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 8.0),
             child: _isPosting 
-                ? const Center(child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 16),
-                    child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: DesignSystem.primary)),
-                  ))
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: c.accent,
+                        ),
+                      ),
+                    ),
+                  )
                 : TextButton(
                     onPressed: _handlePost,
-                    child: const Text('Post', style: TextStyle(color: DesignSystem.primary, fontWeight: FontWeight.bold)),
+                    child: Text(
+                      'Post',
+                      style: TextStyle(
+                        color: c.accent,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ),
           ),
         ],
@@ -90,24 +126,43 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           children: [
             // Tag Selector
             Container(
-              color: DesignSystem.surface,
+              decoration: BoxDecoration(
+                color: c.surface,
+                border: Border(bottom: BorderSide(color: c.line)),
+              ),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
-                  children: _tags.map((tag) => Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(tag, style: TextStyle(color: _selectedTag == tag ? Colors.white : Colors.white54, fontSize: 12)),
-                      selected: _selectedTag == tag,
-                      onSelected: (selected) {
-                        if (selected) setState(() => _selectedTag = tag);
-                      },
-                      backgroundColor: Colors.white.withValues(alpha: 0.05),
-                      selectedColor: DesignSystem.primary.withValues(alpha: 0.3),
-                      side: BorderSide(color: _selectedTag == tag ? DesignSystem.primary : Colors.transparent),
-                    ),
-                  )).toList(),
+                  children: _tags.map((tag) {
+                    final isSelected = _selectedTag == tag;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(
+                          tag,
+                          style: TextStyle(
+                            color: isSelected ? Colors.white : c.ink2,
+                            fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
+                            fontSize: 12,
+                          ),
+                        ),
+                        selected: isSelected,
+                        onSelected: (selected) {
+                          if (selected) setState(() => _selectedTag = tag);
+                        },
+                        backgroundColor: c.bg,
+                        selectedColor: c.accent,
+                        checkmarkColor: Colors.white,
+                        side: BorderSide(
+                          color: isSelected ? c.accent : c.line,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(R.pill),
+                        ),
+                      ),
+                    );
+                  }).toList(),
                 ),
               ),
             ),
@@ -122,24 +177,41 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                     // Title Input
                     TextField(
                       controller: _titleController,
-                      style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        color: c.ink,
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
+                      ),
                       decoration: InputDecoration(
                         hintText: 'An interesting title',
-                        hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.2), fontSize: 28, fontWeight: FontWeight.bold),
+                        hintStyle: TextStyle(
+                          color: c.ink3,
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.5,
+                        ),
                         border: InputBorder.none,
                       ),
                       maxLines: null,
                     ),
                     
-                    const Divider(color: Colors.white10, height: 32),
+                    Divider(color: c.line, height: 32),
                     
                     // Body Input
                     TextField(
                       controller: _contentController,
-                      style: const TextStyle(color: Colors.white, fontSize: 16, height: 1.6),
+                      style: TextStyle(
+                        color: c.ink,
+                        fontSize: 16,
+                        height: 1.5,
+                      ),
                       decoration: InputDecoration(
                         hintText: 'Share your strategy, ask a doubt, or start a discussion...',
-                        hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.2), fontSize: 16),
+                        hintStyle: TextStyle(
+                          color: c.ink3,
+                          fontSize: 16,
+                        ),
                         border: InputBorder.none,
                       ),
                       maxLines: null,
@@ -152,9 +224,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             
             // Rich Text Toolbar
             Container(
-              decoration: const BoxDecoration(
-                color: DesignSystem.surface,
-                border: Border(top: BorderSide(color: Colors.white10)),
+              decoration: BoxDecoration(
+                color: c.surface,
+                border: Border(top: BorderSide(color: c.line)),
               ),
               child: Column(
                 children: [
@@ -164,15 +236,46 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     child: Row(
                       children: [
-                        IconButton(icon: const Icon(Icons.format_bold, color: Colors.white70), onPressed: () {}),
-                        IconButton(icon: const Icon(Icons.format_italic, color: Colors.white70), onPressed: () {}),
-                        IconButton(icon: const Icon(Icons.strikethrough_s, color: Colors.white70), onPressed: () {}),
-                        Container(width: 1, height: 24, color: Colors.white10, margin: const EdgeInsets.symmetric(horizontal: 8)),
-                        IconButton(icon: const Icon(Icons.format_list_bulleted, color: Colors.white70), onPressed: () {}),
-                        IconButton(icon: const Icon(Icons.format_list_numbered, color: Colors.white70), onPressed: () {}),
-                        Container(width: 1, height: 24, color: Colors.white10, margin: const EdgeInsets.symmetric(horizontal: 8)),
-                        IconButton(icon: const Icon(Icons.link, color: Colors.white70), onPressed: () {}),
-                        IconButton(icon: const Icon(Icons.image_outlined, color: Colors.white70), onPressed: () {}),
+                        IconButton(
+                          icon: Icon(Icons.format_bold, color: c.ink2),
+                          onPressed: () {},
+                        ),
+                        IconButton(
+                          icon: Icon(Icons.format_italic, color: c.ink2),
+                          onPressed: () {},
+                        ),
+                        IconButton(
+                          icon: Icon(Icons.strikethrough_s, color: c.ink2),
+                          onPressed: () {},
+                        ),
+                        Container(
+                          width: 1,
+                          height: 24,
+                          color: c.line,
+                          margin: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        IconButton(
+                          icon: Icon(Icons.format_list_bulleted, color: c.ink2),
+                          onPressed: () {},
+                        ),
+                        IconButton(
+                          icon: Icon(Icons.format_list_numbered, color: c.ink2),
+                          onPressed: () {},
+                        ),
+                        Container(
+                          width: 1,
+                          height: 24,
+                          color: c.line,
+                          margin: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        IconButton(
+                          icon: Icon(Icons.link, color: c.ink2),
+                          onPressed: () {},
+                        ),
+                        IconButton(
+                          icon: Icon(Icons.image_outlined, color: c.ink2),
+                          onPressed: () {},
+                        ),
                       ],
                     ),
                   ),
@@ -185,19 +288,31 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                         // Attach Question Button
                         InkWell(
                           onTap: () {},
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(R.sm),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: DesignSystem.primary.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: DesignSystem.primary.withValues(alpha: 0.3)),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
                             ),
-                            child: const Row(
+                            decoration: BoxDecoration(
+                              color: c.accentWeak,
+                              borderRadius: BorderRadius.circular(R.sm),
+                              border: Border.all(
+                                color: c.accent.withOpacity(0.3),
+                              ),
+                            ),
+                            child: Row(
                               children: [
-                                Icon(Icons.attachment, color: DesignSystem.primary, size: 16),
-                                SizedBox(width: 6),
-                                Text('Attach Question', style: TextStyle(color: DesignSystem.primary, fontSize: 12, fontWeight: FontWeight.bold)),
+                                Icon(Icons.attachment, color: c.accent, size: 16),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'Attach Question',
+                                  style: TextStyle(
+                                    color: c.accent,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
                               ],
                             ),
                           ),

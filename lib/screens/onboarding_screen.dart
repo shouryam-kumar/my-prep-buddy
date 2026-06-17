@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:exam_prep_os/theme/design_system.dart';
+import 'package:exam_prep_os/theme/app_theme.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -15,8 +15,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.prep;
     return Scaffold(
-      backgroundColor: DesignSystem.background,
+      backgroundColor: c.bg,
       body: Stack(
         children: [
           PageView(
@@ -24,16 +25,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             onPageChanged: (idx) => setState(() => _currentPage = idx),
             children: [
               _buildPage(
+                context,
                 'Welcome to Exam Prep OS',
-                'Your ultimate mission control for competitive exams. personalized planning and data-driven insights.',
+                'Your ultimate mission control for competitive exams, personalized planning and data-driven insights.',
                 Icons.rocket_launch,
               ),
               _buildPage(
+                context,
                 'Personalized Planning',
                 'Tell us your target exam and study hours, and we’ll build a dynamic daily plan for you.',
                 Icons.calendar_month,
               ),
               _buildPage(
+                context,
                 'Data-Driven Insights',
                 'Track accuracy, speed, and weak areas with advanced analytics to maximize your probability of selection.',
                 Icons.analytics,
@@ -42,8 +46,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
           Positioned(
             bottom: 50,
-            left: DesignSystem.padding,
-            right: DesignSystem.padding,
+            left: Gap.pad,
+            right: Gap.pad,
             child: Column(
               children: [
                 Row(
@@ -66,12 +70,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       }
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: DesignSystem.primary,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      backgroundColor: c.accent,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
                     ),
                     child: Text(
                       _currentPage == 2 ? 'Get Started' : 'Next',
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: c.surface),
                     ),
                   ),
                 ),
@@ -83,25 +87,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-
-  Widget _buildPage(String title, String subtitle, IconData icon) {
+  Widget _buildPage(BuildContext context, String title, String subtitle, IconData icon) {
+    final c = context.prep;
     return Padding(
-      padding: const EdgeInsets.all(DesignSystem.padding * 2),
+      padding: const EdgeInsets.all(Gap.pad * 2),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: 100, color: DesignSystem.primary),
+          Icon(icon, size: 100, color: c.accent),
           const SizedBox(height: 40),
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold),
+            style: TextStyle(color: c.ink, fontSize: 28, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 20),
           Text(
             subtitle,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 16, height: 1.5),
+            style: TextStyle(color: c.ink2, fontSize: 16, height: 1.5),
           ),
         ],
       ),
@@ -109,13 +113,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Widget _buildDot(bool isActive) {
+    final c = context.prep;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       margin: const EdgeInsets.symmetric(horizontal: 4),
       height: 8,
       width: isActive ? 24 : 8,
       decoration: BoxDecoration(
-        color: isActive ? DesignSystem.primary : Colors.white24,
+        color: isActive ? c.accent : c.lineStrong,
         borderRadius: BorderRadius.circular(4),
       ),
     );

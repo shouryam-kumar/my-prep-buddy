@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:exam_prep_os/theme/design_system.dart';
+import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
@@ -52,7 +52,7 @@ class _AuthScreenState extends State<AuthScreen> {
   Future<void> _handleEmailAuth() async {
     if (_emailController.text.trim().isEmpty || _passwordController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please fill in all email fields'), backgroundColor: DesignSystem.error),
+        const SnackBar(content: Text('Please fill in all email fields'), backgroundColor: const Color(0xFFEF4444)),
       );
       return;
     }
@@ -88,7 +88,7 @@ class _AuthScreenState extends State<AuthScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: DesignSystem.error),
+          SnackBar(content: Text(e.toString()), backgroundColor: const Color(0xFFEF4444)),
         );
       }
     } finally {
@@ -100,7 +100,7 @@ class _AuthScreenState extends State<AuthScreen> {
     final phone = _phoneController.text.trim();
     if (phone.isEmpty || phone.length < 10) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid 10-digit mobile number'), backgroundColor: DesignSystem.error),
+        const SnackBar(content: Text('Please enter a valid 10-digit mobile number'), backgroundColor: const Color(0xFFEF4444)),
       );
       return;
     }
@@ -123,7 +123,7 @@ class _AuthScreenState extends State<AuthScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to trigger OTP: $e'), backgroundColor: DesignSystem.error),
+          SnackBar(content: Text('Failed to trigger OTP: $e'), backgroundColor: const Color(0xFFEF4444)),
         );
       }
     } finally {
@@ -138,7 +138,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
     if (token.length < 6) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please complete the 6-digit OTP code'), backgroundColor: DesignSystem.error),
+        const SnackBar(content: Text('Please complete the 6-digit OTP code'), backgroundColor: const Color(0xFFEF4444)),
       );
       return;
     }
@@ -159,7 +159,7 @@ class _AuthScreenState extends State<AuthScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Verification failed: $e'), backgroundColor: DesignSystem.error),
+          SnackBar(content: Text('Verification failed: $e'), backgroundColor: const Color(0xFFEF4444)),
         );
       }
     } finally {
@@ -184,8 +184,9 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.prep;
     return Scaffold(
-      backgroundColor: DesignSystem.background,
+      backgroundColor: c.bg,
       body: Stack(
         children: [
           // Elegant tech grid overlay
@@ -209,11 +210,11 @@ class _AuthScreenState extends State<AuthScreen> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: DesignSystem.primary.withValues(alpha: 0.2),
+                          color: c.accent.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: DesignSystem.primary.withValues(alpha: 0.3), width: 1.5),
+                          border: Border.all(color: c.accent.withValues(alpha: 0.3), width: 1.5),
                         ),
-                        child: const Icon(Icons.auto_awesome, color: DesignSystem.primary, size: 28),
+                        child: Icon(Icons.auto_awesome, color: c.accent, size: 28),
                       ),
                       const SizedBox(width: 12),
                       const Text(
@@ -241,9 +242,9 @@ class _AuthScreenState extends State<AuthScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  const Text(
+                  Text(
                     'Access your premium study planner and adaptive mock tests.',
-                    style: TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 16),
+                    style: TextStyle(color: c.ink2, fontSize: 16),
                   ),
                   const SizedBox(height: 36),
 
@@ -251,7 +252,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   Container(
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
-                      color: DesignSystem.surface.withValues(alpha: 0.5),
+                      color: c.surface.withValues(alpha: 0.5),
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: Colors.white10),
                     ),
@@ -294,7 +295,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       Row(
                         children: [
                           IconButton(
-                            icon: const Icon(Icons.arrow_back, color: DesignSystem.onSurfaceVariant),
+                            icon: Icon(Icons.arrow_back, color: c.ink2),
                             onPressed: () {
                               setState(() {
                                 _otpSent = false;
@@ -304,9 +305,9 @@ class _AuthScreenState extends State<AuthScreen> {
                               });
                             },
                           ),
-                          const Text(
+                          Text(
                             'Edit mobile number',
-                            style: TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 14),
+                            style: TextStyle(color: c.ink2, fontSize: 14),
                           ),
                         ],
                       ),
@@ -325,13 +326,13 @@ class _AuthScreenState extends State<AuthScreen> {
                         child: _countdownSeconds > 0
                             ? Text(
                                 'Resend OTP in ${_countdownSeconds}s',
-                                style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontWeight: FontWeight.bold),
+                                style: TextStyle(color: c.ink2, fontWeight: FontWeight.bold),
                               )
                             : TextButton(
                                 onPressed: _sendOtp,
-                                child: const Text(
+                                child: Text(
                                   'Resend OTP Code',
-                                  style: TextStyle(color: DesignSystem.primary, fontWeight: FontWeight.bold),
+                                  style: TextStyle(color: c.accent, fontWeight: FontWeight.bold),
                                 ),
                               ),
                       ),
@@ -347,7 +348,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       padding: const EdgeInsets.all(4),
                       margin: const EdgeInsets.only(bottom: 24),
                       decoration: BoxDecoration(
-                        color: DesignSystem.surface.withValues(alpha: 0.3),
+                        color: c.surface.withValues(alpha: 0.3),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Row(
@@ -390,6 +391,7 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Widget _buildModeSelector(String label, bool isActive, VoidCallback onTap) {
+    final c = context.prep;
     return Expanded(
       child: GestureDetector(
         onTap: onTap,
@@ -398,12 +400,12 @@ class _AuthScreenState extends State<AuthScreen> {
           curve: Curves.easeInOut,
           padding: const EdgeInsets.symmetric(vertical: 14),
           decoration: BoxDecoration(
-            color: isActive ? DesignSystem.primary : Colors.transparent,
+            color: isActive ? c.accent : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
             boxShadow: isActive
                 ? [
                     BoxShadow(
-                      color: DesignSystem.primary.withValues(alpha: 0.3),
+                      color: c.accent.withValues(alpha: 0.3),
                       blurRadius: 8,
                       offset: const Offset(0, 4),
                     )
@@ -414,7 +416,7 @@ class _AuthScreenState extends State<AuthScreen> {
             label,
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: isActive ? Colors.white : DesignSystem.onSurfaceVariant,
+              color: isActive ? Colors.white : c.ink2,
               fontWeight: FontWeight.bold,
               fontSize: 14,
             ),
@@ -425,6 +427,7 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Widget _buildEmailToggle(String label, bool isActive) {
+    final c = context.prep;
     return Expanded(
       child: GestureDetector(
         onTap: () => setState(() => _isSignUp = label == 'Sign Up'),
@@ -432,14 +435,14 @@ class _AuthScreenState extends State<AuthScreen> {
           duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
-            color: isActive ? DesignSystem.background : Colors.transparent,
+            color: isActive ? c.bg : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
           ),
           child: Text(
             label,
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: isActive ? Colors.white : DesignSystem.onSurfaceVariant,
+              color: isActive ? Colors.white : c.ink2,
               fontWeight: FontWeight.bold,
               fontSize: 13,
             ),
@@ -458,13 +461,14 @@ class _AuthScreenState extends State<AuthScreen> {
     String? prefixText,
     String? hintText,
   }) {
+    final c = context.prep;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label.toUpperCase(),
-          style: const TextStyle(
-            color: DesignSystem.onSurfaceVariant,
+          style: TextStyle(
+            color: c.ink2,
             fontSize: 12,
             fontWeight: FontWeight.bold,
             letterSpacing: 1.2,
@@ -477,13 +481,13 @@ class _AuthScreenState extends State<AuthScreen> {
           keyboardType: keyboardType,
           style: const TextStyle(color: Colors.white, fontSize: 16),
           decoration: InputDecoration(
-            prefixIcon: Icon(icon, color: DesignSystem.onSurfaceVariant, size: 22),
+            prefixIcon: Icon(icon, color: c.ink2, size: 22),
             prefixText: prefixText,
             prefixStyle: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
             hintText: hintText,
             hintStyle: const TextStyle(color: Colors.white24, fontSize: 15),
             filled: true,
-            fillColor: DesignSystem.surface.withValues(alpha: 0.3),
+            fillColor: c.surface.withValues(alpha: 0.3),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
               borderSide: const BorderSide(color: Colors.white12),
@@ -494,7 +498,7 @@ class _AuthScreenState extends State<AuthScreen> {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: DesignSystem.primary),
+              borderSide: BorderSide(color: c.accent),
             ),
           ),
         ),
@@ -503,6 +507,7 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Widget _buildPinGrid() {
+    final c = context.prep;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: List.generate(6, (index) {
@@ -510,10 +515,10 @@ class _AuthScreenState extends State<AuthScreen> {
           width: 44,
           height: 52,
           decoration: BoxDecoration(
-            color: DesignSystem.surface.withValues(alpha: 0.3),
+            color: c.surface.withValues(alpha: 0.3),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: _pinFocusNodes[index].hasFocus ? DesignSystem.primary : Colors.white12,
+              color: _pinFocusNodes[index].hasFocus ? c.accent : Colors.white12,
               width: 1.5,
             ),
           ),
@@ -549,13 +554,14 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Widget _buildActionButton({required VoidCallback? onPressed, required String label}) {
+    final c = context.prep;
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
         boxShadow: onPressed != null
             ? [
                 BoxShadow(
-                  color: DesignSystem.primary.withValues(alpha: 0.25),
+                  color: c.accent.withValues(alpha: 0.25),
                   blurRadius: 16,
                   offset: const Offset(0, 6),
                 )
@@ -568,7 +574,7 @@ class _AuthScreenState extends State<AuthScreen> {
         child: ElevatedButton(
           onPressed: onPressed,
           style: ElevatedButton.styleFrom(
-            backgroundColor: DesignSystem.primary,
+            backgroundColor: c.accent,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             elevation: 0,
           ),

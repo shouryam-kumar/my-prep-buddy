@@ -271,6 +271,22 @@ class SupabaseService {
     }
   }
 
+  /// Schedule/update revision date for a topic in Supabase
+  Future<void> upsertTopicRevision(String topicId, String nextRevisionDate, int cycleCount) async {
+    final userId = effectiveUserId;
+    try {
+      await _client.from('topic_revision').upsert({
+        'user_id': userId,
+        'topic_id': topicId,
+        'next_revision_date': nextRevisionDate,
+        'cycle_count': cycleCount,
+      });
+      debugPrint('Successfully upserted topic_revision for topic $topicId to $nextRevisionDate (cycle: $cycleCount)');
+    } catch (e) {
+      debugPrint('Error upserting topic_revision: $e');
+    }
+  }
+
   // --- Practice Operations ---
 
   /// Log a practice attempt
@@ -535,10 +551,10 @@ class SupabaseService {
   Future<Map<String, dynamic>> getDetailedAnalytics() async {
     final userId = effectiveUserId;
     try {
-      // 1. Get all performance records
+      // 1. Get all performance records with speed data
       final response = await _client
           .from('user_topic_performance')
-          .select('accuracy, learning_progress, topic_id, topics(name, subject, parent_id)')
+          .select('accuracy, avg_time_seconds, learning_progress, topic_id, topics(name, subject, parent_id)')
           .eq('user_id', userId);
       
       if ((response as List).isEmpty) {
@@ -547,14 +563,18 @@ class SupabaseService {
           'subjectMastery': {},
           'weakTopics': [],
           'recentProgress': [],
+          'efficiencyIndex': 0.0,
         };
       }
 
       final data = response as List;
       
-      // 2. Calculate readiness (average of learning_progress for root topics)
+      // 2. Calculate readiness and weighted metrics
       double totalProgress = 0;
       int rootCount = 0;
+      double cumulativeEfficiency = 0;
+      int efficiencyCount = 0;
+      
       final Map<String, List<double>> subjectScores = {};
       final List<Map<String, dynamic>> weakTopics = [];
 
@@ -562,18 +582,31 @@ class SupabaseService {
         final topic = item['topics'] as Map<String, dynamic>;
         final accuracy = (item['accuracy'] as num).toDouble();
         final progress = (item['learning_progress'] as num).toDouble();
+        final avgTime = (item['avg_time_seconds'] as num?)?.toDouble() ?? 0.0;
         
         // Subject-wise grouping
         final sub = topic['subject'] as String? ?? 'General';
         subjectScores.putIfAbsent(sub, () => []).add(progress);
 
-        // Identify weak topics (accuracy < 60% and has attempts)
-        if (accuracy < 60 && accuracy > 0) {
+        // Efficiency Index (E) = (TargetTime / ActualTime) * Accuracy
+        // Assuming TargetTime is 45s for standard questions
+        if (avgTime > 0) {
+          final efficiency = (45.0 / avgTime).clamp(0.0, 2.0) * accuracy;
+          cumulativeEfficiency += efficiency;
+          efficiencyCount++;
+        }
+
+        // Weighted Weakness Score = (1 - Accuracy) * 50 + (Progress penalty) * 20
+        final weaknessScore = (1.0 - accuracy) * 50 + (1.0 - progress) * 20;
+
+        // Identify weak topics (Weakness Score > 40)
+        if (weaknessScore > 40 && accuracy > 0) {
           weakTopics.add({
             'id': item['topic_id'],
             'name': topic['name'],
             'accuracy': accuracy,
             'subject': sub,
+            'weaknessScore': weaknessScore,
           });
         }
 
@@ -584,6 +617,7 @@ class SupabaseService {
       }
 
       final readinessIndex = rootCount > 0 ? totalProgress / rootCount : 0.0;
+      final avgEfficiency = efficiencyCount > 0 ? cumulativeEfficiency / efficiencyCount : 0.0;
       
       // Average subject mastery
       final Map<String, double> subjectMastery = {};
@@ -591,8 +625,7 @@ class SupabaseService {
         subjectMastery[key] = scores.reduce((a, b) => a + b) / scores.length;
       });
 
-      // Fetch last 7 days velocity curve (simulated for now since user_attempts doesn't have enough history, 
-      // but query is structured to fetch real data)
+      // Fetch last 7 days velocity curve
       final sevenDaysAgo = DateTime.now().subtract(const Duration(days: 7)).toIso8601String();
       final velocityRes = await _client
           .from('user_attempts')
@@ -600,18 +633,14 @@ class SupabaseService {
           .eq('user_id', userId)
           .gte('created_at', sevenDaysAgo);
           
-      // Group by day to get daily accuracy
       final Map<int, List<bool>> dailyAttempts = {};
-      for (int i = 0; i < 7; i++) {
-        dailyAttempts[i] = [];
-      }
+      for (int i = 0; i < 7; i++) dailyAttempts[i] = [];
       
       final now = DateTime.now();
       for (var att in (velocityRes as List)) {
         final date = DateTime.parse(att['created_at']);
         final diff = now.difference(date).inDays;
         if (diff >= 0 && diff < 7) {
-          // 0 is today, 6 is 7 days ago. Let's map it so 0 is 7 days ago and 6 is today for the chart.
           final chartIndex = 6 - diff;
           dailyAttempts[chartIndex]?.add(att['is_correct'] as bool);
         }
@@ -621,7 +650,6 @@ class SupabaseService {
       for (int i = 0; i < 7; i++) {
         final attempts = dailyAttempts[i]!;
         if (attempts.isEmpty) {
-          // Fallback to a previous day's accuracy or 0
           double val = i > 0 && velocityCurve.isNotEmpty ? (velocityCurve.last['accuracy'] as double) : 0.0;
           velocityCurve.add({'day': i, 'accuracy': val});
         } else {
@@ -631,12 +659,25 @@ class SupabaseService {
         }
       }
 
+      List<Map<String, dynamic>> recentMocks = [];
+      try {
+        final mocksResponse = await _client
+            .from('tests')
+            .select('title, score, total_questions, time_taken_seconds, updated_at')
+            .eq('user_id', userId)
+            .order('updated_at', ascending: false)
+            .limit(5);
+        recentMocks = List<Map<String, dynamic>>.from(mocksResponse as List);
+      } catch (_) {}
+
       return {
         'readinessIndex': readinessIndex,
         'subjectMastery': subjectMastery,
-        'weakTopics': weakTopics..sort((a, b) => (a['accuracy'] as num).compareTo(b['accuracy'] as num)),
-        'totalQuestions': rootCount * 50, // Simulated scale
+        'weakTopics': weakTopics..sort((a, b) => (b['weaknessScore'] as num).compareTo(a['weaknessScore'] as num)),
+        'totalQuestions': rootCount * 50,
         'velocityCurve': velocityCurve,
+        'recentMocks': recentMocks,
+        'efficiencyIndex': avgEfficiency,
       };
     } catch (e) {
       debugPrint('Error in getDetailedAnalytics: $e');
@@ -645,6 +686,7 @@ class SupabaseService {
         'subjectMastery': {},
         'weakTopics': [],
         'recentProgress': [],
+        'recentMocks': [],
       };
     }
   }
@@ -820,6 +862,34 @@ class SupabaseService {
     final todayStr = DateFormat('yyyy-MM-dd').format(now);
     
     try {
+      final prefs = await SharedPreferences.getInstance();
+      final strategyPriority = prefs.getString('strategy_priority') ?? 'Balanced Verbal Anchor';
+      
+      // Map strategy to subject weights
+      final Map<String, double> subjectWeights = {
+        'Mathematics': 0.25,
+        'Reasoning': 0.25,
+        'English': 0.25,
+        'General Studies': 0.25,
+      };
+
+      if (strategyPriority == 'Aggressive Quant Sweep') {
+        subjectWeights['Mathematics'] = 0.50;
+        subjectWeights['Reasoning'] = 0.20;
+        subjectWeights['English'] = 0.18;
+        subjectWeights['General Studies'] = 0.12;
+      } else if (strategyPriority == 'Balanced Verbal Anchor') {
+        subjectWeights['Mathematics'] = 0.40;
+        subjectWeights['Reasoning'] = 0.25;
+        subjectWeights['English'] = 0.20;
+        subjectWeights['General Studies'] = 0.15;
+      } else if (strategyPriority == 'High-Speed Logic Sweep') {
+        subjectWeights['Mathematics'] = 0.35;
+        subjectWeights['Reasoning'] = 0.30;
+        subjectWeights['English'] = 0.22;
+        subjectWeights['General Studies'] = 0.13;
+      }
+
       // 1. Fetch active leaf topics
       final topicsRes = await _client
           .from('topics')
@@ -858,11 +928,20 @@ class SupabaseService {
       // 4. Fetch Critical Weaknesses for injection
       final weakTopics = await getCriticalWeaknesses();
 
-      // 5. Prioritize leaf topics
-      leafTopics.sort((a, b) {
-        final aAcc = accuracyMap[a['id']] ?? -1.0;
-        final bAcc = accuracyMap[b['id']] ?? -1.0;
-        return aAcc.compareTo(bAcc);
+      // 5. Categorize topics by subject for prioritized selection
+      final Map<String, List<Map<String, dynamic>>> topicsBySubject = {};
+      for (var topic in leafTopics) {
+        final sub = topic['subject'] as String? ?? 'General Studies';
+        topicsBySubject.putIfAbsent(sub, () => []).add(topic);
+      }
+
+      // Sort within subjects by accuracy (weakest first)
+      topicsBySubject.forEach((sub, list) {
+        list.sort((a, b) {
+          final aAcc = accuracyMap[a['id']] ?? -1.0;
+          final bAcc = accuracyMap[b['id']] ?? -1.0;
+          return aAcc.compareTo(bAcc);
+        });
       });
 
       final List<Map<String, dynamic>> plansToInsert = [];
@@ -927,9 +1006,22 @@ class SupabaseService {
           }
         }
 
-        // Regular Topics (Skip or reduce in Recovery Mode)
+        // Strategy-Based Topic Selection
         if (!isRecoveryMode || i % 2 == 0) {
-          final topic = leafTopics[i % leafTopics.length];
+          // Select subject based on strategy weights for the day
+          String selectedSubject = 'Mathematics';
+          double roll = (i * 0.17) % 1.0; // Pseudo-random based on day
+          double cumulative = 0;
+          for (var entry in subjectWeights.entries) {
+            cumulative += entry.value;
+            if (roll <= cumulative) {
+              selectedSubject = entry.key;
+              break;
+            }
+          }
+
+          final subjectTopics = topicsBySubject[selectedSubject] ?? leafTopics;
+          final topic = subjectTopics[i % subjectTopics.length];
           final topicId = topic['id'] as String;
           final topicName = topic['name'] as String;
 
@@ -940,9 +1032,9 @@ class SupabaseService {
             'status': 'pending',
             'priority': 3,
             'execution_order': 1,
-            'estimated_time_minutes': isRecoveryMode ? 10 : 20,
+            'estimated_time_minutes': isRecoveryMode ? 10 : (20 * subjectWeights[selectedSubject]! * 4).toInt(),
             'generated_by': 'ai_v1',
-            'ai_reason': 'Title: Theory: $topicName | Description: Core concept review.',
+            'ai_reason': 'Title: Theory: $topicName | Description: Strategic focus on $selectedSubject.',
           });
 
           plansToInsert.add({
@@ -952,9 +1044,9 @@ class SupabaseService {
             'status': 'pending',
             'priority': 3,
             'execution_order': 2,
-            'estimated_time_minutes': isRecoveryMode ? 15 : 30,
+            'estimated_time_minutes': isRecoveryMode ? 15 : (30 * subjectWeights[selectedSubject]! * 4).toInt(),
             'generated_by': 'ai_v1',
-            'ai_reason': 'Title: Practice: $topicName | Description: Mastery drill.',
+            'ai_reason': 'Title: Practice: $topicName | Description: Mastery drill for $selectedSubject.',
           });
         }
       }
@@ -1098,28 +1190,37 @@ class SupabaseService {
   Future<void> saveTopicLearningProgress(String topicId, double progress) async {
     final userId = effectiveUserId;
     
-    debugPrint('DEBUG: Updating learning progress for topic: $topicId to ${progress * 100}%');
+    // Resolve fallback IDs to their real parent ID for database persistence
+    String resolvedId = topicId;
+    if (topicId.startsWith('fallback_')) {
+      final parts = topicId.split('_');
+      if (parts.length > 1) {
+        resolvedId = parts.last;
+      }
+    }
+
+    debugPrint('DEBUG: Updating learning progress for topic: $topicId (Resolved: $resolvedId) to ${progress * 100}%');
     
-    // Update local cache IMMEDIATELY
+    // Update local cache IMMEDIATELY (using original topicId for UI consistency)
     _performanceCache['$topicId-learned'] = progress;
     _saveCache();
     
     try {
       await _client.from('user_topic_performance').upsert({
         'user_id': userId,
-        'topic_id': topicId,
+        'topic_id': resolvedId,
         'learning_progress': progress,
         'is_learned': progress >= 1.0,
         'last_updated': DateTime.now().toIso8601String(),
       });
-      debugPrint('DEBUG: Learning progress saved to cloud for $topicId');
+      debugPrint('DEBUG: Learning progress saved to cloud for $resolvedId');
       
       // NEW: Update parent and root subject progress recursively
-      await _updateNestedProgress(topicId);
+      await _updateNestedProgress(resolvedId);
 
       // TRIGGER: Activity Hook
       await logActivity('theory_complete', metadata: {
-        'topic_id': topicId,
+        'topic_id': resolvedId,
         'progress': progress,
       });
 

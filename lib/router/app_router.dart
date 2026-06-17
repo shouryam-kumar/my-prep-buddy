@@ -20,6 +20,8 @@ import 'package:exam_prep_os/screens/topic_selection_screen.dart';
 import 'package:exam_prep_os/screens/active_practice_screen.dart';
 import 'package:exam_prep_os/screens/live_test_screen.dart';
 import 'package:exam_prep_os/screens/concept_deck_screen.dart';
+import 'package:exam_prep_os/screens/search_screen.dart';
+import 'package:exam_prep_os/screens/notifications_screen.dart';
 
 import 'package:exam_prep_os/screens/profile_setup_screen.dart';
 import 'package:exam_prep_os/screens/generating_plan_screen.dart';
@@ -41,7 +43,7 @@ import 'package:exam_prep_os/screens/forum/post_detail_screen.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
 final GlobalKey<NavigatorState> _homeNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'home');
-final GlobalKey<NavigatorState> _plannerNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'planner');
+final GlobalKey<NavigatorState> _forumNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'forum');
 final GlobalKey<NavigatorState> _practiceNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'practice');
 final GlobalKey<NavigatorState> _testsNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'tests');
 final GlobalKey<NavigatorState> _analyticsNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'analytics');
@@ -102,6 +104,14 @@ final GoRouter appRouter = GoRouter(
   },
   routes: [
     GoRoute(
+      path: '/search',
+      builder: (context, state) => const SearchScreen(),
+    ),
+    GoRoute(
+      path: '/notifications',
+      builder: (context, state) => const NotificationsScreen(),
+    ),
+    GoRoute(
       path: '/sandbox/profile',
       builder: (context, state) => const MockProfileScreen(),
     ),
@@ -110,8 +120,8 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) => const MockForumScreen(),
     ),
     GoRoute(
-      path: '/forum',
-      builder: (context, state) => const ForumScreen(),
+      path: '/planner',
+      builder: (context, state) => const PlannerScreen(),
     ),
     GoRoute(
       path: '/forum/create',
@@ -188,11 +198,11 @@ final GoRouter appRouter = GoRouter(
           ],
         ),
         StatefulShellBranch(
-          navigatorKey: _plannerNavigatorKey,
+          navigatorKey: _forumNavigatorKey,
           routes: [
             GoRoute(
-              path: '/planner',
-              builder: (context, state) => const PlannerScreen(),
+              path: '/forum',
+              builder: (context, state) => const ForumScreen(),
             ),
           ],
         ),

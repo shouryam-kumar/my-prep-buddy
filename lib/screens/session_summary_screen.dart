@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:exam_prep_os/theme/design_system.dart';
+import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/models/topic.dart';
 import 'package:exam_prep_os/models/question.dart';
+import 'package:exam_prep_os/widgets/content_cards.dart';
 
 class SessionSummaryScreen extends StatelessWidget {
   final Map<String, dynamic> summaryData;
@@ -10,6 +11,8 @@ class SessionSummaryScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.prep;
+
     final topicName = summaryData['topicName'] as String? ?? 'Practice Session';
     final correctCount = summaryData['correctCount'] as int? ?? 0;
     final totalCount = summaryData['totalCount'] as int? ?? 1;
@@ -23,10 +26,10 @@ class SessionSummaryScreen extends StatelessWidget {
     final timeString = minutes > 0 ? '$minutes m $seconds s' : '$seconds s';
 
     return Scaffold(
-      backgroundColor: DesignSystem.background,
+      backgroundColor: c.bg,
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(DesignSystem.padding),
+          padding: const EdgeInsets.all(Gap.pad),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -35,96 +38,100 @@ class SessionSummaryScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const SizedBox(height: DesignSystem.padding),
+                      const SizedBox(height: Gap.pad),
                       // Dynamic Celebration Header
                       Center(
                         child: Container(
                           padding: const EdgeInsets.all(20),
                           decoration: BoxDecoration(
-                            color: DesignSystem.accent.withValues(alpha: 0.1),
+                            color: c.accentWeak,
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.emoji_events, color: DesignSystem.accent, size: 64),
+                          child: Icon(Icons.emoji_events, color: c.accent, size: 64),
                         ),
                       ),
-                      const SizedBox(height: DesignSystem.gap),
+                      const SizedBox(height: Gap.gap),
                       Text(
                         'Session Complete!',
                         textAlign: TextAlign.center,
-                        style: DesignSystem.interFont.copyWith(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: c.ink,
                           fontSize: 28,
                           fontWeight: FontWeight.bold,
-                          letterSpacing: 0.5,
+                          letterSpacing: -0.5,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         topicName,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 14),
+                        style: TextStyle(color: c.ink2, fontSize: 14),
                       ),
-                      const SizedBox(height: DesignSystem.padding * 1.5),
+                      const SizedBox(height: Gap.pad * 1.5),
 
                       // Glassmorphism Statistics Dashboard
                       Row(
                         children: [
                           Expanded(
                             child: _buildMetricCard(
+                              context,
                               'XP Earned',
                               '+$xpEarned',
                               Icons.bolt,
-                              DesignSystem.accent,
+                              c.accent,
                             ),
                           ),
-                          const SizedBox(width: DesignSystem.gap),
+                          const SizedBox(width: Gap.gap),
                           Expanded(
                             child: _buildMetricCard(
+                              context,
                               'Accuracy',
                               '${accuracy.toStringAsFixed(0)}%',
                               Icons.gps_fixed,
-                              DesignSystem.primary,
+                              c.accent,
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: DesignSystem.gap),
+                      const SizedBox(height: Gap.gap),
                       Row(
                         children: [
                           Expanded(
                             child: _buildMetricCard(
+                              context,
                               'Score',
                               '$correctCount / $totalCount',
                               Icons.check_circle_outline,
-                              DesignSystem.accent,
+                              c.accent,
                             ),
                           ),
-                          const SizedBox(width: DesignSystem.gap),
+                          const SizedBox(width: Gap.gap),
                           Expanded(
                             child: _buildMetricCard(
+                              context,
                               'Time Taken',
                               timeString,
                               Icons.timer_outlined,
-                              DesignSystem.warning,
+                              c.warn,
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: DesignSystem.padding * 1.5),
+                      const SizedBox(height: Gap.pad * 1.5),
 
                       // AI Insight Feedback Banner
                       GlassCard(
-                        borderColor: DesignSystem.primary.withValues(alpha: 0.3),
+                        borderColor: c.accent.withOpacity(0.3),
                         padding: const EdgeInsets.all(16),
                         child: Row(
                           children: [
                             Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: DesignSystem.primary.withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(12),
+                                color: c.accentWeak,
+                                borderRadius: BorderRadius.circular(R.sm),
                               ),
-                              child: const Icon(Icons.auto_awesome, color: DesignSystem.primary),
+                              child: Icon(Icons.auto_awesome, color: c.accent),
                             ),
                             const SizedBox(width: 16),
                             Expanded(
@@ -133,8 +140,8 @@ class SessionSummaryScreen extends StatelessWidget {
                                 children: [
                                   Text(
                                     'AI Learning Insight',
-                                    style: DesignSystem.interFont.copyWith(
-                                      color: Colors.white,
+                                    style: TextStyle(
+                                      color: c.ink,
                                       fontWeight: FontWeight.bold,
                                       fontSize: 14,
                                     ),
@@ -144,7 +151,7 @@ class SessionSummaryScreen extends StatelessWidget {
                                     accuracy >= 80 
                                       ? 'Outstanding retention! You have clearly mastered the structural core of this topic.'
                                       : 'Solid practice attempt. Focus closely on the option exclusions to eliminate trap answers.',
-                                    style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 12, height: 1.3),
+                                    style: TextStyle(color: c.ink2, fontSize: 12, height: 1.3),
                                   ),
                                 ],
                               ),
@@ -152,12 +159,12 @@ class SessionSummaryScreen extends StatelessWidget {
                           ],
                         ),
                       ),
-                      const SizedBox(height: DesignSystem.padding),
+                      const SizedBox(height: Gap.pad),
                     ],
                   ),
                 ),
               ),
-              const SizedBox(height: DesignSystem.gap),
+              const SizedBox(height: Gap.gap),
 
               // Interactive Action Lifecycles
               if (incorrectQuestions.isNotEmpty)
@@ -180,21 +187,21 @@ class SessionSummaryScreen extends StatelessWidget {
                             context.push('/practice/concepts', extra: reviewTopic);
                           }
                         },
-                        icon: const Icon(Icons.menu_book, color: DesignSystem.accent),
-                        label: const Text(
+                        icon: Icon(Icons.menu_book, color: c.accent),
+                        label: Text(
                           'REVIEW THEORY TO FIX MISTAKES',
-                          style: TextStyle(color: DesignSystem.accent, fontWeight: FontWeight.bold, letterSpacing: 1.1),
+                          style: TextStyle(color: c.accent, fontWeight: FontWeight.bold, letterSpacing: 1.1),
                         ),
                         style: OutlinedButton.styleFrom(
-                          side: BorderSide(color: DesignSystem.accent.withValues(alpha: 0.4), width: 1.5),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                          backgroundColor: DesignSystem.accent.withValues(alpha: 0.05),
+                          side: BorderSide(color: c.accent.withOpacity(0.4), width: 1.5),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
+                          backgroundColor: c.accentWeak,
                         ),
                       ),
                     ),
                     // Existing CTA: Practice Review
                     Container(
-                      margin: const EdgeInsets.only(bottom: DesignSystem.gap),
+                      margin: const EdgeInsets.only(bottom: Gap.gap),
                       height: 56,
                       width: double.infinity,
                       child: OutlinedButton.icon(
@@ -210,15 +217,15 @@ class SessionSummaryScreen extends StatelessWidget {
                             'questions': incorrectQuestions,
                           });
                         },
-                        icon: const Icon(Icons.refresh, color: DesignSystem.warning),
+                        icon: Icon(Icons.refresh, color: c.warn),
                         label: Text(
                           'RE-ATTEMPT ${incorrectQuestions.length} MISTAKES',
-                          style: const TextStyle(color: DesignSystem.warning, fontWeight: FontWeight.bold, letterSpacing: 1.1),
+                          style: TextStyle(color: c.warn, fontWeight: FontWeight.bold, letterSpacing: 1.1),
                         ),
                         style: OutlinedButton.styleFrom(
-                          side: BorderSide(color: DesignSystem.warning.withValues(alpha: 0.4), width: 1.5),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                          backgroundColor: DesignSystem.warning.withValues(alpha: 0.05),
+                          side: BorderSide(color: c.warn.withOpacity(0.4), width: 1.5),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
+                          backgroundColor: c.warnWeak,
                         ),
                       ),
                     ),
@@ -231,9 +238,9 @@ class SessionSummaryScreen extends StatelessWidget {
                 child: ElevatedButton(
                   onPressed: () => context.go('/practice'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: DesignSystem.primary,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    elevation: 4,
+                    backgroundColor: c.accent,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
+                    elevation: 0,
                   ),
                   child: const Text(
                     'CONTINUE TO PATH',
@@ -241,7 +248,7 @@ class SessionSummaryScreen extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: DesignSystem.padding),
+              const SizedBox(height: Gap.pad),
             ],
           ),
         ),
@@ -249,7 +256,8 @@ class SessionSummaryScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildMetricCard(String label, String value, IconData icon, Color color) {
+  Widget _buildMetricCard(BuildContext context, String label, String value, IconData icon, Color color) {
+    final c = context.prep;
     return GlassCard(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -259,14 +267,14 @@ class SessionSummaryScreen extends StatelessWidget {
             children: [
               Icon(icon, color: color, size: 20),
               const Spacer(),
-              Text(label, style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 11)),
+              Text(label, style: TextStyle(color: c.ink3, fontSize: 11)),
             ],
           ),
           const SizedBox(height: 12),
           Text(
             value,
-            style: DesignSystem.interFont.copyWith(
-              color: Colors.white,
+            style: TextStyle(
+              color: c.ink,
               fontSize: 22,
               fontWeight: FontWeight.bold,
             ),

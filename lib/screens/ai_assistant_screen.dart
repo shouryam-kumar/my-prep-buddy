@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:exam_prep_os/theme/design_system.dart';
+import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/models/topic.dart';
+import 'package:exam_prep_os/widgets/content_cards.dart';
 
 class AIAssistantScreen extends StatefulWidget {
   const AIAssistantScreen({super.key});
@@ -87,37 +88,49 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.prep;
+
     return Scaffold(
-      backgroundColor: DesignSystem.background,
+      backgroundColor: c.bg,
       appBar: AppBar(
         title: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(color: DesignSystem.accent.withValues(alpha: 0.15), shape: BoxShape.circle),
-              child: const Icon(Icons.auto_awesome, color: DesignSystem.accent, size: 16),
+              decoration: BoxDecoration(color: c.accentWeak, shape: BoxShape.circle),
+              child: Icon(Icons.auto_awesome, color: c.accent, size: 16),
             ),
             const SizedBox(width: 10),
-            Text('Socratic Coach Companion', style: DesignSystem.interFont.copyWith(fontSize: 16, fontWeight: FontWeight.bold)),
+            Text(
+              'Socratic Coach Companion',
+              style: TextStyle(color: c.ink, fontSize: 16, fontWeight: FontWeight.bold),
+            ),
           ],
         ),
         backgroundColor: Colors.transparent,
         elevation: 0,
+        leading: IconButton(
+          icon: Icon(Icons.arrow_back, color: c.ink),
+          onPressed: () => Navigator.pop(context),
+        ),
       ),
       body: Column(
         children: [
           // Pre-configured Action Pills Tray
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: DesignSystem.padding, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: Gap.pad, vertical: 8),
             decoration: BoxDecoration(
-              color: DesignSystem.surface.withValues(alpha: 0.4),
-              border: const Border(bottom: BorderSide(color: Colors.white10)),
+              color: c.surface2,
+              border: Border(bottom: BorderSide(color: c.line)),
             ),
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  const Text('Quick Prompts:', style: TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold)),
+                  Text(
+                    'Quick Prompts:',
+                    style: TextStyle(color: c.ink2, fontSize: 11, fontWeight: FontWeight.bold),
+                  ),
                   const SizedBox(width: 10),
                   _buildPromptPill("Explain Efficiency Method"),
                   _buildPromptPill("Deductive Syllogism Rules"),
@@ -131,7 +144,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
           Expanded(
             child: ListView.builder(
               controller: _scrollController,
-              padding: const EdgeInsets.all(DesignSystem.padding),
+              padding: const EdgeInsets.all(Gap.pad),
               itemCount: _messages.length + (_isTyping ? 1 : 0),
               itemBuilder: (context, index) {
                 if (index == _messages.length) {
@@ -151,43 +164,48 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
   }
 
   Widget _buildPromptPill(String title) {
+    final c = context.prep;
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: ActionChip(
-        backgroundColor: DesignSystem.primary.withValues(alpha: 0.1),
-        side: BorderSide(color: DesignSystem.primary.withValues(alpha: 0.3)),
+        backgroundColor: c.accentWeak,
+        side: BorderSide(color: c.accent.withOpacity(0.3)),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        label: Text(title, style: const TextStyle(color: DesignSystem.primary, fontSize: 11, fontWeight: FontWeight.bold)),
+        label: Text(
+          title,
+          style: TextStyle(color: c.accent, fontSize: 11, fontWeight: FontWeight.bold),
+        ),
         onPressed: () => _submitMessage(title),
       ),
     );
   }
 
   Widget _buildChatBubble(_ChatMessage msg) {
+    final c = context.prep;
     return Align(
       alignment: msg.isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.82),
-        margin: const EdgeInsets.only(bottom: DesignSystem.gap),
+        margin: const EdgeInsets.only(bottom: Gap.gap),
         child: Column(
           crossAxisAlignment: msg.isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: msg.isUser ? DesignSystem.primary : DesignSystem.surface.withValues(alpha: 0.8),
+                color: msg.isUser ? c.accent : c.surface,
                 borderRadius: BorderRadius.only(
                   topLeft: const Radius.circular(16),
                   topRight: const Radius.circular(16),
                   bottomLeft: Radius.circular(msg.isUser ? 16 : 4),
                   bottomRight: Radius.circular(msg.isUser ? 4 : 16),
                 ),
-                border: Border.all(color: msg.isUser ? Colors.transparent : Colors.white.withValues(alpha: 0.08)),
+                border: Border.all(color: msg.isUser ? Colors.transparent : c.line),
               ),
               child: Text(
                 msg.text,
                 style: TextStyle(
-                  color: msg.isUser ? Colors.white : Colors.white.withValues(alpha: 0.9), 
+                  color: msg.isUser ? Colors.white : c.ink, 
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
                   height: 1.4,
@@ -200,7 +218,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
                 width: double.infinity,
                 child: GlassCard(
                   padding: const EdgeInsets.all(12),
-                  borderColor: DesignSystem.accent,
+                  borderColor: c.accent,
                   onTap: () {
                     // Hand off smoothly straight to custom practice runtime loops
                     context.push(
@@ -215,11 +233,16 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.rocket_launch, color: DesignSystem.accent, size: 16),
+                      Icon(Icons.rocket_launch, color: c.accent, size: 16),
                       const SizedBox(width: 8),
                       Text(
                         '🚀 LAUNCH TARGETED DRILL',
-                        style: DesignSystem.interFont.copyWith(color: DesignSystem.accent, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.1),
+                        style: TextStyle(
+                          color: c.accent,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1.1,
+                        ),
                       ),
                     ],
                   ),
@@ -233,15 +256,16 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
   }
 
   Widget _buildTypingIndicator() {
+    final c = context.prep;
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
-        margin: const EdgeInsets.only(bottom: DesignSystem.gap),
+        margin: const EdgeInsets.only(bottom: Gap.gap),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          color: DesignSystem.surface.withValues(alpha: 0.5),
+          color: c.surface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+          border: Border.all(color: c.line),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -249,10 +273,13 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
             Container(
               width: 8,
               height: 8,
-              decoration: const BoxDecoration(color: DesignSystem.accent, shape: BoxShape.circle),
+              decoration: BoxDecoration(color: c.accent, shape: BoxShape.circle),
             ),
             const SizedBox(width: 8),
-            const Text('Synthesizing framework', style: TextStyle(color: DesignSystem.accent, fontSize: 11, fontWeight: FontWeight.bold)),
+            Text(
+              'Synthesizing framework',
+              style: TextStyle(color: c.accent, fontSize: 11, fontWeight: FontWeight.bold),
+            ),
             const SizedBox(width: 4),
             const _DotAnimation(),
           ],
@@ -262,11 +289,12 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
   }
 
   Widget _buildInputArea() {
+    final c = context.prep;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: DesignSystem.padding, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: Gap.pad, vertical: 12),
       decoration: BoxDecoration(
-        color: DesignSystem.surface,
-        border: const Border(top: BorderSide(color: Colors.white10)),
+        color: c.surface,
+        border: Border(top: BorderSide(color: c.line)),
       ),
       child: SafeArea(
         child: Row(
@@ -274,17 +302,17 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
             Expanded(
               child: TextField(
                 controller: _inputController,
-                style: const TextStyle(color: Colors.white, fontSize: 13),
+                style: TextStyle(color: c.ink, fontSize: 13),
                 onSubmitted: _submitMessage,
                 decoration: InputDecoration(
                   hintText: 'Pose a strategy parameter or numerical doubt...',
-                  hintStyle: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 12),
+                  hintStyle: TextStyle(color: c.ink3, fontSize: 12),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(24),
                     borderSide: BorderSide.none,
                   ),
                   filled: true,
-                  fillColor: Colors.white.withValues(alpha: 0.05),
+                  fillColor: c.bg,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                 ),
               ),
@@ -294,7 +322,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
               onTap: () => _submitMessage(_inputController.text),
               child: Container(
                 padding: const EdgeInsets.all(10),
-                decoration: const BoxDecoration(color: DesignSystem.primary, shape: BoxShape.circle),
+                decoration: BoxDecoration(color: c.accent, shape: BoxShape.circle),
                 child: const Icon(Icons.arrow_upward, color: Colors.white, size: 18),
               ),
             ),
@@ -337,10 +365,14 @@ class _DotAnimationState extends State<_DotAnimation> with SingleTickerProviderS
 
   @override
   Widget build(BuildContext context) {
+    final c = context.prep;
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
-        return const Text('...', style: TextStyle(color: DesignSystem.accent, fontSize: 12, fontWeight: FontWeight.bold));
+        return Text(
+          '...',
+          style: TextStyle(color: c.accent, fontSize: 12, fontWeight: FontWeight.bold),
+        );
       },
     );
   }
