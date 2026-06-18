@@ -9,6 +9,7 @@ class StudyPlan {
   final DateTime scheduledDate;
   final PlanStatus status;
   final String? topicName; // Join field
+  final int estimatedTimeMinutes;
 
   StudyPlan({
     required this.id,
@@ -19,6 +20,7 @@ class StudyPlan {
     required this.scheduledDate,
     this.status = PlanStatus.pending,
     this.topicName,
+    this.estimatedTimeMinutes = 30,
   });
 
   factory StudyPlan.fromJson(Map<String, dynamic> json) {
@@ -58,6 +60,7 @@ class StudyPlan {
       scheduledDate: DateTime.parse(json['scheduled_date']),
       status: _parseStatus(json['status']),
       topicName: json['topics']?['name'],
+      estimatedTimeMinutes: json['estimated_time_minutes'] ?? 30,
     );
   }
 

@@ -2,6 +2,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:timezone/data/latest_all.dart' as tz;
+import 'package:timezone/timezone.dart' as tz;
 
 class LocalNotification {
   final String title;
@@ -22,10 +25,66 @@ class NotificationService extends ChangeNotifier {
   factory NotificationService() => _instance;
   NotificationService._internal();
 
+  final FlutterLocalNotificationsPlugin _localNotifications = FlutterLocalNotificationsPlugin();
+  
   LocalNotification? _activeNotification;
   LocalNotification? get activeNotification => _activeNotification;
 
   Timer? _simulationTimer;
+
+  Future<void> initialize() async {
+    tz.initializeTimeZones();
+    
+    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const iosSettings = DarwinInitializationSettings(
+      requestAlertPermission: true,
+      requestBadgePermission: true,
+      requestSoundPermission: true,
+    );
+    
+    const initSettings = InitializationSettings(
+      android: androidSettings,
+      iOS: iosSettings,
+    );
+    
+    await _localNotifications.initialize(
+      settings: initSettings,
+      onDidReceiveNotificationResponse: (details) {
+        debugPrint('Notification tapped: ${details.payload}');
+      },
+    );
+  }
+
+  Future<void> showRealNotification({
+    required String title,
+    required String body,
+    String? payload,
+    String channelId = 'general_alerts',
+    String channelName = 'General Alerts',
+  }) async {
+    final androidDetails = AndroidNotificationDetails(
+      channelId,
+      channelName,
+      importance: Importance.max,
+      priority: Priority.high,
+      showWhen: true,
+    );
+    
+    const iosDetails = DarwinNotificationDetails();
+    
+    final details = NotificationDetails(
+      android: androidDetails,
+      iOS: iosDetails,
+    );
+    
+    await _localNotifications.show(
+      id: DateTime.now().millisecond,
+      title: title,
+      body: body,
+      notificationDetails: details,
+      payload: payload,
+    );
+  }
 
   void showSimulatedNotification(String title, String body, String type) {
     _activeNotification = LocalNotification(
@@ -36,7 +95,10 @@ class NotificationService extends ChangeNotifier {
     );
     notifyListeners();
 
-    // Auto-dismiss after 6 seconds
+    // Trigger real OS notification as well
+    showRealNotification(title: title, body: body, payload: type);
+
+    // Auto-dismiss simulation overlay after 6 seconds
     Timer(const Duration(seconds: 6), () {
       if (_activeNotification != null && 
           _activeNotification!.title == title && 

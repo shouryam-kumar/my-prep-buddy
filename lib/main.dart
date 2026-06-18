@@ -27,6 +27,7 @@ void main() async {
   await supabaseService.init();
 
   final notificationService = NotificationService();
+  await notificationService.initialize();
   notificationService.startNotificationSimulation(supabaseService);
 
   runApp(

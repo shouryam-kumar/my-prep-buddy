@@ -337,10 +337,10 @@ class _PlannerScreenState extends State<PlannerScreen> {
     final completed = _plans!.where((p) => p.status == PlanStatus.completed).length;
     final percent = total > 0 ? completed / total : 0.0;
     
-    final totalMins = _plans!.fold(0, (sum, p) => sum + p.estimatedTimeMinutes);
+    final totalMins = _plans!.fold<int>(0, (sum, p) => sum + p.estimatedTimeMinutes);
     final completedMins = _plans!
         .where((p) => p.status == PlanStatus.completed)
-        .fold(0, (sum, p) => sum + p.estimatedTimeMinutes);
+        .fold<int>(0, (sum, p) => sum + p.estimatedTimeMinutes);
     
     final c = context.prep;
     
