@@ -156,8 +156,8 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
             ),
           ),
 
-          // Tactile Text Submission Area
-          _buildInputArea(),
+          // Tactile Text Submission Area removed as per user request
+          // _buildInputArea(),
         ],
       ),
     );
@@ -282,50 +282,6 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
             ),
             const SizedBox(width: 4),
             const _DotAnimation(),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildInputArea() {
-    final c = context.prep;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: Gap.pad, vertical: 12),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border(top: BorderSide(color: c.line)),
-      ),
-      child: SafeArea(
-        child: Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _inputController,
-                style: TextStyle(color: c.ink, fontSize: 13),
-                onSubmitted: _submitMessage,
-                decoration: InputDecoration(
-                  hintText: 'Pose a strategy parameter or numerical doubt...',
-                  hintStyle: TextStyle(color: c.ink3, fontSize: 12),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(24),
-                    borderSide: BorderSide.none,
-                  ),
-                  filled: true,
-                  fillColor: c.bg,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            GestureDetector(
-              onTap: () => _submitMessage(_inputController.text),
-              child: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: c.accent, shape: BoxShape.circle),
-                child: const Icon(Icons.arrow_upward, color: Colors.white, size: 18),
-              ),
-            ),
           ],
         ),
       ),
