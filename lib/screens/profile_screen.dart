@@ -515,6 +515,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildCTARow(PrepColors c) {
+    if (_isOwnProfile) return const SizedBox.shrink();
     return Row(
       children: [
         Expanded(
