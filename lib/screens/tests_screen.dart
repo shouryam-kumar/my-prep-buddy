@@ -10,11 +10,11 @@ class TestsScreen extends StatefulWidget {
 }
 
 class _TestsScreenState extends State<TestsScreen> {
-  String _customSubject = 'Quant';
+  String _customSubject = 'Quantitative Aptitude';
   int _customCount = 25;
   int _customTime = 20;
 
-  final List<String> _subjects = ['Quant', 'Reasoning', 'English', 'GA/GS'];
+  final List<String> _subjects = ['Quantitative Aptitude', 'Reasoning', 'English', 'GA/GS'];
 
   @override
   Widget build(BuildContext context) {
@@ -320,38 +320,48 @@ class _TestsScreenState extends State<TestsScreen> {
     final c = context.prep;
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true, // Fix overflow on smaller devices
       backgroundColor: c.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Select Sectional Subject',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: c.ink),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Launch a strict 25 Question / 20 Minute sectional sprint.',
-              style: TextStyle(color: c.ink3, fontSize: 13, fontWeight: FontWeight.w500),
-            ),
-            const SizedBox(height: 20),
-            ..._subjects.map((sub) => Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _launchMockSimulation(context, isFull: false, subject: sub == 'GA/GS' ? 'GA & GS' : sub, title: '$sub Sectional');
-                },
-                tileColor: c.bg2,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.sm)),
-                title: Text(sub, style: TextStyle(color: c.ink, fontSize: 14.5, fontWeight: FontWeight.w700)),
-                trailing: Icon(Icons.chevron_right, color: c.ink3),
+      builder: (ctx) => SingleChildScrollView( // Add scrollability
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(24, 24, 24, MediaQuery.of(ctx).viewInsets.bottom + 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Select Sectional Subject',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: c.ink),
               ),
-            )),
-          ],
+              const SizedBox(height: 6),
+              Text(
+                'Launch a strict 25 Question / 20 Minute sectional sprint.',
+                style: TextStyle(color: c.ink3, fontSize: 13, fontWeight: FontWeight.w500),
+              ),
+              const SizedBox(height: 20),
+              ..._subjects.map((sub) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: ListTile(
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _launchMockSimulation(
+                      context, 
+                      isFull: false, 
+                      subject: sub == 'GA/GS' ? 'GA & GS' : sub, 
+                      title: '$sub Sectional',
+                      questionCount: 25, // Explicitly pass sectional defaults
+                      timeLimit: 20,
+                    );
+                  },
+                  tileColor: c.bg2,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.sm)),
+                  title: Text(sub, style: TextStyle(color: c.ink, fontSize: 14.5, fontWeight: FontWeight.w700)),
+                  trailing: Icon(Icons.chevron_right, color: c.ink3),
+                ),
+              )),
+            ],
+          ),
         ),
       ),
     );
@@ -373,7 +383,7 @@ class _TestsScreenState extends State<TestsScreen> {
         'timeLimit': isFull ? 120 : timeLimit,
         'subject': subject,
         'strategy': 'Balanced Precision',
-        'tag': 'SSC CGL 2025',
+        'tag': 'SSC CGL 2025', // Assuming this was intended or needed
       }
     );
   }
