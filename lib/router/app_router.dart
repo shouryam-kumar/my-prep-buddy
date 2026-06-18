@@ -277,6 +277,7 @@ final GoRouter appRouter = GoRouter(
               routes: [
                 GoRoute(
                   path: 'live-test',
+                  parentNavigatorKey: _rootNavigatorKey,
                   builder: (context, state) {
                     final config = state.extra as Map<String, dynamic>? ?? {};
                     return LiveTestScreen(config: config);
@@ -284,6 +285,7 @@ final GoRouter appRouter = GoRouter(
                 ),
                 GoRoute(
                   path: 'result-detail',
+                  parentNavigatorKey: _rootNavigatorKey,
                   builder: (context, state) {
                     final args = state.extra as Map<String, dynamic>? ?? {};
                     return ResultDetailScreen(args: args);
