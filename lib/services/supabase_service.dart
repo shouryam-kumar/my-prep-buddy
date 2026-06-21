@@ -1142,20 +1142,6 @@ class SupabaseService {
         });
       }
       
-      // TRIGGER: Streak & Activity Hooks
-      if (totalCount >= 5) {
-        await incrementStreakLoop();
-        
-        // Award XP for drill completion (20 base + accuracy bonus)
-        final xpBonus = (accuracy * 20).toInt();
-        await awardXP(20 + xpBonus);
-      }
-      await logActivity('practice_complete', metadata: {
-        'topic_id': topicId,
-        'accuracy': accuracy,
-        'total_count': totalCount,
-      });
-
       // NEW: Update Subject Velocity (Personal Speed calibration)
       try {
         final profile = await getProfile();
@@ -1185,7 +1171,25 @@ class SupabaseService {
 
       debugPrint('DEBUG: Session save successful.');
     } catch (e) {
-      debugPrint('ERROR: saveTopicSessionPerformance failed: $e');
+      debugPrint('ERROR: saveTopicSessionPerformance failed: $e (Falling back to gamification only)');
+    }
+
+    // TRIGGER practice streak & activity hooks OUTSIDE the try-catch for resilience!
+    try {
+      if (totalCount >= 5) {
+        await incrementStreakLoop();
+        
+        // Award XP for drill completion (20 base + accuracy bonus)
+        final xpBonus = (accuracy * 20).toInt();
+        await awardXP(20 + xpBonus);
+      }
+      await logActivity('practice_complete', metadata: {
+        'topic_id': topicId,
+        'accuracy': accuracy,
+        'total_count': totalCount,
+      });
+    } catch (err) {
+      debugPrint('Error in practice session gamification hooks: $err');
     }
   }
 
@@ -1221,8 +1225,12 @@ class SupabaseService {
       
       // NEW: Update parent and root subject progress recursively
       await _updateNestedProgress(resolvedId);
+    } catch (e) {
+      debugPrint('ERROR: saveTopicLearningProgress failed: $e (Progress cached locally, falling back to gamification hooks)');
+    }
 
-      // TRIGGER: Activity Hook
+    // Resilient Gamification Hooks (always execute even if DB update fails)
+    try {
       await logActivity('theory_complete', metadata: {
         'topic_id': resolvedId,
         'progress': progress,
@@ -1233,8 +1241,8 @@ class SupabaseService {
         // Increment daily streak for completing a theory module
         await incrementStreakLoop();
       }
-    } catch (e) {
-      debugPrint('ERROR: saveTopicLearningProgress failed: $e (Progress cached locally)');
+    } catch (err) {
+      debugPrint('Error executing learning progress gamification hooks: $err');
     }
   }
 
