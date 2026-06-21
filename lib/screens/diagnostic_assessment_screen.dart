@@ -161,9 +161,18 @@ class _DiagnosticAssessmentScreenState extends State<DiagnosticAssessmentScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    _getSubject(question).toUpperCase(),
-                    style: TextStyle(color: c.ink2, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.2),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        _getSubject(question).toUpperCase(),
+                        style: TextStyle(color: c.ink2, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.2),
+                      ),
+                      Text(
+                        'ID: ${question.id.length > 8 ? question.id.substring(0, 8) : question.id}',
+                        style: TextStyle(color: c.ink3.withValues(alpha: 0.5), fontSize: 10, fontFamily: 'Courier'),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 8),
                   ClipRRect(
