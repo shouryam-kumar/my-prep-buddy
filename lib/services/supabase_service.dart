@@ -1230,6 +1230,8 @@ class SupabaseService {
 
       if (progress >= 1.0) {
         await awardXP(30);
+        // Increment daily streak for completing a theory module
+        await incrementStreakLoop();
       }
     } catch (e) {
       debugPrint('ERROR: saveTopicLearningProgress failed: $e (Progress cached locally)');
@@ -1436,12 +1438,69 @@ class SupabaseService {
     if (user == null) return;
 
     try {
-      // Asynchronously invoke remote RPC call or update local streak row safely
-      await _client.from('user_streaks').upsert({
-        'user_id': user.id,
-        'last_active_date': DateTime.now().toIso8601String().split('T').first,
-      });
-    } catch (_) {}
+      // 1. Try calling the database RPC for atomic streak calculation
+      await _client.rpc('increment_streak', params: {'p_user_id': user.id});
+      debugPrint('DEBUG: Streak updated via RPC.');
+    } catch (e) {
+      debugPrint('Warning: RPC increment_streak failed, falling back to Dart calculation: $e');
+      
+      // 2. Fallback: Perform calculation client-side in Dart
+      try {
+        final todayStr = DateTime.now().toIso8601String().split('T').first;
+        final today = DateTime.parse(todayStr);
+
+        // Fetch current streak info
+        final streakRes = await _client
+            .from('user_streaks')
+            .select('current_streak, max_streak, last_active_date')
+            .eq('user_id', user.id)
+            .maybeSingle();
+
+        int currentStreak = 1;
+        int maxStreak = 1;
+
+        if (streakRes != null) {
+          final lastActiveStr = streakRes['last_active_date'] as String?;
+          final int dbCurrent = (streakRes['current_streak'] as num?)?.toInt() ?? 0;
+          final int dbMax = (streakRes['max_streak'] as num?)?.toInt() ?? 0;
+
+          if (lastActiveStr != null) {
+            final lastActive = DateTime.parse(lastActiveStr);
+            final difference = today.difference(lastActive).inDays;
+
+            if (difference == 0) {
+              // Already active today, no further action needed
+              return;
+            } else if (difference == 1) {
+              // Consecutive day
+              currentStreak = dbCurrent + 1;
+              maxStreak = currentStreak > dbMax ? currentStreak : dbMax;
+            } else {
+              // Streak broken (gap > 1 day)
+              currentStreak = 1;
+              maxStreak = dbMax;
+            }
+          }
+        }
+
+        // Upsert to user_streaks
+        await _client.from('user_streaks').upsert({
+          'user_id': user.id,
+          'current_streak': currentStreak,
+          'max_streak': maxStreak,
+          'last_active_date': todayStr,
+        });
+
+        // Sync with profiles table
+        await _client.from('profiles').update({
+          'streak_count': currentStreak,
+        }).eq('id', user.id);
+
+        debugPrint('DEBUG: Streak updated via Dart fallback. Streak: $currentStreak');
+      } catch (err) {
+        debugPrint('Error in Dart fallback streak calculation: $err');
+      }
+    }
   }
 
   /// Log a generic user activity event
@@ -1768,6 +1827,9 @@ class SupabaseService {
 
       // Award XP for Mock Test based strictly on marks achieved
       await awardXP(score.toInt());
+
+      // Increment daily streak for completing a mock test
+      await incrementStreakLoop();
     } catch (e) {
       debugPrint('Error submitting mock test results: $e');
     }
