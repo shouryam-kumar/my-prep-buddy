@@ -1176,9 +1176,10 @@ class SupabaseService {
 
     // TRIGGER practice streak & activity hooks OUTSIDE the try-catch for resilience!
     try {
+      // Any practice session keeps the streak active
+      await incrementStreakLoop();
+
       if (totalCount >= 5) {
-        await incrementStreakLoop();
-        
         // Award XP for drill completion (20 base + accuracy bonus)
         final xpBonus = (accuracy * 20).toInt();
         await awardXP(20 + xpBonus);
@@ -1236,10 +1237,11 @@ class SupabaseService {
         'progress': progress,
       });
 
+      // Any learning progress updates keep the streak active
+      await incrementStreakLoop();
+
       if (progress >= 1.0) {
         await awardXP(30);
-        // Increment daily streak for completing a theory module
-        await incrementStreakLoop();
       }
     } catch (err) {
       debugPrint('Error executing learning progress gamification hooks: $err');
