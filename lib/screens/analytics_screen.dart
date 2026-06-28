@@ -57,7 +57,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
 
     return Scaffold(
       backgroundColor: c.bg,
-      appBar: AppBar(
+      appBar: MediaQuery.of(context).size.width > 850 ? null : AppBar(
         title: Text(
           'Your progress',
           style: Theme.of(context).textTheme.headlineSmall?.copyWith(

@@ -85,7 +85,7 @@ class _ForumScreenState extends State<ForumScreen> with SingleTickerProviderStat
 
     return Scaffold(
       backgroundColor: c.bg,
-      appBar: AppBar(
+      appBar: MediaQuery.of(context).size.width > 850 ? null : AppBar(
         title: Text(
           'Community',
           style: Theme.of(context).textTheme.headlineSmall?.copyWith(

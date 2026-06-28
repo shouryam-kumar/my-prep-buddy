@@ -59,7 +59,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       backgroundColor: c.bg,
-      appBar: AppBar(
+      appBar: MediaQuery.of(context).size.width > 850 ? null : AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,

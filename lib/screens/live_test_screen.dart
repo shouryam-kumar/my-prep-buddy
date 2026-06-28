@@ -255,7 +255,7 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
         attempts.add({
           'test_id': _testId,
           'question_id': q['id'],
-          'selected_option': selectedOptIndex != null ? q['options'][selectedOptIndex] : null,
+          'selected_option': selectedOptIndex,
           'is_correct': isCorrect,
           'attempt_order': i + 1,
         });

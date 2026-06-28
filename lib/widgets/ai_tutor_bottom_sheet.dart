@@ -1,5 +1,5 @@
-import 'dart:io';
 import 'dart:convert';
+import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
@@ -104,12 +104,7 @@ class _AITutorBottomSheetState extends State<AITutorBottomSheet> {
       return "OpenAI API Key is missing in .env configuration. Please add it to start chatting!";
     }
 
-    final client = HttpClient();
     try {
-      final request = await client.postUrl(Uri.parse('https://api.openai.com/v1/chat/completions'));
-      request.headers.set('Content-Type', 'application/json');
-      request.headers.set('Authorization', 'Bearer $apiKey');
-
       // Construct messages list for conversational memory
       final chatHistory = <Map<String, String>>[];
       
@@ -156,17 +151,23 @@ Guidelines:
         'temperature': 0.7,
       };
 
-      request.write(jsonEncode(body));
-      final response = await request.close();
-      final responseBody = await response.transform(utf8.decoder).join();
-      final json = jsonDecode(responseBody) as Map<String, dynamic>;
+      final response = await http.post(
+        Uri.parse('https://api.openai.com/v1/chat/completions'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $apiKey',
+        },
+        body: jsonEncode(body),
+      );
+      
+      final json = jsonDecode(response.body) as Map<String, dynamic>;
       
       if (json.containsKey('choices') && json['choices'].isNotEmpty) {
         return json['choices'][0]['message']['content'].toString().trim();
       }
       return "Sorry, I received an invalid response.";
-    } finally {
-      client.close();
+    } catch (e) {
+      rethrow;
     }
   }
 
@@ -188,12 +189,7 @@ Guidelines:
       return;
     }
 
-    final client = HttpClient();
     try {
-      final request = await client.postUrl(Uri.parse('https://api.openai.com/v1/chat/completions'));
-      request.headers.set('Content-Type', 'application/json');
-      request.headers.set('Authorization', 'Bearer $apiKey');
-
       final prompt = '''You are a question generator. Based on this question:
 Question: "${widget.question.questionText}"
 Options: ${widget.question.options.toString()}
@@ -217,10 +213,16 @@ Do not wrap in markdown or anything else. Just the raw JSON.''';
         'temperature': 0.8,
       };
 
-      request.write(jsonEncode(body));
-      final response = await request.close();
-      final responseBody = await response.transform(utf8.decoder).join();
-      final responseJson = jsonDecode(responseBody) as Map<String, dynamic>;
+      final response = await http.post(
+        Uri.parse('https://api.openai.com/v1/chat/completions'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $apiKey',
+        },
+        body: jsonEncode(body),
+      );
+
+      final responseJson = jsonDecode(response.body) as Map<String, dynamic>;
 
       if (responseJson.containsKey('choices') && responseJson['choices'].isNotEmpty) {
         String content = responseJson['choices'][0]['message']['content'].toString().trim();
@@ -453,7 +455,9 @@ Do not wrap in markdown or anything else. Just the raw JSON.''';
     return Align(
       alignment: msg.isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.8),
+        constraints: BoxConstraints(
+          maxWidth: (MediaQuery.of(context).size.width * 0.8).clamp(0.0, 550.0),
+        ),
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(

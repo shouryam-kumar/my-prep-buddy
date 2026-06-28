@@ -250,67 +250,72 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(width: 8),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: _loadProfileData,
-        color: c.accent,
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: Gap.pad, vertical: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Avatar, Name, Bio Header
-              Center(child: _buildAvatarHeader(displayName, 9, 0.85, c)),
-              const SizedBox(height: 24),
-
-              // Followers / Following / Posts Social Stats Card
-              _buildSocialStats(c),
-              const SizedBox(height: 18),
-
-              // Follow / Message CTAs
-              _buildCTARow(c),
-              const SizedBox(height: 24),
-
-              // XP, Day streak, Best mock stats box
-              _buildKeyStatsCard(c),
-              const SizedBox(height: 28),
-
-              // Best Subjects Section
-              _buildSectionHeader('BEST SUBJECTS'),
-              const SizedBox(height: 12),
-              _buildBestSubjectsRow(c),
-              const SizedBox(height: 28),
-
-              // Consistency (Activity Grid) Section
-              _buildSectionHeader(
-                'CONSISTENCY', 
-                actionText: '17-week view',
-                onAction: () {},
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 800),
+          child: RefreshIndicator(
+            onRefresh: _loadProfileData,
+            color: c.accent,
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: Gap.pad, vertical: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Avatar, Name, Bio Header
+                  Center(child: _buildAvatarHeader(displayName, 9, 0.85, c)),
+                  const SizedBox(height: 24),
+    
+                  // Followers / Following / Posts Social Stats Card
+                  _buildSocialStats(c),
+                  const SizedBox(height: 18),
+    
+                  // Follow / Message CTAs
+                  _buildCTARow(c),
+                  const SizedBox(height: 24),
+    
+                  // XP, Day streak, Best mock stats box
+                  _buildKeyStatsCard(c),
+                  const SizedBox(height: 28),
+    
+                  // Best Subjects Section
+                  _buildSectionHeader('BEST SUBJECTS'),
+                  const SizedBox(height: 12),
+                  _buildBestSubjectsRow(c),
+                  const SizedBox(height: 28),
+    
+                  // Consistency (Activity Grid) Section
+                  _buildSectionHeader(
+                    'CONSISTENCY', 
+                    actionText: '17-week view',
+                    onAction: () {},
+                  ),
+                  const SizedBox(height: 12),
+                  _buildConsistencyCard(c),
+                  const SizedBox(height: 28),
+    
+                  // Achievements Section
+                  _buildSectionHeader(
+                    'ACHIEVEMENTS',
+                    actionText: '11 of 12',
+                    onAction: () {},
+                  ),
+                  const SizedBox(height: 12),
+                  _buildAchievementsList(c),
+                  const SizedBox(height: 28),
+    
+                  // Recent Posts Section
+                  _buildSectionHeader(
+                    'RECENT POSTS',
+                    actionText: 'See all',
+                    onAction: () => context.push('/forum'),
+                  ),
+                  const SizedBox(height: 12),
+                  _buildRecentPosts(c),
+                  const SizedBox(height: 32),
+                ],
               ),
-              const SizedBox(height: 12),
-              _buildConsistencyCard(c),
-              const SizedBox(height: 28),
-
-              // Achievements Section
-              _buildSectionHeader(
-                'ACHIEVEMENTS',
-                actionText: '11 of 12',
-                onAction: () {},
-              ),
-              const SizedBox(height: 12),
-              _buildAchievementsList(c),
-              const SizedBox(height: 28),
-
-              // Recent Posts Section
-              _buildSectionHeader(
-                'RECENT POSTS',
-                actionText: 'See all',
-                onAction: () => context.push('/forum'),
-              ),
-              const SizedBox(height: 12),
-              _buildRecentPosts(c),
-              const SizedBox(height: 32),
-            ],
+            ),
           ),
         ),
       ),

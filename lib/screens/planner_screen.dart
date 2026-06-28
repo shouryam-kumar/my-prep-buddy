@@ -250,18 +250,23 @@ class _PlannerScreenState extends State<PlannerScreen> {
               child: const Icon(Icons.add),
             )
           : null,
-      body: Column(
-        children: [
-          _buildCalendarStrip(),
-          const SizedBox(height: 10),
-          _buildProgressGauge(),
-          const SizedBox(height: 10),
-          Expanded(
-            child: _isLoading || _isGenerating
-              ? Center(child: CircularProgressIndicator(color: c.accent))
-              : _buildTaskList(),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 800),
+          child: Column(
+            children: [
+              _buildCalendarStrip(),
+              const SizedBox(height: 10),
+              _buildProgressGauge(),
+              const SizedBox(height: 10),
+              Expanded(
+                child: _isLoading || _isGenerating
+                  ? Center(child: CircularProgressIndicator(color: c.accent))
+                  : _buildTaskList(),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

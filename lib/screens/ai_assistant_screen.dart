@@ -185,7 +185,9 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
     return Align(
       alignment: msg.isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.82),
+        constraints: BoxConstraints(
+          maxWidth: (MediaQuery.of(context).size.width * 0.82).clamp(0.0, 550.0),
+        ),
         margin: const EdgeInsets.only(bottom: Gap.gap),
         child: Column(
           crossAxisAlignment: msg.isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,

@@ -1,10 +1,9 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:timezone/data/latest_all.dart' as tz;
-import 'package:timezone/timezone.dart' as tz;
+import 'package:timezone/data/latest_all.dart' as tz_init;
 
 class LocalNotification {
   final String title;
@@ -33,9 +32,10 @@ class NotificationService extends ChangeNotifier {
   Timer? _simulationTimer;
 
   Future<void> initialize() async {
-    tz.initializeTimeZones();
+    if (kIsWeb) return;
+    tz_init.initializeTimeZones();
     
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidSettings = AndroidInitializationSettings('ic_notification');
     const iosSettings = DarwinInitializationSettings(
       requestAlertPermission: true,
       requestBadgePermission: true,
@@ -53,6 +53,12 @@ class NotificationService extends ChangeNotifier {
         debugPrint('Notification tapped: ${details.payload}');
       },
     );
+
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      final androidImplementation = _localNotifications.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      await androidImplementation?.requestNotificationsPermission();
+    }
   }
 
   Future<void> showRealNotification({
@@ -62,6 +68,7 @@ class NotificationService extends ChangeNotifier {
     String channelId = 'general_alerts',
     String channelName = 'General Alerts',
   }) async {
+    if (kIsWeb) return;
     final androidDetails = AndroidNotificationDetails(
       channelId,
       channelName,

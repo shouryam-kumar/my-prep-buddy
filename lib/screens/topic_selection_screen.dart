@@ -136,7 +136,9 @@ class _TopicSelectionScreenState extends State<TopicSelectionScreen> {
 
     return Scaffold(
       backgroundColor: c.bg,
-      appBar: AppBar(
+      appBar: MediaQuery.of(context).size.width > 850 && isRoot
+          ? null
+          : AppBar(
         title: Text(
           title,
           style: Theme.of(context).textTheme.titleLarge?.copyWith(

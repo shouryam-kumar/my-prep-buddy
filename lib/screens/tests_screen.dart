@@ -22,7 +22,7 @@ class _TestsScreenState extends State<TestsScreen> {
 
     return Scaffold(
       backgroundColor: c.bg,
-      appBar: AppBar(
+      appBar: MediaQuery.of(context).size.width > 850 ? null : AppBar(
         title: Text(
           'Mock tests',
           style: Theme.of(context).textTheme.titleLarge?.copyWith(

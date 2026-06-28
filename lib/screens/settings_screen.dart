@@ -306,114 +306,119 @@ class _SettingsScreenState extends State<SettingsScreen> {
           onPressed: () => context.pop(),
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: Gap.pad, vertical: 16),
-        physics: const BouncingScrollPhysics(),
-        children: [
-          _buildSectionHeader('Appearance'),
-          
-          _buildSettingTile(
-            context,
-            'Dark Mode',
-            'Always use a dark theme',
-            trailing: Switch(
-              value: themeController.themeMode == ThemeMode.dark,
-              onChanged: (val) {
-                themeController.setThemeMode(val ? ThemeMode.dark : ThemeMode.light);
-              },
-              activeThumbColor: c.accent,
-            ),
-          ),
-          
-          _buildSettingTile(
-            context,
-            'Glassmorphism Effects',
-            'Blur effects on cards',
-            trailing: Switch(
-              value: _glassEffects,
-              onChanged: _toggleGlassEffects,
-              activeThumbColor: c.accent,
-            ),
-          ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 800),
+          child: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: Gap.pad, vertical: 16),
+            physics: const BouncingScrollPhysics(),
+            children: [
+              _buildSectionHeader('Appearance'),
+              
+              _buildSettingTile(
+                context,
+                'Dark Mode',
+                'Always use a dark theme',
+                trailing: Switch(
+                  value: themeController.themeMode == ThemeMode.dark,
+                  onChanged: (val) {
+                    themeController.setThemeMode(val ? ThemeMode.dark : ThemeMode.light);
+                  },
+                  activeThumbColor: c.accent,
+                ),
+              ),
+              
+              _buildSettingTile(
+                context,
+                'Glassmorphism Effects',
+                'Blur effects on cards',
+                trailing: Switch(
+                  value: _glassEffects,
+                  onChanged: _toggleGlassEffects,
+                  activeThumbColor: c.accent,
+                ),
+              ),
 
-          // 1. BRAND ACCENT COLOR PANEL
-          _buildSwatchPickerPanel(themeController),
-          const SizedBox(height: 12),
+              // 1. BRAND ACCENT COLOR PANEL
+              _buildSwatchPickerPanel(themeController),
+              const SizedBox(height: 12),
 
-          // 2. CARD CORNER CONFIGURATION
-          _buildCornerConfigurationPanel(themeController),
-          const SizedBox(height: 20),
+              // 2. CARD CORNER CONFIGURATION
+              _buildCornerConfigurationPanel(themeController),
+              const SizedBox(height: 20),
 
-          _buildSectionHeader('Study Preferences'),
-          _buildSettingTile(
-            context,
-            'Target Exam',
-            _profile?.targetExam ?? 'SSC CGL',
-            icon: Icons.edit_note_rounded,
-            onTap: _showTargetExamPicker,
-          ),
-          _buildSettingTile(
-            context,
-            'Daily Study Goal',
-            '${_profile?.studyHoursDaily ?? 2} Hours / Day',
-            icon: Icons.timer_rounded,
-            onTap: _showDailyStudyGoalPicker,
-          ),
-          const SizedBox(height: 20),
+              _buildSectionHeader('Study Preferences'),
+              _buildSettingTile(
+                context,
+                'Target Exam',
+                _profile?.targetExam ?? 'SSC CGL',
+                icon: Icons.edit_note_rounded,
+                onTap: _showTargetExamPicker,
+              ),
+              _buildSettingTile(
+                context,
+                'Daily Study Goal',
+                '${_profile?.studyHoursDaily ?? 2} Hours / Day',
+                icon: Icons.timer_rounded,
+                onTap: _showDailyStudyGoalPicker,
+              ),
+              const SizedBox(height: 20),
 
-          _buildSectionHeader('Notifications'),
-          _buildSettingTile(
-            context,
-            'Morning Reminders',
-            'Plan your day at 8:00 AM',
-            trailing: Switch(
-              value: _morningReminders,
-              onChanged: _toggleMorningReminders,
-              activeThumbColor: c.accent,
-            ),
-          ),
-          _buildSettingTile(
-            context,
-            'Mock Test Alerts',
-            'New mock tests release',
-            trailing: Switch(
-              value: _mockAlerts,
-              onChanged: _toggleMockAlerts,
-              activeThumbColor: c.accent,
-            ),
-          ),
-          const SizedBox(height: 32),
+              _buildSectionHeader('Notifications'),
+              _buildSettingTile(
+                context,
+                'Morning Reminders',
+                'Plan your day at 8:00 AM',
+                trailing: Switch(
+                  value: _morningReminders,
+                  onChanged: _toggleMorningReminders,
+                  activeThumbColor: c.accent,
+                ),
+              ),
+              _buildSettingTile(
+                context,
+                'Mock Test Alerts',
+                'New mock tests release',
+                trailing: Switch(
+                  value: _mockAlerts,
+                  onChanged: _toggleMockAlerts,
+                  activeThumbColor: c.accent,
+                ),
+              ),
+              const SizedBox(height: 32),
 
-          // Reset progress button
-          ElevatedButton(
-            onPressed: () => _handleResetProgress(c),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: c.warn.withValues(alpha: 0.08),
-              foregroundColor: c.warn,
-              side: BorderSide(color: c.warn.withValues(alpha: 0.4), width: 1.5),
-              minimumSize: const Size(double.infinity, 50),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
-              elevation: 0,
-            ),
-            child: const Text('Reset All Progress', style: TextStyle(fontWeight: FontWeight.w800)),
-          ),
-          const SizedBox(height: 14),
+              // Reset progress button
+              ElevatedButton(
+                onPressed: () => _handleResetProgress(c),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: c.warn.withValues(alpha: 0.08),
+                  foregroundColor: c.warn,
+                  side: BorderSide(color: c.warn.withValues(alpha: 0.4), width: 1.5),
+                  minimumSize: const Size(double.infinity, 50),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
+                  elevation: 0,
+                ),
+                child: const Text('Reset All Progress', style: TextStyle(fontWeight: FontWeight.w800)),
+              ),
+              const SizedBox(height: 14),
 
-          // Delete account button
-          ElevatedButton(
-            onPressed: () => _handleDeleteAccount(c),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.redAccent.withValues(alpha: 0.08),
-              foregroundColor: Colors.redAccent,
-              side: BorderSide(color: Colors.redAccent.withValues(alpha: 0.4), width: 1.5),
-              minimumSize: const Size(double.infinity, 50),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
-              elevation: 0,
-            ),
-            child: const Text('Delete Account', style: TextStyle(fontWeight: FontWeight.w800)),
+              // Delete account button
+              ElevatedButton(
+                onPressed: () => _handleDeleteAccount(c),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.redAccent.withValues(alpha: 0.08),
+                  foregroundColor: Colors.redAccent,
+                  side: BorderSide(color: Colors.redAccent.withValues(alpha: 0.4), width: 1.5),
+                  minimumSize: const Size(double.infinity, 50),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
+                  elevation: 0,
+                ),
+                child: const Text('Delete Account', style: TextStyle(fontWeight: FontWeight.w800)),
+              ),
+              const SizedBox(height: 48),
+            ],
           ),
-          const SizedBox(height: 48),
-        ],
+        ),
       ),
     );
   }
