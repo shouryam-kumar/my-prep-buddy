@@ -6,12 +6,14 @@ class FocusPreferences {
   final String preferredSound;
   final bool strictMode;
   final bool notificationsEnabled;
+  final List<String> blockedApps;
 
   const FocusPreferences({
     this.preferredDurationMinutes = 25,
     this.preferredSound = 'none',
     this.strictMode = false,
     this.notificationsEnabled = true,
+    this.blockedApps = const [],
   });
 
   factory FocusPreferences.fromJson(Map<String, dynamic> json) {
@@ -20,6 +22,7 @@ class FocusPreferences {
       preferredSound: json['preferred_sound'] ?? 'none',
       strictMode: json['strict_mode'] ?? false,
       notificationsEnabled: json['notifications_enabled'] ?? true,
+      blockedApps: List<String>.from(json['blocked_apps'] ?? []),
     );
   }
 
@@ -29,6 +32,7 @@ class FocusPreferences {
       'preferred_sound': preferredSound,
       'strict_mode': strictMode,
       'notifications_enabled': notificationsEnabled,
+      'blocked_apps': blockedApps,
     };
   }
 
@@ -37,12 +41,14 @@ class FocusPreferences {
     String? preferredSound,
     bool? strictMode,
     bool? notificationsEnabled,
+    List<String>? blockedApps,
   }) {
     return FocusPreferences(
       preferredDurationMinutes: preferredDurationMinutes ?? this.preferredDurationMinutes,
       preferredSound: preferredSound ?? this.preferredSound,
       strictMode: strictMode ?? this.strictMode,
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
+      blockedApps: blockedApps ?? this.blockedApps,
     );
   }
 }

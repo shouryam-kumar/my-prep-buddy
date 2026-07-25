@@ -3,11 +3,13 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/services.dart';
 import 'dart:convert';
 
 import '../models/focus_session.dart';
 import '../models/focus_event.dart';
 import '../models/focus_preferences.dart';
+import 'package:just_audio/just_audio.dart';
 
 /// Manages focus session lifecycle, preferences, analytics, and Supabase sync.
 ///
@@ -15,6 +17,8 @@ import '../models/focus_preferences.dart';
 /// changes (timer updates, urge events, etc.).
 class FocusService extends ChangeNotifier {
   final SupabaseClient _client = Supabase.instance.client;
+  final AudioPlayer _audioPlayer = AudioPlayer();
+  static const platform = MethodChannel('exam_prep_os/focus_channel');
 
   // ── Active session state ──────────────────────────────────────────────
   FocusSession? _activeSession;
@@ -136,6 +140,17 @@ class FocusService extends ChangeNotifier {
 
       // Start the timer
       _startTimer();
+      _playBackgroundAudio(sound);
+
+      if (_preferences.strictMode && _preferences.blockedApps.isNotEmpty) {
+        try {
+          await platform.invokeMethod('startStrictFocus', {
+            'blockedApps': _preferences.blockedApps,
+          });
+        } catch (e) {
+          debugPrint('FocusService: Error starting strict focus $e');
+        }
+      }
 
       notifyListeners();
       return _activeSession!.id;
@@ -166,6 +181,7 @@ class FocusService extends ChangeNotifier {
   Future<void> pauseSession() async {
     if (!hasActiveSession || _isPaused) return;
     _isPaused = true;
+    _audioPlayer.pause();
     await _logEvent(FocusEventType.sessionPaused);
     notifyListeners();
   }
@@ -174,6 +190,7 @@ class FocusService extends ChangeNotifier {
   Future<void> resumeSession() async {
     if (!hasActiveSession || !_isPaused) return;
     _isPaused = false;
+    _resumeBackgroundAudio();
     await _logEvent(FocusEventType.sessionResumed);
     notifyListeners();
   }
@@ -282,6 +299,13 @@ class FocusService extends ChangeNotifier {
     _distractionsResisted = 0;
     _isPaused = false;
     _isUrgeActive = false;
+    _audioPlayer.stop();
+
+    try {
+      platform.invokeMethod('stopStrictFocus');
+    } catch (e) {
+      debugPrint('FocusService: Error stopping strict focus $e');
+    }
   }
 
   // ── Urge / Distraction Handling ───────────────────────────────────────
@@ -291,6 +315,7 @@ class FocusService extends ChangeNotifier {
   Future<UrgeIntervention> triggerUrge() async {
     _isUrgeActive = true;
     _distractionAttempts++;
+    _audioPlayer.pause();
     await _logEvent(FocusEventType.urgeTriggered, metadata: {
       'elapsed_seconds': _elapsedSeconds,
       'attempt_number': _distractionAttempts,
@@ -305,6 +330,7 @@ class FocusService extends ChangeNotifier {
   Future<void> resistUrge() async {
     _isUrgeActive = false;
     _distractionsResisted++;
+    _resumeBackgroundAudio();
     await _logEvent(FocusEventType.urgeResisted);
     notifyListeners();
   }
@@ -325,6 +351,7 @@ class FocusService extends ChangeNotifier {
   Future<void> completeTwoMinuteChallenge() async {
     _isUrgeActive = false;
     _distractionsResisted++;
+    _resumeBackgroundAudio();
     await _logEvent(FocusEventType.twoMinuteChallengeCompleted);
     notifyListeners();
   }
@@ -610,6 +637,25 @@ class FocusService extends ChangeNotifier {
     return closest;
   }
 
+  // ── Audio Helpers ───────────────────────────────────────────────────────
+  
+  Future<void> _playBackgroundAudio(String sound) async {
+    if (sound == 'none') return;
+    try {
+      await _audioPlayer.setAsset('assets/audio/$sound.mp3');
+      await _audioPlayer.setLoopMode(LoopMode.one);
+      _audioPlayer.play();
+    } catch (e) {
+      debugPrint('FocusService: Error playing audio asset $sound: $e');
+    }
+  }
+
+  void _resumeBackgroundAudio() {
+    if (_activeSession != null && _activeSession!.backgroundSound != 'none') {
+      _audioPlayer.play();
+    }
+  }
+
   /// Returns the current focus level based on total focus XP.
   FocusLevel getFocusLevel() {
     return FocusLevel.forXp(_totalFocusXp);
@@ -679,6 +725,7 @@ class FocusService extends ChangeNotifier {
   @override
   void dispose() {
     _timer?.cancel();
+    _audioPlayer.dispose();
     super.dispose();
   }
 }

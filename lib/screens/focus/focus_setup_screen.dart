@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/services/focus_service.dart';
 import 'package:exam_prep_os/models/focus_preferences.dart';
+import 'focus_block_apps_sheet.dart';
 
 class FocusSetupScreen extends StatefulWidget {
   const FocusSetupScreen({super.key});
@@ -16,6 +18,7 @@ class _FocusSetupScreenState extends State<FocusSetupScreen> {
   final List<int> _presetDurations = [15, 25, 45, 60];
   int _selectedDuration = 25;
   String _selectedSoundId = FocusSounds.all.first.id;
+  bool _isStrictFocus = false;
   Map<String, dynamic>? _adaptiveSuggestion;
   Map<String, dynamic>? _todayStats;
   bool _isLoading = true;
@@ -50,6 +53,7 @@ class _FocusSetupScreenState extends State<FocusSetupScreen> {
       extra: {
         'duration': _selectedDuration,
         'sound': _selectedSoundId,
+        'strictMode': _isStrictFocus,
       },
     );
   }
@@ -78,11 +82,13 @@ class _FocusSetupScreenState extends State<FocusSetupScreen> {
                   if (_adaptiveSuggestion != null) _buildAdaptiveSuggestion(),
                   if (_adaptiveSuggestion != null) SizedBox(height: Gap.gap),
                   _buildDurationSelector(),
-                  SizedBox(height: Gap.pad),
+                  SizedBox(height: Gap.gap * 1.5),
                   _buildSoundSelector(),
-                  SizedBox(height: Gap.pad),
+                  SizedBox(height: Gap.gap * 1.5),
+                  _buildAdvancedOptions(),
+                  SizedBox(height: Gap.gap * 2),
                   if (_todayStats != null) _buildTodayStats(),
-                  SizedBox(height: Gap.pad * 2),
+                  SizedBox(height: Gap.gap * 2),
                   _buildStartButton(),
                   SizedBox(height: Gap.pad),
                 ]),
@@ -377,6 +383,130 @@ class _FocusSetupScreenState extends State<FocusSetupScreen> {
           },
         ),
       ],
+    );
+  }
+
+  Widget _buildAdvancedOptions() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Advanced Options',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: context.prep.ink,
+          ),
+        ),
+        SizedBox(height: Gap.gap),
+        Container(
+          padding: EdgeInsets.all(Gap.gap),
+          decoration: prepCard(context),
+          child: Column(
+            children: [
+              _buildStrictFocusToggle(),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStrictFocusToggle() {
+    final focusService = context.watch<FocusService>();
+    final prefs = focusService.preferences;
+    final platform = const MethodChannel('exam_prep_os/focus_channel');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Strict Mode (Android Only)',
+                    style: TextStyle(fontWeight: FontWeight.w600, color: context.prep.ink),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'Block distracting apps during sessions',
+                    style: TextStyle(fontSize: 13, color: context.prep.ink2),
+                  ),
+                ],
+              ),
+            ),
+            Switch(
+              value: prefs.strictMode,
+              activeColor: context.prep.accent,
+              onChanged: (val) async {
+                if (val) {
+                  // Check permission
+                  try {
+                    final hasPermission = await platform.invokeMethod<bool>('checkAccessibilityPermission') ?? false;
+                    if (!hasPermission) {
+                      _showAccessibilityDialog(platform);
+                      return;
+                    }
+                  } on PlatformException catch (e) {
+                    debugPrint("Failed to check permission: '${e.message}'.");
+                  }
+                }
+                focusService.updatePreferences(prefs.copyWith(strictMode: val));
+              },
+            ),
+          ],
+        ),
+        if (prefs.strictMode) ...[
+          SizedBox(height: Gap.gap),
+          Divider(color: context.prep.line),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.app_blocking, color: context.prep.ink2),
+            title: Text('Configure Blocked Apps', style: TextStyle(color: context.prep.ink)),
+            trailing: Icon(Icons.chevron_right, color: context.prep.ink2),
+            onTap: () {
+              showModalBottomSheet(
+                context: context,
+                isScrollControlled: true,
+                backgroundColor: Colors.transparent,
+                builder: (context) => FocusBlockAppsSheet(
+                  preferences: prefs,
+                  onSave: (blockedApps) {
+                    focusService.updatePreferences(prefs.copyWith(blockedApps: blockedApps));
+                  },
+                ),
+              );
+            },
+          )
+        ],
+      ],
+    );
+  }
+
+  void _showAccessibilityDialog(MethodChannel platform) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Permission Required'),
+        content: Text('Strict Mode requires Accessibility permissions to block apps from launching. Please enable it for Medha Focus Assistant in your device settings.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(context);
+              platform.invokeMethod('openAccessibilitySettings');
+            },
+            child: Text('Open Settings'),
+          ),
+        ],
+      ),
     );
   }
 
