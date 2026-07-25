@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:exam_prep_os/services/notification_service.dart';
+import 'package:exam_prep_os/services/focus_service.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 void main() async {
@@ -30,12 +31,16 @@ void main() async {
   await notificationService.initialize();
   notificationService.startNotificationSimulation(supabaseService);
 
+  final focusService = FocusService();
+  await focusService.init();
+
   runApp(
     MultiProvider(
       providers: [
         Provider<SupabaseService>.value(value: supabaseService),
         ChangeNotifierProvider<ThemeController>(create: (_) => ThemeController()),
         ChangeNotifierProvider<NotificationService>.value(value: notificationService),
+        ChangeNotifierProvider<FocusService>.value(value: focusService),
       ],
       child: const ExamPrepApp(),
     ),

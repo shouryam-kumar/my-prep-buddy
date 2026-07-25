@@ -241,6 +241,78 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 24),
 
+              // Focus Quick Action Card
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Gap.pad),
+                child: GestureDetector(
+                  onTap: () => context.push('/focus/setup'),
+                  child: Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: prepCard(context, radius: R.card).copyWith(
+                      gradient: LinearGradient(
+                        colors: [
+                          const Color(0xFF7C3AED).withOpacity(0.08),
+                          const Color(0xFF7C3AED).withOpacity(0.02),
+                        ],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      border: Border.all(color: const Color(0xFF7C3AED).withOpacity(0.2), width: 1),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF7C3AED).withOpacity(0.15),
+                            borderRadius: BorderRadius.circular(R.sm),
+                          ),
+                          child: const Icon(Icons.psychology_rounded, color: Color(0xFF7C3AED), size: 24),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Medha Focus',
+                                style: TextStyle(
+                                  color: c.ink,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.1,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                'Build deep focus, one session at a time',
+                                style: TextStyle(color: c.ink2, fontSize: 13, fontWeight: FontWeight.w500),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF7C3AED),
+                            borderRadius: BorderRadius.circular(R.pill),
+                          ),
+                          child: const Text(
+                            'Start',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
+
               // Today's Focus Section
               _buildSectionHeader(context, "Today's focus"),
               Padding(

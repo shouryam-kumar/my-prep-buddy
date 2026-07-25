@@ -1,0 +1,450 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+import 'package:exam_prep_os/theme/app_theme.dart';
+import 'package:exam_prep_os/services/focus_service.dart';
+import 'package:exam_prep_os/models/focus_preferences.dart';
+
+class FocusSetupScreen extends StatefulWidget {
+  const FocusSetupScreen({super.key});
+
+  @override
+  State<FocusSetupScreen> createState() => _FocusSetupScreenState();
+}
+
+class _FocusSetupScreenState extends State<FocusSetupScreen> {
+  final List<int> _presetDurations = [15, 25, 45, 60];
+  int _selectedDuration = 25;
+  String _selectedSoundId = FocusSounds.all.first.id;
+  Map<String, dynamic>? _adaptiveSuggestion;
+  Map<String, dynamic>? _todayStats;
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
+
+  Future<void> _loadData() async {
+    final focusService = context.read<FocusService>();
+    final suggestion = await focusService.getAdaptiveSuggestion();
+    final stats = await focusService.getTodayStats();
+    
+    final prefs = focusService.preferences;
+    
+    if (mounted) {
+      setState(() {
+        _adaptiveSuggestion = suggestion;
+        _todayStats = stats;
+        _selectedDuration = prefs.preferredDurationMinutes;
+        _selectedSoundId = prefs.preferredSound;
+        _isLoading = false;
+      });
+    }
+  }
+
+  void _startFocusSession() {
+    context.push(
+      '/focus/active',
+      extra: {
+        'duration': _selectedDuration,
+        'sound': _selectedSoundId,
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isLoading) {
+      return Scaffold(
+        backgroundColor: context.prep.bg,
+        body: Center(child: CircularProgressIndicator(color: context.prep.accent)),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: context.prep.bg,
+      body: SafeArea(
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: _buildHeader(context),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.symmetric(horizontal: Gap.pad, vertical: Gap.gap),
+              sliver: SliverList(
+                delegate: SliverChildListDelegate([
+                  if (_adaptiveSuggestion != null) _buildAdaptiveSuggestion(),
+                  if (_adaptiveSuggestion != null) SizedBox(height: Gap.gap),
+                  _buildDurationSelector(),
+                  SizedBox(height: Gap.pad),
+                  _buildSoundSelector(),
+                  SizedBox(height: Gap.pad),
+                  if (_todayStats != null) _buildTodayStats(),
+                  SizedBox(height: Gap.pad * 2),
+                  _buildStartButton(),
+                  SizedBox(height: Gap.pad),
+                ]),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.all(Gap.pad),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            context.prep.accent.withOpacity(0.15),
+            context.prep.bg,
+          ],
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              IconButton(
+                icon: Icon(Icons.arrow_back, color: context.prep.ink),
+                onPressed: () => context.pop(),
+                padding: EdgeInsets.zero,
+                alignment: Alignment.centerLeft,
+              ),
+            ],
+          ),
+          SizedBox(height: Gap.gap),
+          Text(
+            'Focus Session',
+            style: TextStyle(
+              fontSize: 32,
+              fontWeight: FontWeight.w700,
+              color: context.prep.ink,
+              letterSpacing: -0.5,
+            ),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Set your mind up for success',
+            style: TextStyle(
+              fontSize: 16,
+              color: context.prep.ink2,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAdaptiveSuggestion() {
+    return Container(
+      padding: EdgeInsets.all(Gap.gap),
+      decoration: prepCard(context).copyWith(
+        border: Border.all(color: context.prep.accent.withOpacity(0.3)),
+        color: context.prep.surface.withOpacity(0.8),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: context.prep.accent.withOpacity(0.1),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(Icons.auto_awesome, color: context.prep.accent, size: 24),
+          ),
+          SizedBox(width: Gap.gap),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'AI Suggestion',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: context.prep.accent,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  'Your best focus window is now. Try ${_adaptiveSuggestion!['suggestedDuration']} minutes for ${_adaptiveSuggestion!['session_type'] ?? 'Deep Work'}.',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: context.prep.ink,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDurationSelector() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Duration (minutes)',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: context.prep.ink,
+          ),
+        ),
+        SizedBox(height: Gap.gap),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              ..._presetDurations.map((duration) => Padding(
+                padding: EdgeInsets.only(right: 12),
+                child: ChoiceChip(
+                  label: Text('$duration'),
+                  labelStyle: TextStyle(
+                    color: _selectedDuration == duration ? Colors.white : context.prep.ink,
+                    fontWeight: _selectedDuration == duration ? FontWeight.w600 : FontWeight.normal,
+                  ),
+                  selected: _selectedDuration == duration,
+                  onSelected: (selected) {
+                    if (selected) {
+                      setState(() => _selectedDuration = duration);
+                    }
+                  },
+                  backgroundColor: context.prep.surface,
+                  selectedColor: context.prep.accent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(R.pill),
+                  ),
+                  side: BorderSide(
+                    color: _selectedDuration == duration ? context.prep.accent : context.prep.line,
+                  ),
+                ),
+              )),
+              ActionChip(
+                label: Text('Custom'),
+                labelStyle: TextStyle(color: context.prep.ink),
+                backgroundColor: context.prep.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(R.pill),
+                ),
+                side: BorderSide(color: context.prep.line),
+                onPressed: _showCustomDurationDialog,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _showCustomDurationDialog() async {
+    int tempDuration = _selectedDuration;
+    await showDialog(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              backgroundColor: context.prep.surface,
+              title: Text('Custom Duration', style: TextStyle(color: context.prep.ink)),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '$tempDuration minutes',
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w600,
+                      color: context.prep.accent,
+                    ),
+                  ),
+                  Slider(
+                    value: tempDuration.toDouble(),
+                    min: 5,
+                    max: 120,
+                    divisions: 23,
+                    activeColor: context.prep.accent,
+                    inactiveColor: context.prep.line,
+                    onChanged: (value) {
+                      setDialogState(() {
+                        tempDuration = value.toInt();
+                      });
+                    },
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text('Cancel', style: TextStyle(color: context.prep.ink2)),
+                ),
+                TextButton(
+                  onPressed: () {
+                    setState(() => _selectedDuration = tempDuration);
+                    Navigator.pop(context);
+                  },
+                  child: Text('Apply', style: TextStyle(color: context.prep.accent)),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildSoundSelector() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Background Sound',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: context.prep.ink,
+          ),
+        ),
+        SizedBox(height: Gap.gap),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: Gap.gap,
+            mainAxisSpacing: Gap.gap,
+            childAspectRatio: 2.5,
+          ),
+          itemCount: FocusSounds.all.length,
+          itemBuilder: (context, index) {
+            final sound = FocusSounds.all[index];
+            final isSelected = _selectedSoundId == sound.id;
+            
+            return GestureDetector(
+              onTap: () {
+                setState(() => _selectedSoundId = sound.id);
+              },
+              child: AnimatedContainer(
+                duration: Duration(milliseconds: 200),
+                decoration: BoxDecoration(
+                  color: isSelected ? context.prep.accent.withOpacity(0.05) : context.prep.surface,
+                  borderRadius: BorderRadius.circular(R.sm),
+                  border: Border.all(
+                    color: isSelected ? context.prep.accent : context.prep.line,
+                    width: isSelected ? 2 : 1,
+                  ),
+                  boxShadow: isSelected ? [
+                    BoxShadow(
+                      color: context.prep.accent.withOpacity(0.1),
+                      blurRadius: 8,
+                      offset: Offset(0, 4),
+                    )
+                  ] : [],
+                ),
+                padding: EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  children: [
+                    Text(
+                      sound.icon,
+                      style: TextStyle(fontSize: 20),
+                    ),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        sound.label,
+                        style: TextStyle(
+                          color: isSelected ? context.prep.accent : context.prep.ink,
+                          fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTodayStats() {
+    return Container(
+      padding: EdgeInsets.all(Gap.gap),
+      decoration: prepCard(context),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        children: [
+          _buildStatItem('Sessions', '${_todayStats!['sessionsCompleted'] ?? 0}'),
+          Container(height: 40, width: 1, color: context.prep.line),
+          _buildStatItem('Focus Time', '${_todayStats!['totalMinutes'] ?? 0} min'),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatItem(String label, String value) {
+    return Column(
+      children: [
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w700,
+            color: context.prep.ink,
+          ),
+        ),
+        SizedBox(height: 4),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            color: context.prep.ink2,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStartButton() {
+    return FilledButton(
+      onPressed: _startFocusSession,
+      style: FilledButton.styleFrom(
+        backgroundColor: context.prep.accent,
+        foregroundColor: Colors.white,
+        padding: EdgeInsets.symmetric(vertical: 20),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(R.btn),
+        ),
+        elevation: 0,
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            'Start Focus Session',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.5,
+            ),
+          ),
+          SizedBox(width: 8),
+          Icon(Icons.arrow_forward_rounded, size: 20),
+        ],
+      ),
+    );
+  }
+}
