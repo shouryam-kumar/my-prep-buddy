@@ -47,6 +47,8 @@ class _FocusActiveScreenState extends State<FocusActiveScreen> with SingleTicker
 
   Future<void> _startSession() async {
     final focusService = context.read<FocusService>();
+    if (focusService.hasActiveSession) return; // Already running, just attaching UI
+    
     final int duration = widget.config['duration'] as int;
     final String sound = widget.config['sound'] as String;
     
@@ -151,19 +153,31 @@ class _FocusActiveScreenState extends State<FocusActiveScreen> with SingleTicker
 
                 return Column(
                   children: [
-                    const SizedBox(height: Gap.gap),
-                    // Current Time
-                    Text(
-                      _currentTime,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: context.prep.ink2,
-                        letterSpacing: 1.0,
+                    Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      // Minimize button
+                      IconButton(
+                        icon: Icon(Icons.keyboard_arrow_down_rounded, color: context.prep.ink2, size: 32),
+                        onPressed: () => context.pop(),
+                        tooltip: 'Minimize to background',
                       ),
-                    ),
-                    
-                    const Spacer(flex: 1),
+                      Text(
+                        _currentTime,
+                        style: TextStyle(
+                          color: context.prep.ink2,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 1.5,
+                        ),
+                      ),
+                      const SizedBox(width: 48), // Balance for centering
+                    ],
+                  ),
+                ),
+                const Spacer(flex: 1),
                     
                     // Timer Ring
                     Center(

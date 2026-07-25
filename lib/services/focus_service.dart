@@ -20,6 +20,19 @@ class FocusService extends ChangeNotifier {
   final AudioPlayer _audioPlayer = AudioPlayer();
   static const platform = MethodChannel('exam_prep_os/focus_channel');
 
+  VoidCallback? onAppBlockedCallback;
+
+  FocusService() {
+    platform.setMethodCallHandler((call) async {
+      if (call.method == 'onAppBlocked') {
+        if (hasActiveSession && !isPaused) {
+          pauseSession();
+          onAppBlockedCallback?.call();
+        }
+      }
+    });
+  }
+
   // ── Active session state ──────────────────────────────────────────────
   FocusSession? _activeSession;
   Timer? _timer;

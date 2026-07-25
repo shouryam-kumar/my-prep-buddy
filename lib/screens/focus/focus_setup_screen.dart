@@ -47,15 +47,19 @@ class _FocusSetupScreenState extends State<FocusSetupScreen> {
     }
   }
 
-  void _startFocusSession() {
-    context.push(
-      '/focus/active',
-      extra: {
-        'duration': _selectedDuration,
-        'sound': _selectedSoundId,
-        'strictMode': _isStrictFocus,
-      },
+  Future<void> _startFocusSession() async {
+    final focusService = context.read<FocusService>();
+    
+    // Start session globally
+    await focusService.startSession(
+      durationMinutes: _selectedDuration,
+      sound: _selectedSoundId,
     );
+
+    if (mounted) {
+      // Drop user directly at the dashboard with the mini-bar running
+      context.go('/home');
+    }
   }
 
   @override

@@ -39,6 +39,24 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+        
+        handleIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        this.intent = intent
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        val blockedApp = intent?.getStringExtra("blocked_app")
+        if (blockedApp != null) {
+            intent.removeExtra("blocked_app")
+            flutterEngine?.dartExecutor?.binaryMessenger?.let { messenger ->
+                MethodChannel(messenger, CHANNEL).invokeMethod("onAppBlocked", blockedApp)
+            }
+        }
     }
 
     private fun isAccessibilityServiceEnabled(context: Context): Boolean {

@@ -109,8 +109,7 @@ class _AuthScreenState extends State<AuthScreen> {
         context.go('/profile-setup');
       }
     } catch (e) {
-      // Fallback: If anonymous sign-in is disabled in Supabase dashboard,
-      // attempt logging in with a default demo account.
+      // Fallback: Try logging into demo account, if it doesn't exist, create it!
       try {
         final authService = context.read<SupabaseService>();
         await authService.signIn(email: 'demo@prepbuddy.com', password: 'password123');
@@ -118,13 +117,21 @@ class _AuthScreenState extends State<AuthScreen> {
           context.go('/home');
         }
       } catch (e2) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Guest login failed: Supabase anonymous auth is disabled and demo account not found.'),
-              backgroundColor: const Color(0xFFEF4444),
-            ),
-          );
+        try {
+          final authService = context.read<SupabaseService>();
+          await authService.signUp(email: 'demo@prepbuddy.com', password: 'password123');
+          if (mounted) {
+            context.go('/profile-setup');
+          }
+        } catch (e3) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Guest login failed. Please use Email Sign Up.'),
+                backgroundColor: const Color(0xFFEF4444),
+              ),
+            );
+          }
         }
       }
     } finally {
@@ -891,26 +898,101 @@ class _AuthScreenState extends State<AuthScreen> {
                     style: TextStyle(color: c.ink2, fontSize: 13.5),
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 28),
-                  
-                  // Text Fields
-                  _buildDesktopTextField('Email Address', _emailController, Icons.email_outlined, c, hint: 'you@email.com'),
-                  const SizedBox(height: 16),
-                  _buildDesktopTextField('Password', _passwordController, Icons.lock_outline, c, isPassword: true, hint: '••••••••'),
-                  
-                  const SizedBox(height: 28),
-                  
-                  // Login CTA
-                  FilledButton(
-                    onPressed: _isLoading ? null : _handleEmailAuth,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(double.infinity, 50),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  // Segment Mode Selector
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: c.surface.withValues(alpha: 0.5),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: c.line),
                     ),
-                    child: _isLoading
-                        ? const CircularProgressIndicator(color: Colors.white)
-                        : Text(_isSignUp ? 'Sign Up' : 'Log in'),
+                    child: Row(
+                      children: [
+                        _buildModeSelector('Mobile SMS OTP', _usePhoneAuth, () {
+                          setState(() {
+                            _usePhoneAuth = true;
+                          });
+                        }),
+                        _buildModeSelector('Email & Pass', !_usePhoneAuth, () {
+                          setState(() {
+                            _usePhoneAuth = false;
+                          });
+                        }),
+                      ],
+                    ),
                   ),
+                  const SizedBox(height: 24),
+                  
+                  if (_usePhoneAuth) ...[
+                    if (!_otpSent) ...[
+                      _buildDesktopTextField('Mobile Number', _phoneController, Icons.phone_android_outlined, c, hint: 'Enter 10-digit number', prefixText: '+91 '),
+                      const SizedBox(height: 28),
+                      FilledButton(
+                        onPressed: _isLoading ? null : _sendOtp,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(double.infinity, 50),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        child: _isLoading ? const CircularProgressIndicator(color: Colors.white) : const Text('Send Verification OTP'),
+                      ),
+                    ] else ...[
+                      Row(
+                        children: [
+                          IconButton(
+                            icon: Icon(Icons.arrow_back, color: c.ink2, size: 18),
+                            onPressed: () {
+                              setState(() {
+                                _otpSent = false;
+                                for (var c in _pinControllers) c.clear();
+                              });
+                            },
+                          ),
+                          Text('Edit mobile number', style: TextStyle(color: c.ink2, fontSize: 13)),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text('We sent a 6-digit OTP code to +91 ${_phoneController.text.trim()}', style: TextStyle(color: c.ink2, fontSize: 13)),
+                      const SizedBox(height: 20),
+                      _buildPinGrid(),
+                      const SizedBox(height: 16),
+                      Center(
+                        child: _countdownSeconds > 0
+                            ? Text('Resend OTP in ${_countdownSeconds}s', style: TextStyle(color: c.ink2, fontSize: 12))
+                            : TextButton(
+                                onPressed: _sendOtp,
+                                child: Text('Resend OTP Code', style: TextStyle(color: c.accent, fontSize: 12)),
+                              ),
+                      ),
+                      const SizedBox(height: 20),
+                      FilledButton(
+                        onPressed: _isLoading ? null : _handlePhoneAuthVerification,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(double.infinity, 50),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        child: _isLoading ? const CircularProgressIndicator(color: Colors.white) : const Text('Verify & Enter Dashboard'),
+                      ),
+                    ]
+                  ] else ...[
+                    // Text Fields
+                    _buildDesktopTextField('Email Address', _emailController, Icons.email_outlined, c, hint: 'you@email.com'),
+                    const SizedBox(height: 16),
+                    _buildDesktopTextField('Password', _passwordController, Icons.lock_outline, c, isPassword: true, hint: '••••••••'),
+                    
+                    const SizedBox(height: 28),
+                    
+                    // Login CTA
+                    FilledButton(
+                      onPressed: _isLoading ? null : _handleEmailAuth,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(double.infinity, 50),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      child: _isLoading
+                          ? const CircularProgressIndicator(color: Colors.white)
+                          : Text(_isSignUp ? 'Sign Up' : 'Log in'),
+                    ),
+                  ],
                   
                   const SizedBox(height: 12),
                   
@@ -959,7 +1041,7 @@ class _AuthScreenState extends State<AuthScreen> {
     );
   }
 
-  Widget _buildDesktopTextField(String label, TextEditingController controller, IconData icon, PrepColors c, {bool isPassword = false, required String hint}) {
+  Widget _buildDesktopTextField(String label, TextEditingController controller, IconData icon, PrepColors c, {bool isPassword = false, required String hint, String? prefixText}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -989,6 +1071,8 @@ class _AuthScreenState extends State<AuthScreen> {
                   decoration: InputDecoration(
                     hintText: hint,
                     hintStyle: TextStyle(color: c.ink3, fontSize: 14),
+                    prefixText: prefixText,
+                    prefixStyle: TextStyle(color: c.ink, fontSize: 14, fontWeight: FontWeight.bold),
                     border: InputBorder.none,
                     isDense: true,
                   ),

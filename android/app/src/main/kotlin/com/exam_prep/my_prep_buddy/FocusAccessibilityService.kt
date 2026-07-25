@@ -26,6 +26,7 @@ class FocusAccessibilityService : AccessibilityService() {
                 if (intent != null) {
                     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    intent.putExtra("blocked_app", packageName)
                     startActivity(intent)
                 }
             }

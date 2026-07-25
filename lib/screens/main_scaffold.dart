@@ -7,6 +7,9 @@ import 'package:exam_prep_os/models/profile.dart';
 import 'package:provider/provider.dart';
 
 import 'package:exam_prep_os/services/notification_service.dart';
+import 'package:exam_prep_os/widgets/focus_mini_bar.dart';
+import 'package:exam_prep_os/services/focus_service.dart';
+import 'package:exam_prep_os/screens/focus/focus_urge_overlay.dart';
 
 class MainScaffold extends StatefulWidget {
   const MainScaffold({
@@ -20,14 +23,46 @@ class MainScaffold extends StatefulWidget {
   State<MainScaffold> createState() => _MainScaffoldState();
 }
 
-class _MainScaffoldState extends State<MainScaffold> {
+class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver {
   Profile? _profile;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _logSessionStart();
     _loadProfile();
+    
+    // Register the blocked app callback
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final focusService = context.read<FocusService>();
+      focusService.onAppBlockedCallback = () async {
+        final intervention = await focusService.triggerUrge();
+        if (!mounted) return;
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => FocusUrgeOverlay(
+            interventionType: intervention,
+            focusService: focusService,
+          ),
+        );
+      };
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // We no longer automatically pause the session just because the app goes to background.
+    // The user can go to the home screen or non-forbidden apps without penalty.
+    // Penalties are handled natively by the AccessibilityService which will ping back via MethodChannel.
   }
 
   void _logSessionStart() {
@@ -106,8 +141,21 @@ class _MainScaffoldState extends State<MainScaffold> {
           // --- DESKTOP SIDEBAR + TOPBAR LAYOUT ---
           return Scaffold(
             backgroundColor: c.bg,
-            body: Row(
-              children: [
+            body: PopScope(
+              canPop: false,
+              onPopInvoked: (didPop) async {
+                if (didPop) return;
+                final shouldPop = await _onWillPop(context);
+                if (shouldPop && context.mounted) {
+                  // Actually pop
+                }
+              },
+              child: Column(
+                children: [
+                  const FocusMiniBar(),
+                  Expanded(
+                    child: Row(
+                      children: [
                 // 1. Sidebar Left
                 Container(
                   width: 260,
@@ -404,24 +452,51 @@ class _MainScaffoldState extends State<MainScaffold> {
                 ),
               ],
             ),
-          );
+          ),
+        ],
+      ),
+    ),
+  );
         } else {
           // --- MOBILE DOCKED BOTTOM NAV LAYOUT ---
           return Scaffold(
-            body: Stack(
-              children: [
-                widget.navigationShell,
-                AnimatedPositioned(
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeOutBack,
-                  top: activeNotif != null ? MediaQuery.of(context).padding.top + 10 : -100,
-                  left: 16,
+            backgroundColor: c.bg,
+            body: PopScope(
+              canPop: false,
+              onPopInvoked: (didPop) async {
+                if (didPop) return;
+                final shouldPop = await _onWillPop(context);
+                if (shouldPop && context.mounted) {
+                  // Can't manually pop easily with go_router without knowing where we are,
+                  // but usually they just close the app from the system back button.
+                }
+              },
+              child: SafeArea(
+                bottom: false,
+                maintainBottomViewPadding: true,
+                child: Column(
+                  children: [
+                    const FocusMiniBar(),
+                    Expanded(
+                      child: Stack(
+                        children: [
+                          widget.navigationShell,
+                          AnimatedPositioned(
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.easeOutBack,
+                            top: activeNotif != null ? MediaQuery.of(context).padding.top + 10 : -100,
+                            left: 16,
                   right: 16,
-                  child: activeNotif != null
-                      ? _buildInAppNotificationBanner(context, activeNotif, notifService)
-                      : const SizedBox.shrink(),
+                            child: activeNotif != null
+                                ? _buildInAppNotificationBanner(context, activeNotif, notifService)
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
             bottomNavigationBar: SafeArea(
               bottom: true,
@@ -464,6 +539,35 @@ class _MainScaffoldState extends State<MainScaffold> {
         }
       },
     );
+  }
+
+  Future<bool> _onWillPop(BuildContext context) async {
+    final focusService = context.read<FocusService>();
+    if (focusService.hasActiveSession) {
+      final confirm = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          backgroundColor: context.prep.surface,
+          title: Text('Exit App?', style: TextStyle(color: context.prep.ink)),
+          content: Text('You have an active focus session. Exiting the app will end it and you will lose your progress.', style: TextStyle(color: context.prep.ink2)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text('Cancel', style: TextStyle(color: context.prep.ink3)),
+            ),
+            TextButton(
+              onPressed: () {
+                focusService.succumbToUrge(); // End session
+                Navigator.pop(context, true);
+              },
+              child: Text('End Session & Exit', style: TextStyle(color: context.prep.warn)),
+            ),
+          ],
+        ),
+      );
+      return confirm ?? false;
+    }
+    return true;
   }
 
   Widget _buildDesktopNavItem(int index, IconData icon, IconData selectedIcon, String label) {
