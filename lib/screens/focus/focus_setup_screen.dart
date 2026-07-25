@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/services/focus_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:exam_prep_os/models/focus_preferences.dart';
 import 'focus_block_apps_sheet.dart';
 
@@ -88,8 +89,10 @@ class _FocusSetupScreenState extends State<FocusSetupScreen> {
                   _buildDurationSelector(),
                   SizedBox(height: Gap.gap * 1.5),
                   _buildSoundSelector(),
-                  SizedBox(height: Gap.gap * 1.5),
-                  _buildAdvancedOptions(),
+                  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) ...[
+                    SizedBox(height: Gap.gap * 1.5),
+                    _buildAdvancedOptions(),
+                  ],
                   SizedBox(height: Gap.gap * 2),
                   if (_todayStats != null) _buildTodayStats(),
                   SizedBox(height: Gap.gap * 2),

@@ -5,6 +5,7 @@ import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:exam_prep_os/models/profile.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter/foundation.dart';
 
 import 'package:exam_prep_os/services/notification_service.dart';
 import 'package:exam_prep_os/widgets/focus_mini_bar.dart';
@@ -60,9 +61,26 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // We no longer automatically pause the session just because the app goes to background.
-    // The user can go to the home screen or non-forbidden apps without penalty.
-    // Penalties are handled natively by the AccessibilityService which will ping back via MethodChannel.
+    if (kIsWeb) {
+      if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+        final focusService = context.read<FocusService>();
+        if (focusService.hasActiveSession && !focusService.isPaused) {
+          focusService.pauseSession();
+          WidgetsBinding.instance.addPostFrameCallback((_) async {
+            final intervention = await focusService.triggerUrge();
+            if (!mounted) return;
+            showDialog(
+              context: context,
+              barrierDismissible: false,
+              builder: (context) => FocusUrgeOverlay(
+                interventionType: intervention,
+                focusService: focusService,
+              ),
+            );
+          });
+        }
+      }
+    }
   }
 
   void _logSessionStart() {
