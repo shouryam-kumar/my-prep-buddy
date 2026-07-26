@@ -28,7 +28,7 @@ class MainScaffold extends StatefulWidget {
 
 class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver {
   Profile? _profile;
-  final AudioPlayer _warningPlayer = AudioPlayer();
+  AudioPlayer? _warningPlayer;
 
   @override
   void initState() {
@@ -37,8 +37,16 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
     _logSessionStart();
     _loadProfile();
     
-    // Preload the warning sound
-    _warningPlayer.setAsset('assets/audio/warning_beep.wav');
+    // Preload the warning sound safely
+    try {
+      _warningPlayer = AudioPlayer();
+      _warningPlayer!.setAsset('assets/audio/warning_beep.wav').catchError((e) {
+        debugPrint('Audio preload error: $e');
+        return null;
+      });
+    } catch (e) {
+      debugPrint('Audio initialization error: $e');
+    }
 
     // Register the blocked app callback
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -61,7 +69,7 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
 
   @override
   void dispose() {
-    _warningPlayer.dispose();
+    _warningPlayer?.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -80,8 +88,8 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
               primaryColor: 0xFFFF0000,
             ),
           );
-          _warningPlayer.seek(Duration.zero);
-          _warningPlayer.play();
+          _warningPlayer?.seek(Duration.zero);
+          _warningPlayer?.play();
           
           focusService.pauseSession();
           WidgetsBinding.instance.addPostFrameCallback((_) async {
