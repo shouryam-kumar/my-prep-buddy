@@ -5,15 +5,24 @@ window.addEventListener("message", (event) => {
   // We only accept messages from ourselves
   if (event.source !== window) return;
 
-  if (event.data && event.data.type === "MEDHA_FOCUS_START") {
+  let data = event.data;
+  if (typeof data === 'string') {
+    try {
+      data = JSON.parse(data);
+    } catch (e) {
+      return; // Ignore non-JSON strings
+    }
+  }
+
+  if (data && data.type === "MEDHA_FOCUS_START") {
     console.log("[Medha Extension] Intercepted Focus Start event!");
     chrome.runtime.sendMessage({
       type: "START_SESSION",
-      duration: event.data.duration
+      duration: data.duration
     });
   }
 
-  if (event.data && event.data.type === "MEDHA_FOCUS_END") {
+  if (data && data.type === "MEDHA_FOCUS_END") {
     console.log("[Medha Extension] Intercepted Focus End event!");
     chrome.runtime.sendMessage({
       type: "END_SESSION"

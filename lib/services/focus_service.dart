@@ -169,10 +169,10 @@ class FocusService extends ChangeNotifier {
       // Broadcast start event to Chrome extension if on web
       if (kIsWeb) {
         try {
-          html.window.postMessage({
+          html.window.postMessage(json.encode({
             'type': 'MEDHA_FOCUS_START',
             'duration': durationMinutes,
-          }, '*');
+          }), '*');
         } catch (e) {
           debugPrint('FocusService: Error posting message to extension: $e');
         }
@@ -336,9 +336,9 @@ class FocusService extends ChangeNotifier {
     // Broadcast end event to Chrome extension if on web
     if (kIsWeb) {
       try {
-        html.window.postMessage({
+        html.window.postMessage(json.encode({
           'type': 'MEDHA_FOCUS_END',
-        }, '*');
+        }), '*');
       } catch (e) {
         debugPrint('FocusService: Error posting message to extension: $e');
       }
