@@ -26,7 +26,7 @@ async function startFocusSession() {
   });
 
   // Remove existing rules first, then add them
-  await chrome.declarativeNetRequest.updateDynamicRules({
+  await chrome.declarativeNetRequest.updateSessionRules({
     removeRuleIds: rules.map(r => r.id),
     addRules: rules
   });
@@ -37,10 +37,25 @@ async function endFocusSession() {
   
   const ruleIds = DEFAULT_BLOCKED_SITES.map((_, index) => index + 1);
   
-  await chrome.declarativeNetRequest.updateDynamicRules({
+  await chrome.declarativeNetRequest.updateSessionRules({
     removeRuleIds: ruleIds
   });
 }
+
+let activePorts = [];
+
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name === "medha_session") {
+    activePorts.push(port);
+    port.onDisconnect.addListener(() => {
+      activePorts = activePorts.filter(p => p !== port);
+      if (activePorts.length === 0) {
+        console.log("[Medha Background] All Medha tabs closed, clearing rules.");
+        endFocusSession();
+      }
+    });
+  }
+});
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === "START_SESSION") {
