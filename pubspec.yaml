@@ -48,7 +48,6 @@ dependencies:
   http: ^1.6.0
   just_audio: ^0.10.6
   installed_apps: ^2.1.1
-  universal_html: ^2.3.0
 
 dev_dependencies:
   flutter_test:

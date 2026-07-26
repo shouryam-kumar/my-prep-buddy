@@ -10,7 +10,7 @@ import '../models/focus_session.dart';
 import '../models/focus_event.dart';
 import '../models/focus_preferences.dart';
 import 'package:just_audio/just_audio.dart';
-import 'package:universal_html/html.dart' as html;
+import '../utils/web_messaging.dart';
 
 /// Manages focus session lifecycle, preferences, analytics, and Supabase sync.
 ///
@@ -169,10 +169,7 @@ class FocusService extends ChangeNotifier {
       // Broadcast start event to Chrome extension if on web
       if (kIsWeb) {
         try {
-          html.window.postMessage(json.encode({
-            'type': 'MEDHA_FOCUS_START',
-            'duration': durationMinutes,
-          }), '*');
+          broadcastFocusEvent('MEDHA_FOCUS_START', duration: durationMinutes);
         } catch (e) {
           debugPrint('FocusService: Error posting message to extension: $e');
         }
@@ -336,9 +333,7 @@ class FocusService extends ChangeNotifier {
     // Broadcast end event to Chrome extension if on web
     if (kIsWeb) {
       try {
-        html.window.postMessage(json.encode({
-          'type': 'MEDHA_FOCUS_END',
-        }), '*');
+        broadcastFocusEvent('MEDHA_FOCUS_END');
       } catch (e) {
         debugPrint('FocusService: Error posting message to extension: $e');
       }
