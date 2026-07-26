@@ -40,6 +40,11 @@ async function endFocusSession() {
   await chrome.declarativeNetRequest.updateSessionRules({
     removeRuleIds: ruleIds
   });
+  
+  // Clean up any old dynamic rules that might be stuck from previous versions
+  await chrome.declarativeNetRequest.updateDynamicRules({
+    removeRuleIds: ruleIds
+  });
 }
 
 let activePorts = [];
