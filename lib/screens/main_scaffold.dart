@@ -7,6 +7,7 @@ import 'package:exam_prep_os/models/profile.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:just_audio/just_audio.dart';
 
 import 'package:exam_prep_os/services/notification_service.dart';
 import 'package:exam_prep_os/widgets/focus_mini_bar.dart';
@@ -27,6 +28,7 @@ class MainScaffold extends StatefulWidget {
 
 class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver {
   Profile? _profile;
+  final AudioPlayer _warningPlayer = AudioPlayer();
 
   @override
   void initState() {
@@ -35,6 +37,9 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
     _logSessionStart();
     _loadProfile();
     
+    // Preload the warning sound
+    _warningPlayer.setAsset('assets/audio/warning_beep.wav');
+
     // Register the blocked app callback
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -56,6 +61,7 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
 
   @override
   void dispose() {
+    _warningPlayer.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -74,7 +80,8 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
               primaryColor: 0xFFFF0000,
             ),
           );
-          SystemSound.play(SystemSoundType.alert);
+          _warningPlayer.seek(Duration.zero);
+          _warningPlayer.play();
           
           focusService.pauseSession();
           WidgetsBinding.instance.addPostFrameCallback((_) async {
