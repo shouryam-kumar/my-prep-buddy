@@ -10,6 +10,7 @@ import '../models/focus_session.dart';
 import '../models/focus_event.dart';
 import '../models/focus_preferences.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:universal_html/html.dart' as html;
 
 /// Manages focus session lifecycle, preferences, analytics, and Supabase sync.
 ///
@@ -162,6 +163,18 @@ class FocusService extends ChangeNotifier {
           });
         } catch (e) {
           debugPrint('FocusService: Error starting strict focus $e');
+        }
+      }
+
+      // Broadcast start event to Chrome extension if on web
+      if (kIsWeb) {
+        try {
+          html.window.postMessage({
+            'type': 'MEDHA_FOCUS_START',
+            'duration': durationMinutes,
+          }, '*');
+        } catch (e) {
+          debugPrint('FocusService: Error posting message to extension: $e');
         }
       }
 
@@ -318,6 +331,17 @@ class FocusService extends ChangeNotifier {
       platform.invokeMethod('stopStrictFocus');
     } catch (e) {
       debugPrint('FocusService: Error stopping strict focus $e');
+    }
+
+    // Broadcast end event to Chrome extension if on web
+    if (kIsWeb) {
+      try {
+        html.window.postMessage({
+          'type': 'MEDHA_FOCUS_END',
+        }, '*');
+      } catch (e) {
+        debugPrint('FocusService: Error posting message to extension: $e');
+      }
     }
   }
 
