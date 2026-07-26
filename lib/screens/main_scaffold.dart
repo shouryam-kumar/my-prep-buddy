@@ -6,6 +6,7 @@ import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:exam_prep_os/models/profile.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import 'package:exam_prep_os/services/notification_service.dart';
 import 'package:exam_prep_os/widgets/focus_mini_bar.dart';
@@ -65,6 +66,16 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
       if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
         final focusService = context.read<FocusService>();
         if (focusService.hasActiveSession && !focusService.isPaused) {
+          
+          // Trigger visual and auditory web warnings
+          SystemChrome.setApplicationSwitcherDescription(
+            const ApplicationSwitcherDescription(
+              label: '🚨 COME BACK! Session Paused',
+              primaryColor: 0xFFFF0000,
+            ),
+          );
+          SystemSound.play(SystemSoundType.alert);
+          
           focusService.pauseSession();
           WidgetsBinding.instance.addPostFrameCallback((_) async {
             final intervention = await focusService.triggerUrge();
@@ -79,6 +90,14 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
             );
           });
         }
+      } else if (state == AppLifecycleState.resumed) {
+        // Restore title when returning
+        SystemChrome.setApplicationSwitcherDescription(
+          const ApplicationSwitcherDescription(
+            label: 'Medha',
+            primaryColor: 0xFF0F172A,
+          ),
+        );
       }
     }
   }
