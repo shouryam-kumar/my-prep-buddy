@@ -1,0 +1,77 @@
+-- 294 Indian Polity knowledge capsules were inserted with topic_id = NULL:
+-- the seed files looked topics up by name (e.g. 'President and Vice-President')
+-- but the topics table uses different names (e.g. 'President & Vice President'),
+-- so the subquery returned NULL and the cards never showed in the app.
+-- Re-attach them by the card ids from seeding-data/polity-seeding/seed_polity_*.sql,
+-- touching only cards that are still orphaned.
+
+-- No topic covers federalism / centre-state relations yet; add it alongside its siblings.
+INSERT INTO topics (name, parent_id, subject)
+SELECT 'Federal System', p.id, p.subject
+FROM topics p
+WHERE p.name = 'Constitutional Framework'
+  AND p.parent_id = (SELECT id FROM topics WHERE name = 'Indian Polity')
+  AND NOT EXISTS (SELECT 1 FROM topics t WHERE t.name = 'Federal System' AND t.parent_id = p.id);
+
+UPDATE knowledge_capsules
+SET topic_id = (SELECT t.id FROM topics t JOIN topics p ON p.id = t.parent_id JOIN topics r ON r.id = p.parent_id
+                WHERE t.name = 'Constitutional & Non-Constitutional Bodies' AND r.name = 'Indian Polity')
+WHERE topic_id IS NULL
+  AND id IN ('04aef904-7372-42dc-988e-7fefaf25212e', '0706cbe7-a6c0-4c1f-bc12-5f53b8c5db37', '07e86dda-adf0-4313-a4f8-41c9423e4eb6', '0b7e1aa2-16ea-4689-b68c-3dae41bca8a5', '0dbbf855-09ea-4c34-b2f5-101ada68a839', '0f531528-356d-4572-a3ed-f10bce83138b', '19c40880-b47e-4a9d-91ee-ebfac5303277', '1ba16542-f48b-4cbe-b81b-f35241072ec5', '20a982c8-cf63-4c2c-993a-18da284f283d', '220dd9e1-c8bf-4cb5-8eaa-af128c7f3f2a', '27513407-5196-494b-914a-fc48a328d6f4', '27e15c36-5cf3-4d54-bb0e-4769b5467651', '2b04b676-040d-4460-8035-7b01c4827fb7', '2f5aa65e-5015-4d4a-8d9b-135ec70c6c31', '3158b404-b3b3-45a0-9d44-cd4149d657c0', '31c83b92-4518-4f2d-b94e-c41508871f01', '3c0939e4-d35b-48f4-8c3a-b5973ee430f4', '473e2543-cb15-4e27-b212-85077979eae0', '4d61f10d-3cc7-4544-b6b7-a01522c92c4d', '516c2b7f-3e45-4085-a7a1-56be42606799', '5238c9ec-1272-4e67-9bac-c84f1c520a56', '5448b530-6efe-41bf-ad17-a2439b05e6fa', '5a1a10df-3f81-43bb-8285-720d0a92d261', '5ce5826c-9c72-43be-99e0-fffd65806f1f', '69d6fd46-5242-4caa-b955-3811b793cd3f', '744037a9-46e7-435e-80cf-b67c0edaeae8', '755a6c5a-c0da-41e8-9c0a-a052ebd9a004', '8079cfcc-3b69-4dc0-af23-3306cdec2db5', '8d92b9b5-0cc6-4326-8fe9-2811e0e51501', '9476f555-53a0-4908-ab34-75634b994e8f', '9875791f-c805-4de9-a620-1e52eff0bca7', '9e64499e-1c23-4a03-87cc-869753f334cc', '9fcd3776-1038-405a-94dd-7c93f63a49a6', 'a1ffa2dd-5065-46c7-a09d-43eac9f51635', 'ab220782-0508-4b88-b50a-4e331dc390d3', 'ab2ac832-d497-4505-a7af-0003f1ed55ae', 'c0b71cad-b229-41c7-bc1f-786db254ea67', 'c20ec561-1ee4-4ac6-96ad-26f1933e0282', 'd11ec427-cce8-4d1f-b276-250c95bcfb39', 'd2b1505c-a4a6-4ec8-9847-202ccae9ffa9', 'd2dd8f20-dd10-465d-acb2-65845f6ae3b3', 'd4a21d11-22c2-4fb4-924a-32995dd345df', 'df26f043-0edc-492f-befc-4f6cf2ae4a74', 'e69bc4bc-075b-43bc-8c49-fdabc72d1dd7', 'e71df768-7999-48ca-9a89-37e9b9eda9bb', 'e8d578c1-f681-4526-ad7e-b7a0449b870a', 'f195dce9-328c-4002-8de5-61bc25146018', 'f2a94e9e-cfa7-499c-8a31-9ac7af00829d', 'f92f9b66-d2ef-4909-86fa-5ba0ca3f72e9', 'f9b6cccd-0ea2-4ce5-ad1d-4e1fbb43fd05');
+
+UPDATE knowledge_capsules
+SET topic_id = (SELECT t.id FROM topics t JOIN topics p ON p.id = t.parent_id JOIN topics r ON r.id = p.parent_id
+                WHERE t.name = 'DPSP & Fundamental Duties' AND r.name = 'Indian Polity')
+WHERE topic_id IS NULL
+  AND id IN ('0301c5bf-bb21-4d1c-832e-6ae1a3d1105b', '04795c2e-af9e-4b84-8c76-4e9e3be29ece', '04efa679-ded1-47b6-86d3-33127e8d50fa', '07401b0d-96d3-4630-a3e6-a2dfcfbefe9f', '0a01cd9d-5e67-4362-837b-221d018ca31f', '0d859912-c6e1-47ba-893b-bfcf1cd9ff7c', '0f1a9876-4d8a-4673-aaee-55180520fdc3', '1c94ad50-b6c6-42fb-be0b-6ad6e6a2e653', '22ac682e-b9c2-4d60-981a-77e95310750e', '22b1bd57-f2d4-4f42-ae83-da78df16399d', '33a1f4d5-9627-48a1-ac21-397f19732456', '3beaf812-842a-4960-817a-e2d9d0b48ad5', '483116ab-cbaf-4472-9702-f5c3ccb13de0', '4b02ca67-6a68-402b-b9b8-8f429f84d2f4', '4b158f77-829e-4265-8819-ae1c51f6b3f9', '4bf5ed53-cd1f-4f16-86a7-d5296f77016f', '4cae3179-047b-4265-bd41-f63ee580169d', '54091ccb-e993-41a6-ada8-924f3d22e5cd', '611fc46a-f0ff-40bd-9b37-7f61308ca7dc', '68926f28-953f-42fe-9f8c-84399535f4d9', '6bf9b0fb-cd86-4c8a-adbf-2949c28481dd', '71f22605-5370-42b3-b8bc-557fce3262d1', '730727be-a99c-484d-a40c-7de26c841045', '77901156-0e49-4da3-864e-2eb2548d618d', '896be5af-46db-472f-bc4b-00482fc4d705', '896c1c8d-85b6-4dd3-80fe-1fff9d90478c', '8a92f081-15e8-4c5d-b1c2-53cfcb710631', '9211a6b0-1d18-459e-8d9c-df1eadcb6012', '92356f79-e5eb-47b0-82a6-b204e4a6b956', 'a11b2e8e-e7e7-41ab-a1a6-f4fb23ac17fa', 'a6d26613-6599-4f30-ac40-eaadfda740e1', 'aa67d373-83c4-44f8-81d8-a80f46a0b416', 'af7dea5f-54d5-4ac1-83fa-a37af87dbeb5', 'b370a6cb-5cb5-4ec3-9030-53c6384881aa', 'c446ecff-e7b7-434c-ae4a-f4472ace7acd', 'cab15883-e329-44e7-a378-15af0e3e56a9', 'ce59098b-cb8c-4d25-88d5-75502819e14a', 'd086ca9c-a940-4a64-9a76-67e10f243905', 'dddf611c-962e-40cb-8769-08c44edbacaa', 'ed5d5ef7-35de-4c86-9a6e-becafbe1fed4', 'f93aefe0-e7c8-4efb-b77e-79bd3ed2353c', 'fd913dce-27bc-45df-b9fa-ad2a27012658');
+
+UPDATE knowledge_capsules
+SET topic_id = (SELECT t.id FROM topics t JOIN topics p ON p.id = t.parent_id JOIN topics r ON r.id = p.parent_id
+                WHERE t.name = 'Emergency & Constitutional Amendment' AND r.name = 'Indian Polity')
+WHERE topic_id IS NULL
+  AND id IN ('0ad8a897-4002-43cb-839b-870ccca11d3d', '2250a945-ddbd-42bb-942c-eeee7f48e651', '296e8237-1030-4976-a099-52725e269481', '38da891d-4247-48be-b30d-65f8dddcfa67', '3b7e5497-958f-4787-907e-189537c0a905', '3e82a42d-4630-4d55-b45b-eaade807d344', '5ebc6be1-1fbb-41ac-92bb-730300f9f22a', '6056f868-a311-4b76-b847-e3dce18fb62e', '86b19506-af0d-4b80-8ec6-0688cf926120', 'a51956f0-52d8-43f0-af76-581a619bf38c', 'a700f50c-d9e1-4401-bf08-8c18b6d34cbd', 'a80ca866-c93e-47f6-a941-e6ba1baec472', 'af59bc16-d5eb-4459-9ebb-dd9b82a45416', 'af6df213-0b88-4c2b-8f16-8140f3ca372a', 'afc553b6-5674-441f-9099-febd9bda5f52', 'c840847d-e91e-4272-819a-bc7f6ce83b89', 'cdd67f1d-2c5c-4299-8cb4-b709fd3454c0', 'e4d88f2a-ce26-48e5-95f6-e93e88b528f4', 'f1a0a34f-014d-443b-a866-fe37d9ea12f4', 'f457197f-7d67-442a-b9ca-ade1a72a87c9');
+
+UPDATE knowledge_capsules
+SET topic_id = (SELECT t.id FROM topics t JOIN topics p ON p.id = t.parent_id JOIN topics r ON r.id = p.parent_id
+                WHERE t.name = 'Federal System' AND r.name = 'Indian Polity')
+WHERE topic_id IS NULL
+  AND id IN ('0de94a9e-3237-404f-bfe4-dfc1f85be3b1', '217d4ebd-b37d-4f31-a763-95c844496906', '29ee5368-1190-478a-a4b8-e15e7b9d7329', '2eee6ecb-c7f9-43a7-9e55-45dd78b94307', '3962625c-822e-4d8b-ba53-f35ba173f70c', '491a6bb9-d220-47ba-9163-f5d12ab6b749', '710a776a-4787-4270-a8cb-bf055cabc241', '7e593239-13cf-4514-9122-38234432c760', '8a5e3200-bf65-40a2-8cfc-3ba217b6f254', '9012688a-b45a-4d2c-a9ff-40e4f8b3f141', '9972f408-aa66-4a2d-96a4-50baace6ac63', 'a229ca31-07b5-46ba-a5c7-603e4381052f', 'ad8944b0-2416-4613-84cb-92725abddc66', 'be58c6e2-4065-4b0a-b1c9-6235439ca274', 'bfd1a99b-2b52-4682-84fb-3a99506c8143', 'c287ad1a-c5a4-4dbe-827a-90bfeb5c9d03', 'c6eca63b-646d-4b66-8911-348c2da14ab4', 'ca392b7d-ed13-45ed-ac1d-481ef715f50c', 'cea76ab3-8214-457f-ae27-5e8e1c11e380', 'd41677fb-35c8-4368-8aa8-f78f56fdaf40');
+
+UPDATE knowledge_capsules
+SET topic_id = (SELECT t.id FROM topics t JOIN topics p ON p.id = t.parent_id JOIN topics r ON r.id = p.parent_id
+                WHERE t.name = 'Local Government' AND r.name = 'Indian Polity')
+WHERE topic_id IS NULL
+  AND id IN ('0d5bd42b-e29a-45c8-9f1e-92132b3d9fa0', '1523a72e-6f66-43de-8d8b-e067550cd07c', '369e6493-3b70-4fde-a01e-f4acaddb45d6', '4f753f3f-78c9-4b9c-8277-9493a5345ed9', '51f03012-504e-4801-9aa8-bc358e264d72', '5c639bbb-2430-4848-bc30-32ad59e57f6c', '76d92c34-b21c-4e22-984b-c06b81d45adf', '8e810dcc-2c4c-4f4f-8a5d-89e66aa924a9', 'ad6a0ff3-7994-4b4b-b913-f02f10226309', 'c6036a00-5b80-42cb-80d4-a7c7c6e0a4d1', 'c657054d-4f80-4b01-821c-b7f2f7bca531', 'd2180bea-935c-41bd-b482-aa4ff40ef805', 'd88a5295-f658-4d80-b0c6-69a97f5842bb', 'f3981ba3-dc72-46c8-9355-b007237f21df', 'ffd704c1-8c8c-4d90-9dfe-b5029c037f28');
+
+UPDATE knowledge_capsules
+SET topic_id = (SELECT t.id FROM topics t JOIN topics p ON p.id = t.parent_id JOIN topics r ON r.id = p.parent_id
+                WHERE t.name = 'Parliament' AND r.name = 'Indian Polity')
+WHERE topic_id IS NULL
+  AND id IN ('0f6e0d89-5e55-4440-9ddd-a98552bb4d73', '1335cbaf-bc95-4f6a-a821-63628aa651ef', '19a26d7f-5084-4770-ba3a-d4764f89bee0', '2e92d4e3-6ff0-4405-b191-b9a52117e3f4', '4fee6fbc-de23-4565-9fb8-4c2db48ec8f1', '59bf88ff-8c25-4df3-8e98-6ec39e95a114', '6c09ee59-4d53-4f66-a216-3b3fb9417d73', '71901bbe-6939-4927-af8a-843381c80f65', '8313dccc-4c4e-4512-b344-b0fcb6325393', '89e0a018-174f-48ad-a448-acada52b6eaa', '9448b308-0afd-4864-9860-740122133447', '98b2c862-b466-4fad-a063-26bdb8dd2d49', 'af4503ae-6d65-44cc-9479-03ead4208030', 'c7e5c749-b91f-4c05-9d84-717c5e341f93', 'e11fdb43-50e8-4e52-9abf-6ec5ec80bbad', 'e4a52b6f-df25-4f89-9d71-31fabcdbbaf4', 'eee6b00b-3492-4f3e-8d13-4fa6ac87b456', 'f3762ac5-e81c-4970-b0bc-6cc8e4b44566');
+
+UPDATE knowledge_capsules
+SET topic_id = (SELECT t.id FROM topics t JOIN topics p ON p.id = t.parent_id JOIN topics r ON r.id = p.parent_id
+                WHERE t.name = 'President & Vice President' AND r.name = 'Indian Polity')
+WHERE topic_id IS NULL
+  AND id IN ('044683d0-a59a-4702-a5bd-018b90889021', '0fb35447-ed32-4b76-b343-e0300bf449a1', '0ff08c4f-235b-4c5a-8dd5-df247d1bdfa8', '21446623-ee5b-4637-a914-fde962fee956', '3314d074-6b28-40bd-ad64-3cea7720769b', '3a51dc11-1a77-4825-8af4-b54950adc5fa', '3a544086-fb51-44b5-8214-336bd954c1f1', '3d22ffea-dfdc-432b-850b-163e676daa0c', '52af781b-c9f3-40f5-8274-ba89ce6d0b2c', '5d3322e8-a2ad-464c-ad8d-4ea47683a655', '7162b632-0831-4312-8aa9-cac2058569d1', '946b8d81-83cb-4acf-bf47-3692c733b64e', '9ba5a705-7519-47a1-8868-987df6a9659d', '9ef462ba-9cf5-4d25-986c-a750f48ce018', 'bad05cc1-92e8-407a-a3d8-c588077be4fc', 'c95fdb75-3f3d-469e-994f-086e6d15ef96', 'ca8ae549-a9f9-4969-9dd5-2ecadc21e3dc', 'cb213448-6fc4-4964-b26f-414d3c6dc607', 'd67dc8c5-5b8e-418a-9c5d-da31144d1339', 'de92f7eb-35f2-41b7-a5b1-65dec2c53fad', 'e0a846b6-f5e3-4140-8630-b253b492fe11', 'e361a0a7-454f-458b-a8d8-7cad40af1431');
+
+UPDATE knowledge_capsules
+SET topic_id = (SELECT t.id FROM topics t JOIN topics p ON p.id = t.parent_id JOIN topics r ON r.id = p.parent_id
+                WHERE t.name = 'Prime Minister & Council of Ministers' AND r.name = 'Indian Polity')
+WHERE topic_id IS NULL
+  AND id IN ('07ffeaf6-97a1-4688-8a24-d7325c962c3d', '24d0f920-af05-43ca-a6e6-ec5f6e44376c', '36d59ad7-cbd5-492e-b4e4-9cde5f5c4100', '3944e013-09fc-4055-8fd8-a0c53f7a1f10', '40cb3d6e-e75c-4633-a445-0bb4f06bb72e', '556deb86-0cf1-4f24-a9fc-48a7cd303d49', '589d2c7d-0017-4175-9837-58c921d43f40', '59fdfe18-03d7-4c29-b59d-e9ffb7ff92a0', '63cf18d7-271e-4dbd-90e6-6531941c9dd7', '85a70d74-07c8-48f2-b1fd-68cd2646acdb', '87034dd3-0948-4147-bf43-80286c246e97', 'a171598b-6a15-4819-9ce3-37886f830d77', 'a45f2bcf-bd05-41b7-9aeb-5dc992261574', 'a4ab104c-e370-481f-9f57-a0e7438d8d2f', 'b4da9f8d-6b8a-4f30-8b9a-a02942f90312', 'bce7afd1-58fa-4997-82e5-f1e35cbce23a', 'ca026abe-ef53-42a4-807b-b84c9a092dfa', 'd44c620d-d2a6-4410-9eb2-79f2b7e00abb', 'e02d9f86-6dc8-4f60-93e4-14ffd387390e', 'e5d5ff78-5b82-4250-84c9-83b8b7f01f7a', 'eeadf948-bb07-4cf1-981f-8879e5f7f276');
+
+UPDATE knowledge_capsules
+SET topic_id = (SELECT t.id FROM topics t JOIN topics p ON p.id = t.parent_id JOIN topics r ON r.id = p.parent_id
+                WHERE t.name = 'Sources of Indian Constitution' AND r.name = 'Indian Polity')
+WHERE topic_id IS NULL
+  AND id IN ('0b178ff3-8d8c-471c-aeb1-557e5a8e105a', '0ba32519-2d86-453b-9f23-7c3ecace1c60', '23cbd151-387b-444d-8105-3d94378ac214', '2468c05d-7d55-49be-9534-f077447c89ee', '3dafa10a-64d1-490c-8e58-288723649e9b', '4ea3f675-cce8-4e94-9f6d-064b06ae1de4', '546074f9-37cb-40f7-8ed5-dd9aa43dfe75', '5d16306c-7a35-4d2f-a43d-7c50df119128', '5fa0c1bd-2c3d-4311-986e-deda285be2e8', '6dfb56b5-2b19-4733-94a2-7bd3efb7fde8', '74170e16-fc33-4772-b6ed-03965300a489', '9048b2ca-1b31-4027-be0f-cc0aa1f3cc09', '9f560472-a482-43c3-b799-1df3addafa4e', 'ab2087fd-fe02-4111-affe-1a87b7dea4d2', 'b101190e-2113-49eb-b98b-e6820f5cb535', 'cc68edf3-fcef-4da9-89a6-7992c0e3b261', 'dd31ae49-0ec0-4475-95ea-2f41dd728e6c', 'e4e680bf-a985-4e32-902d-e222003b98b9', 'efbd1ae1-1bde-40fa-ab04-7e77f2abc83d', 'f2e7050d-5bfd-4c67-8531-d55233c81bcf');
+
+UPDATE knowledge_capsules
+SET topic_id = (SELECT t.id FROM topics t JOIN topics p ON p.id = t.parent_id JOIN topics r ON r.id = p.parent_id
+                WHERE t.name = 'Supreme Court & High Court' AND r.name = 'Indian Polity')
+WHERE topic_id IS NULL
+  AND id IN ('08777004-0ca2-43bb-b214-aecb91c73ea9', '088bf63e-9b11-4e3a-8cf2-642e8b6c7738', '0af1691a-99cf-4a03-8488-f35ac1ed5f92', '15a8206f-6374-46c9-b421-055e12523990', '1d257531-b383-48f9-b79c-afb2c55db326', '1dbc9c50-806c-45ba-8d0b-a1d4ad1f6510', '26cf3bbf-7ac5-4eb9-aab6-88164dcdc016', '2b8a4914-c068-4fd7-b9ea-df61825f07eb', '2b8b8264-85e6-4368-850b-2f8d8560f756', '2f491bd0-b31c-4517-a863-6fd71b436aa3', '3096361b-340b-496e-9b3c-96d2189ea994', '35af26cb-c9ed-4519-9e01-83706dcb9c25', '37ea2276-7221-4d31-bc92-b330e458f65d', '43e45837-2cf4-45e2-8ddf-c897fcbf0948', '459c7477-3d07-4ff5-849d-4d876b4c279c', '4b10570c-5143-4534-a43f-4214dfa55c6f', '4f7147ec-ee3e-461d-bb94-fc56f5a38dc6', '57d0b183-a3a5-467d-bcf4-9c8982a4e37b', '68c7fa82-6bb5-4436-b10a-b6b5ab8d51fd', '69e80b91-8a7f-4304-ad90-ada80d25aaf2', '6c3fdb27-6eb6-4826-bc38-9075876ae8d4', '6d564616-8453-4efd-ae2f-c501ade74a57', '6fb90bcf-25b6-46ee-83c9-fced0627665b', '74d2ee8c-3db7-450f-a343-689de5d33268', '785dcb82-7174-4ba4-a6ab-10f981f3155a', '7c976ebe-13be-43f4-927d-bce338cbe4f7', '7de704eb-a085-4163-b5bc-46a648b015fb', '7f670c54-d381-43bb-a3b3-85601c9a8249', '856b203c-3ca9-44e6-b59f-6d806fe914f7', '86e3774f-80c0-4d13-a935-0ab5a4ab1cbd', '8757af7c-d941-421b-af14-a07bfb4e2f73', '8b369386-8604-4d71-8b55-e621a53cd80f', '9204e75a-e100-4e12-94fc-119f8b9ec51b', '94442a42-4538-4e47-9c74-b9d5771a58d5', '97a9f3e2-a9f3-4a57-8a9d-7b08bc1927e9', 'a1f1a233-ba15-44e5-ba92-856d5524b5a8', 'a344a8b1-0ed6-4027-959d-1b0eb2324f73', 'a39d6c52-f64d-4117-b57f-58bb92ddea59', 'a8a1e96e-38ae-4f2b-895b-d458efe0116a', 'aa6c9719-988e-4b25-bcce-7f57b351c97b', 'acb62d7d-aed4-4237-af3f-67532f62494c', 'b17e4976-e35e-4937-aba8-83f753467616', 'b2b213f7-4ed1-4783-af59-81f167e02e1e', 'c050b52a-1b6c-4b12-a0fe-85def93cec6d', 'c23b1e27-facb-436d-b76d-d15ec5ec21c0', 'cb7b75bf-a5d4-4ac6-af30-bddecdfb5720', 'd1daa1d8-5ac4-4c2d-b963-5c1e1bbb9ba2', 'd5238e9b-346d-4630-926a-3b5eb8906e6b', 'd6f15fc1-76f3-4f0e-b569-2d87aab81ffc', 'd7bd2cb9-1697-44e8-8c81-3c55fcdded26', 'daaa9647-a6e7-4fac-a8c7-192210016280', 'dd833188-4728-41f7-a0cf-1ad414562d56', 'defa136a-e5ef-42a6-9f11-d258c329f75c', 'df0a5b21-9770-492e-84b9-eacb9f5ffbb0', 'e5043111-f98b-4ba6-b59a-bb48a0d8f489', 'e5f13e42-96dd-4c34-b8e1-91350add1625', 'e8a32394-036f-4b9b-9356-c40f883a2f1b', 'e95d9cb6-fa75-48d6-990c-a6e47bea24b8', 'e97b2ba0-764b-4267-9c89-2b21ba4237ca', 'ea3970c3-b5b1-4124-a785-4e18537027f0', 'ec887247-542c-4ae7-a1c2-36d864f57eea', 'ee8f5ebd-3c08-4423-9094-f9dbbc8b1fb7', 'f790e9af-e54a-4efd-960d-b06421e09f62', 'f8b74743-294e-45a3-bd5b-63d253e77b19', 'faf311a4-0026-4631-880c-4b23b4298827', 'fe199308-364b-4e07-a017-30eb5e354527');
+
+-- Stop this recurring: a capsule must belong to a topic.
+ALTER TABLE knowledge_capsules ALTER COLUMN topic_id SET NOT NULL;
