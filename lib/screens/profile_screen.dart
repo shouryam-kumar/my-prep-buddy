@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
-import 'package:exam_prep_os/theme/design_system.dart';
+import 'package:intl/intl.dart';
+import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:exam_prep_os/models/profile.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+  final String? targetUserId;
+  const ProfileScreen({super.key, this.targetUserId});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -14,8 +16,18 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   bool _isLoading = true;
+  bool _isOwnProfile = true;
   Profile? _profile;
   Map<String, dynamic>? _stats;
+  Map<String, dynamic>? _topStrength;
+  Map<String, dynamic>? _topWeakness;
+  double? _bestMock; // 0–1, own profile only (RLS)
+  Map<String, double> _heatmap = {};
+  List<Map<String, dynamic>> _posts = [];
+  int _postCount = 0;
+  DateTime? _joinedAt;
+
+  static const int _heatmapWeeks = 17;
 
   @override
   void initState() {
@@ -27,61 +39,88 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() => _isLoading = true);
     try {
       final service = context.read<SupabaseService>();
-      final profile = await service.getProfile();
-      final stats = await service.getDashboardStats();
-      setState(() {
-        _profile = profile;
-        _stats = stats;
-        _isLoading = false;
-      });
+      final currentUser = service.effectiveUserId;
+      _isOwnProfile = widget.targetUserId == null || widget.targetUserId == currentUser;
+
+      final userId = widget.targetUserId ?? currentUser;
+      final results = await Future.wait([
+        service.getPublicProfileData(userId),
+        service.getActivityHeatmap(userId, days: _heatmapWeeks * 7),
+        service.getUserForumPosts(userId),
+        service.getBestMockScore(userId),
+      ]);
+      final pubData = results[0] as Map<String, dynamic>;
+      final posts = results[2] as ({List<Map<String, dynamic>> posts, int total});
+
+      if (mounted) {
+        setState(() {
+          _profile = pubData['profile'] as Profile?;
+          _stats = {
+            'streak': pubData['streak'],
+            'mockTestsCount': pubData['mockCount'],
+          };
+          _topStrength = pubData['topStrength'];
+          _topWeakness = pubData['topWeakness'];
+          _joinedAt = DateTime.tryParse(pubData['created_at']?.toString() ?? '');
+          _heatmap = results[1] as Map<String, double>;
+          _posts = posts.posts;
+          _postCount = posts.total;
+          _bestMock = results[3] as double?;
+          _isLoading = false;
+        });
+      }
     } catch (e) {
       debugPrint('Error loading profile: $e');
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
   void _showEditNameDialog() {
+    final c = context.prep;
     final controller = TextEditingController(text: _profile?.fullName ?? '');
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: DesignSystem.background,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: Colors.white10)),
+        backgroundColor: c.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: c.line),
+        ),
         title: Text(
           'Edit Profile Name',
-          style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(color: c.ink),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Enter your name to personalize your study dashboards.',
-              style: TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 12),
+              style: TextStyle(color: c.ink2, fontSize: 13, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 16),
             TextField(
               controller: controller,
-              style: const TextStyle(color: Colors.white),
+              style: TextStyle(color: c.ink),
               textCapitalization: TextCapitalization.words,
               decoration: InputDecoration(
                 filled: true,
-                fillColor: Colors.white.withValues(alpha: 0.03),
+                fillColor: c.bg2,
                 hintText: 'Enter your full name',
-                hintStyle: const TextStyle(color: Colors.white24),
-                prefixIcon: const Icon(Icons.person, color: DesignSystem.primary),
+                hintStyle: TextStyle(color: c.ink3),
+                prefixIcon: Icon(Icons.person, color: c.accent),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide.none,
+                  borderSide: BorderSide(color: c.line),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.05)),
+                  borderSide: BorderSide(color: c.line),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: DesignSystem.primary, width: 1.5),
+                  borderSide: BorderSide(color: c.accent, width: 1.5),
                 ),
               ),
             ),
@@ -90,7 +129,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel', style: TextStyle(color: Colors.white54)),
+            child: Text('Cancel', style: TextStyle(color: c.ink3, fontWeight: FontWeight.w700)),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -105,12 +144,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 );
                 if (mounted) {
                   navigator.pop();
-                  _loadProfileData(); // Reload profile from DB
+                  _loadProfileData();
                 }
               }
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: DesignSystem.primary,
+              backgroundColor: c.accent,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             child: const Text('Save Name', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
@@ -120,203 +159,868 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  void _showProfileOptionsMenu(BuildContext context) {
+    final c = context.prep;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: c.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_isOwnProfile) ...[
+                ListTile(
+                  leading: Icon(Icons.settings_rounded, color: c.ink),
+                  title: Text('Settings', style: TextStyle(color: c.ink)),
+                  onTap: () {
+                    context.pop();
+                    context.push('/settings');
+                  },
+                ),
+                ListTile(
+                  leading: Icon(Icons.edit_rounded, color: c.ink),
+                  title: Text('Edit Profile Name', style: TextStyle(color: c.ink)),
+                  onTap: () {
+                    context.pop();
+                    _showEditNameDialog();
+                  },
+                ),
+              ] else ...[
+                ListTile(
+                  leading: Icon(Icons.share_rounded, color: c.ink),
+                  title: Text('Share Profile', style: TextStyle(color: c.ink)),
+                  onTap: () {
+                    context.pop();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: const Text('Profile link copied!'), backgroundColor: c.good),
+                    );
+                  },
+                ),
+                ListTile(
+                  leading: Icon(Icons.report_problem_rounded, color: c.warn),
+                  title: Text('Report User', style: TextStyle(color: c.ink)),
+                  onTap: () {
+                    context.pop();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: const Text('User reported.'), backgroundColor: c.accent),
+                    );
+                  },
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final c = context.prep;
+
     if (_isLoading) {
-      return const Scaffold(
-        backgroundColor: DesignSystem.background,
-        body: Center(child: CircularProgressIndicator(color: DesignSystem.primary)),
+      return Scaffold(
+        backgroundColor: c.bg,
+        body: Center(child: CircularProgressIndicator(color: c.accent)),
       );
     }
 
     final displayName = _profile?.fullName ?? 'Aspirant';
-    final targetExam = _profile?.targetExam ?? 'SSC CGL';
-    final streak = _stats?['streak'] ?? 0;
-    final solvedCount = _stats?['solved'] ?? 0;
-    final mockCount = _stats?['mockTestsCount'] ?? 0;
-    final double accuracy = double.tryParse(_stats?['accuracy'] ?? '0.0') ?? 0.0;
+    // 1,000 XP per level
+    final int xp = _profile?.totalXp ?? 0;
+    final int level = 1 + xp ~/ 1000;
+    final double levelProgress = (xp % 1000) / 1000;
 
     return Scaffold(
-      backgroundColor: DesignSystem.background,
+      backgroundColor: c.bg,
       appBar: AppBar(
-        title: const Text('Profile'),
         backgroundColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        leading: IconButton(
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: c.ink, size: 20),
+          onPressed: () => context.pop(),
+        ),
+        title: Text(
+          'Profile',
+          style: TextStyle(
+            color: c.ink,
+            fontWeight: FontWeight.w800,
+            fontSize: 19,
+            letterSpacing: -0.4,
+          ),
+        ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.settings), 
-            onPressed: () async {
-              await context.push('/settings');
-              // Reload when returning from settings (e.g. in case of progress reset)
-              _loadProfileData();
-            },
+            icon: Icon(Icons.more_vert_rounded, color: c.ink, size: 24),
+            onPressed: () => _showProfileOptionsMenu(context),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 800),
+          child: RefreshIndicator(
+            onRefresh: _loadProfileData,
+            color: c.accent,
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: Gap.pad, vertical: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Avatar, Name, Bio Header
+                  Center(child: _buildAvatarHeader(displayName, level, levelProgress, c)),
+                  const SizedBox(height: 24),
+
+                  // Posts / Mocks / Joined
+                  _buildSocialStats(c),
+                  const SizedBox(height: 24),
+
+                  // XP, Day streak, Best mock stats box
+                  _buildKeyStatsCard(c),
+                  const SizedBox(height: 28),
+
+                  // Best Subjects Section
+                  _buildSectionHeader('STRENGTHS & GAPS'),
+                  const SizedBox(height: 12),
+                  _buildBestSubjectsRow(c),
+                  const SizedBox(height: 28),
+
+                  // Consistency (Activity Grid) Section
+                  _buildSectionHeader('CONSISTENCY · LAST $_heatmapWeeks WEEKS'),
+                  const SizedBox(height: 12),
+                  _buildConsistencyCard(c),
+                  const SizedBox(height: 28),
+
+                  // Achievements Section
+                  _buildSectionHeader(
+                    'ACHIEVEMENTS',
+                    actionText: '${_achievements().where((a) => a['earned'] == true).length} of ${_achievements().length}',
+                  ),
+                  const SizedBox(height: 12),
+                  _buildAchievementsList(c),
+                  const SizedBox(height: 28),
+
+                  // Recent Posts Section
+                  _buildSectionHeader(
+                    'RECENT POSTS',
+                    actionText: 'Forum',
+                    onAction: () => context.push('/forum'),
+                  ),
+                  const SizedBox(height: 12),
+                  _buildRecentPosts(c),
+                  const SizedBox(height: 32),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAvatarHeader(String name, int level, double progress, PrepColors c) {
+    return Column(
+      children: [
+        Stack(
+          alignment: Alignment.center,
+          children: [
+            // Outer progress ring
+            Container(
+              width: 104,
+              height: 104,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: const Color(0xFF10B981).withOpacity(0.2),
+                  width: 3.5,
+                ),
+              ),
+              child: CircularProgressIndicator(
+                value: progress,
+                strokeWidth: 3.5,
+                color: const Color(0xFF10B981),
+                backgroundColor: Colors.transparent,
+              ),
+            ),
+            // Solid Green Avatar Circle
+            Container(
+              width: 86,
+              height: 86,
+              decoration: const BoxDecoration(
+                color: Color(0xFF10B981),
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                name.isNotEmpty ? name[0].toUpperCase() : 'P',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 38,
+                  fontWeight: FontWeight.bold,
+                  fontFamily: 'Plus Jakarta Sans',
+                ),
+              ),
+            ),
+            // Level Pill
+            Positioned(
+              bottom: 0,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF047857),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: Theme.of(context).scaffoldBackgroundColor,
+                    width: 2,
+                  ),
+                ),
+                child: Text(
+                  'Level $level',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 10.5,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        // Name and verified checkmark
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              name,
+              style: TextStyle(
+                color: c.ink,
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.4,
+              ),
+            ),
+            if (_isOwnProfile) ...[
+              const SizedBox(width: 4),
+              IconButton(
+                icon: Icon(Icons.edit_rounded, size: 16, color: c.accent),
+                onPressed: _showEditNameDialog,
+                tooltip: 'Edit name',
+                constraints: const BoxConstraints(),
+                padding: EdgeInsets.zero,
+              ),
+            ]
+          ],
+        ),
+        const SizedBox(height: 10),
+        // Details Row (Exam)
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.assignment_turned_in_outlined, color: c.ink3, size: 15),
+            const SizedBox(width: 4),
+            Text(
+              _profile?.targetExam ?? 'No target exam set',
+              style: TextStyle(
+                color: c.ink3,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSocialStats(PrepColors c) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      decoration: prepCard(context, radius: R.card),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          _buildSocialItem('$_postCount', 'Posts', c),
+          Container(width: 1, height: 28, color: c.line),
+          // Others' tests are hidden by RLS, so only show the count on your own profile
+          _buildSocialItem(_isOwnProfile ? '${_stats?['mockTestsCount'] ?? 0}' : '—', 'Mocks', c),
+          Container(width: 1, height: 28, color: c.line),
+          _buildSocialItem(_joinedAt != null ? DateFormat('MMM yyyy').format(_joinedAt!) : '—', 'Joined', c),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSocialItem(String count, String label, PrepColors c) {
+    return Column(
+      children: [
+        Text(
+          count,
+          style: TextStyle(
+            color: c.ink,
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          label,
+          style: TextStyle(
+            color: c.ink3,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildKeyStatsCard(PrepColors c) {
+    final streak = _stats?['streak'] ?? 0;
+    final totalXp = _profile?.totalXp ?? 0;
+
+    String xpStr = '${(totalXp / 1000).toStringAsFixed(1)}k';
+    if (totalXp < 1000) xpStr = '$totalXp';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 20),
+      decoration: prepCard(context, radius: R.card),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          _buildKeyStatItem(
+            xpStr,
+            'Total XP',
+            Icons.star_rounded,
+            const Color(0xFFF59E0B),
+            const Color(0xFFFEF3C7),
+            c,
+          ),
+          Container(width: 1, height: 36, color: c.line),
+          _buildKeyStatItem(
+            '$streak',
+            'Day streak',
+            Icons.local_fire_department_rounded,
+            const Color(0xFFF97316),
+            const Color(0xFFFFEDD5),
+            c,
+          ),
+          Container(width: 1, height: 36, color: c.line),
+          _buildKeyStatItem(
+            _bestMock != null ? '${(_bestMock! * 100).round()}%' : '—',
+            'Best mock',
+            Icons.check_box_outlined,
+            const Color(0xFF10B981),
+            const Color(0xFFD1FAE5),
+            c,
           ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: _loadProfileData,
-        color: DesignSystem.primary,
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(DesignSystem.padding),
-          child: Column(
-            children: [
-              const CircleAvatar(
-                radius: 50,
-                backgroundColor: DesignSystem.primary,
-                child: Icon(Icons.person, size: 60, color: Colors.white),
-              ),
-              const SizedBox(height: 16),
-              
-              // Interactive editable Name display
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const SizedBox(width: 32), // spacer to offset edit button for visual centering
-                  Text(
-                    displayName,
-                    style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    icon: const Icon(Icons.edit, size: 18, color: DesignSystem.primary),
-                    onPressed: _showEditNameDialog,
-                    tooltip: 'Edit name',
-                  ),
-                ],
-              ),
-              
-              Text(
-                '$targetExam Aspirant',
-                style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 16),
-              ),
-              const SizedBox(height: 30),
-              
-              // Dynamic stats row
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _buildStat('Streak', '$streak Days', Icons.local_fire_department, DesignSystem.warning),
-                  _buildStat('Solved', '$solvedCount Qs', Icons.task_alt, DesignSystem.primary),
-                  _buildStat('Mock Tests', '$mockCount', Icons.assignment, DesignSystem.accent),
-                ],
-              ),
-              const SizedBox(height: 30),
-              
-              _buildSectionHeader(context, 'Achievements'),
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 120,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  children: [
-                    if (streak >= 7)
-                      _buildAchievement('Streak King', '7 Day Streak Active', Icons.bolt, DesignSystem.warning)
-                    else
-                      _buildAchievement('Early Bird', 'Active Study Track', Icons.wb_sunny, Colors.amber),
-                    
-                    if (accuracy >= 80 && solvedCount >= 10)
-                      _buildAchievement('Accuracy Ninja', '90%+ in Drills', Icons.gps_fixed, DesignSystem.primary)
-                    else
-                      _buildAchievement('Scholar', 'Began Practice Loop', Icons.school, DesignSystem.primary),
+    );
+  }
 
-                    if (mockCount > 0)
-                      _buildAchievement('Mock Pro', 'Attempted First Mock', Icons.star, DesignSystem.accent)
-                    else
-                      _buildAchievement('Rookie', 'Registered Account', Icons.verified_user, DesignSystem.accent),
-                  ],
+  Widget _buildKeyStatItem(
+    String value,
+    String label,
+    IconData icon,
+    Color iconColor,
+    Color iconBg,
+    PrepColors c,
+  ) {
+    return Column(
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: iconBg,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          alignment: Alignment.center,
+          child: Icon(icon, color: iconColor, size: 20),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          value,
+          style: TextStyle(
+            color: c.ink,
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          label,
+          style: TextStyle(
+            color: c.ink3,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBestSubjectsRow(PrepColors c) {
+    // Needs a topic with more than 5 attempts (see getPublicProfileData)
+    if (_topStrength == null) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: prepCard(context, radius: R.card),
+        child: Text(
+          _isOwnProfile
+              ? 'Practise a topic a few times to see your strongest and weakest areas here.'
+              : 'Not enough practice yet to show strengths.',
+          style: TextStyle(color: c.ink2, fontSize: 13, fontWeight: FontWeight.w600, height: 1.4),
+        ),
+      );
+    }
+    final strongAcc = ((_topStrength!['accuracy'] as num?) ?? 0).toDouble();
+    final weakAcc = ((_topWeakness?['accuracy'] as num?) ?? 0).toDouble();
+    final sameTopic = _topWeakness == null || _topWeakness!['topic'] == _topStrength!['topic'];
+    return Row(
+      children: [
+        Expanded(
+          child: _buildSubjectCard(
+            '↑ STRONGEST',
+            _topStrength!['topic'] ?? 'Unknown',
+            '${(strongAcc * 100).round()}% accuracy • ${_topStrength!['subject']}',
+            strongAcc,
+            c,
+          ),
+        ),
+        if (!sameTopic) ...[
+          const SizedBox(width: 12),
+          Expanded(
+            child: _buildSubjectCard(
+              '↓ NEEDS WORK',
+              _topWeakness!['topic'] ?? 'Unknown',
+              '${(weakAcc * 100).round()}% accuracy • ${_topWeakness!['subject']}',
+              weakAcc,
+              c,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildSubjectCard(
+    String badgeText,
+    String title,
+    String statsText,
+    double progress,
+    PrepColors c,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: prepCard(context, radius: R.card),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            badgeText,
+            style: const TextStyle(
+              color: Color(0xFF10B981),
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.5,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            title,
+            style: TextStyle(
+              color: c.ink,
+              fontSize: 15.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.2,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            statsText,
+            style: TextStyle(
+              color: c.ink2,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: progress,
+              backgroundColor: c.line,
+              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF10B981)),
+              minHeight: 4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildConsistencyCard(PrepColors c) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: prepCard(context, radius: R.card),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Study activity',
+                style: TextStyle(
+                  color: c.ink,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
-              const SizedBox(height: 30),
-              
-              _buildSectionHeader(context, 'Recent Activity'),
-              const SizedBox(height: 12),
-              GlassCard(
-                child: Column(
-                  children: [
-                    if (solvedCount > 0)
-                      _ActivityItem(
-                        title: 'Solved $solvedCount adaptive study questions',
-                        time: 'Just now',
-                      )
-                    else
-                      const _ActivityItem(
-                        title: 'Completed setup and diagnostic placement test',
-                        time: 'Just now',
-                      ),
-                    const Divider(color: Colors.white10),
-                    _ActivityItem(
-                      title: 'Set target exam focus to $targetExam',
-                      time: 'Recent',
-                    ),
-                  ],
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: c.goodWeak,
+                  borderRadius: BorderRadius.circular(R.pill),
+                ),
+                child: Text(
+                  '${_stats?['streak'] ?? 0}-day streak',
+                  style: const TextStyle(
+                    color: Color(0xFF1F9D57),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ],
           ),
-        ),
+          const SizedBox(height: 16),
+          // Scrollable Contribution Grid
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: List.generate(_heatmapWeeks, (colIndex) {
+                return Padding(
+                  padding: const EdgeInsets.only(right: 3.5),
+                  child: Column(
+                    children: List.generate(7, (rowIndex) {
+                      final intensity = _getGridIntensity(colIndex, rowIndex);
+                      Color color = c.bg2;
+                      if (intensity == 1) {
+                        color = const Color(0xFFFFEDD5);
+                      } else if (intensity == 2) {
+                        color = const Color(0xFFFDBA74);
+                      } else if (intensity == 3) {
+                        color = const Color(0xFFF97316);
+                      } else if (intensity == 4) {
+                        color = const Color(0xFFEA580C);
+                      }
+
+                      return Container(
+                        width: 10,
+                        height: 10,
+                        margin: const EdgeInsets.symmetric(vertical: 1.8),
+                        decoration: BoxDecoration(
+                          color: color,
+                          borderRadius: BorderRadius.circular(2.5),
+                        ),
+                      );
+                    }),
+                  ),
+                );
+              }),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Text('Less', style: TextStyle(color: c.ink3, fontSize: 11, fontWeight: FontWeight.w600)),
+              const SizedBox(width: 4),
+              _buildGridLegendBox(c.bg2),
+              const SizedBox(width: 3),
+              _buildGridLegendBox(const Color(0xFFFFEDD5)),
+              const SizedBox(width: 3),
+              _buildGridLegendBox(const Color(0xFFFDBA74)),
+              const SizedBox(width: 3),
+              _buildGridLegendBox(const Color(0xFFF97316)),
+              const SizedBox(width: 3),
+              _buildGridLegendBox(const Color(0xFFEA580C)),
+              const SizedBox(width: 4),
+              Text('More', style: TextStyle(color: c.ink3, fontSize: 11, fontWeight: FontWeight.w600)),
+            ],
+          )
+        ],
       ),
     );
   }
 
-  Widget _buildStat(String label, String value, IconData icon, Color color) {
-    return Column(
-      children: [
-        Icon(icon, color: color, size: 28),
-        const SizedBox(height: 4),
-        Text(value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
-        Text(label, style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 12)),
-      ],
+  Widget _buildGridLegendBox(Color color) {
+    return Container(
+      width: 10,
+      height: 10,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(2),
+      ),
     );
   }
 
-  Widget _buildSectionHeader(BuildContext context, String title) {
+  /// 0–4 intensity for a grid cell; columns are weeks (oldest first) and the
+  /// last cell is today.
+  int _getGridIntensity(int col, int row) {
+    final daysAgo = (_heatmapWeeks * 7 - 1) - (col * 7 + row);
+    final day = DateTime.now().subtract(Duration(days: daysAgo));
+    final v = _heatmap[DateFormat('yyyy-MM-dd').format(day)] ?? 0.0;
+    if (v <= 0) return 0;
+    if (v < 0.25) return 1;
+    if (v < 0.5) return 2;
+    if (v < 0.9) return 3;
+    return 4;
+  }
+
+  List<Map<String, dynamic>> _achievements() {
+    final int streak = (_stats?['streak'] as num?)?.toInt() ?? 0;
+    final int xp = _profile?.totalXp ?? 0;
+    return [
+      {
+        'title': '7-day streak',
+        'earned': streak >= 7,
+        'icon': Icons.local_fire_department_rounded,
+        'color': const Color(0xFFF97316),
+        'bg': const Color(0xFFFFEDD5),
+      },
+      {
+        'title': '30-day streak',
+        'earned': streak >= 30,
+        'icon': Icons.whatshot_rounded,
+        'color': const Color(0xFFEA580C),
+        'bg': const Color(0xFFFFEDD5),
+      },
+      {
+        'title': '1k XP',
+        'earned': xp >= 1000,
+        'icon': Icons.star_rounded,
+        'color': const Color(0xFF7C3AED),
+        'bg': const Color(0xFFF3E8FF),
+      },
+      {
+        'title': '90% mock',
+        'earned': (_bestMock ?? 0) >= 0.9,
+        'icon': Icons.check_rounded,
+        'color': const Color(0xFF10B981),
+        'bg': const Color(0xFFD1FAE5),
+      },
+      {
+        'title': 'First post',
+        'earned': _postCount > 0,
+        'icon': Icons.forum_rounded,
+        'color': const Color(0xFFEF4444),
+        'bg': const Color(0xFFFEE2E2),
+      },
+    ];
+  }
+
+  Widget _buildAchievementsList(PrepColors c) {
+    final achievements = _achievements();
+
+    return SizedBox(
+      height: 84,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        itemCount: achievements.length,
+        itemBuilder: (context, index) {
+          final item = achievements[index];
+          // Unearned badges are dimmed
+          return Opacity(
+            opacity: item['earned'] == true ? 1.0 : 0.3,
+            child: Padding(
+            padding: const EdgeInsets.only(right: 20),
+            child: Column(
+              children: [
+                Container(
+                  width: 54,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    color: item['bg'] as Color,
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    item['icon'] as IconData,
+                    color: item['color'] as Color,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  item['title'] as String,
+                  style: TextStyle(
+                    color: c.ink2,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          );
+        },
+      ),
+    );
+  }
+
+  String _timeAgo(String? iso) {
+    final dt = DateTime.tryParse(iso ?? '');
+    if (dt == null) return '';
+    final diff = DateTime.now().difference(dt);
+    if (diff.inDays >= 1) return '${diff.inDays}d ago';
+    if (diff.inHours >= 1) return '${diff.inHours}h ago';
+    return '${diff.inMinutes.clamp(1, 59)}m ago';
+  }
+
+  Widget _buildRecentPosts(PrepColors c) {
+    if (_posts.isEmpty) {
+      return Text(
+        _isOwnProfile ? 'You haven\'t posted in the forum yet.' : 'No posts yet.',
+        style: TextStyle(color: c.ink3, fontSize: 13, fontWeight: FontWeight.w600),
+      );
+    }
+
+    final posts = _posts.map((p) => {
+      'tag': (p['tag'] ?? '').toString().toUpperCase(),
+      'title': (p['title'] ?? '').toString(),
+      'body': (p['content'] ?? '').toString(),
+      'likes': '${p['upvote_count'] ?? 0}',
+      'replies': '${p['comment_count'] ?? 0}',
+      'time': _timeAgo(p['created_at']?.toString()),
+    }).toList();
+
+    return Column(
+      children: posts.map((post) {
+        return Container(
+          margin: const EdgeInsets.only(bottom: 16),
+          padding: const EdgeInsets.all(18),
+          decoration: prepCard(context, radius: R.card),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: c.bg2,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  post['tag']!,
+                  style: TextStyle(
+                    color: c.ink3,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                post['title']!,
+                style: TextStyle(
+                  color: c.ink,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                post['body']!,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: c.ink2,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Icon(Icons.arrow_upward_rounded, size: 16, color: c.ink3),
+                  const SizedBox(width: 4),
+                  Text(
+                    post['likes']!,
+                    style: TextStyle(
+                      color: c.ink3,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(width: 18),
+                  Icon(Icons.chat_bubble_outline_rounded, size: 15, color: c.ink3),
+                  const SizedBox(width: 4),
+                  Text(
+                    post['replies']!,
+                    style: TextStyle(
+                      color: c.ink3,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    post['time']!,
+                    style: TextStyle(
+                      color: c.ink3,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  Widget _buildSectionHeader(String title, {String? actionText, VoidCallback? onAction}) {
+    final c = context.prep;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(title, style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontSize: 18)),
-        const Text('View All', style: TextStyle(color: DesignSystem.primary, fontSize: 14)),
-      ],
-    );
-  }
-
-  Widget _buildAchievement(String title, String desc, IconData icon, Color color) {
-    return Container(
-      width: 140,
-      margin: const EdgeInsets.only(right: 12),
-      child: GlassCard(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: color, size: 30),
-            const SizedBox(height: 8),
-            Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12), textAlign: TextAlign.center),
-            Text(desc, style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 10), textAlign: TextAlign.center),
-          ],
+        Text(
+          title.toUpperCase(),
+          style: TextStyle(
+            color: c.ink3,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.2,
+          ),
         ),
-      ),
-    );
-  }
-}
-
-class _ActivityItem extends StatelessWidget {
-  final String title;
-  final String time;
-
-  const _ActivityItem({required this.title, required this.time});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12.0, horizontal: 16.0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Expanded(child: Text(title, style: const TextStyle(color: Colors.white, fontSize: 14))),
-          Text(time, style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 12)),
-        ],
-      ),
+        if (actionText != null && onAction != null)
+          GestureDetector(
+            onTap: onAction,
+            child: Text(
+              actionText,
+              style: TextStyle(
+                color: c.accent,
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

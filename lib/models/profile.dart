@@ -5,8 +5,9 @@ class Profile {
   final int streakCount;
   final int totalXp;
   final bool onboardingCompleted;
-
   final String? fullName;
+  final DateTime? examDate;
+  final Map<String, double>? subjectVelocity;
 
   Profile({
     required this.id,
@@ -16,9 +17,18 @@ class Profile {
     this.totalXp = 0,
     this.onboardingCompleted = false,
     this.fullName,
+    this.examDate,
+    this.subjectVelocity,
   });
 
   factory Profile.fromJson(Map<String, dynamic> json) {
+    Map<String, double>? velocity;
+    if (json['subject_velocity'] != null) {
+      velocity = (json['subject_velocity'] as Map<String, dynamic>).map(
+        (key, value) => MapEntry(key, (value as num).toDouble()),
+      );
+    }
+
     return Profile(
       id: json['id'],
       targetExam: json['target_exam'],
@@ -27,6 +37,8 @@ class Profile {
       totalXp: json['total_xp'] ?? 0,
       onboardingCompleted: json['onboarding_completed'] ?? false,
       fullName: json['full_name'],
+      examDate: json['exam_date'] != null ? DateTime.parse(json['exam_date']) : null,
+      subjectVelocity: velocity,
     );
   }
 
@@ -39,6 +51,8 @@ class Profile {
       'total_xp': totalXp,
       'onboarding_completed': onboardingCompleted,
       'full_name': fullName,
+      'exam_date': examDate?.toIso8601String(),
+      'subject_velocity': subjectVelocity,
     };
   }
 }

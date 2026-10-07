@@ -5,6 +5,7 @@ class Topic {
   final String name;
   final double weightage;
   final bool isActive;
+  final bool hasChildren;
 
   Topic({
     required this.id,
@@ -14,6 +15,7 @@ class Topic {
     this.weightage = 1.0,
     this.isActive = true,
     this.description,
+    this.hasChildren = false,
   });
 
   final String? description;
@@ -27,6 +29,7 @@ class Topic {
       weightage: (json['weightage'] as num?)?.toDouble() ?? 1.0,
       isActive: json['is_active'] ?? true,
       description: json['description'],
+      hasChildren: json['has_children'] ?? false,
     );
   }
 
@@ -39,6 +42,7 @@ class Topic {
       'weightage': weightage,
       'is_active': isActive,
       'description': description,
+      'has_children': hasChildren,
     };
   }
 }

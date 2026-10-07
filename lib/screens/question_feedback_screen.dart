@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:exam_prep_os/theme/design_system.dart';
+import 'package:exam_prep_os/theme/app_theme.dart';
+import 'package:exam_prep_os/widgets/content_cards.dart';
 
 class QuestionFeedbackScreen extends StatelessWidget {
   final bool isCorrect;
@@ -7,15 +8,24 @@ class QuestionFeedbackScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.prep;
+
     return Scaffold(
-      backgroundColor: DesignSystem.background,
+      backgroundColor: c.bg,
       appBar: AppBar(
-        title: const Text('Question Review'),
+        title: Text(
+          'Question Review',
+          style: TextStyle(color: c.ink, fontWeight: FontWeight.bold, fontSize: 18),
+        ),
         backgroundColor: Colors.transparent,
         elevation: 0,
+        leading: IconButton(
+          icon: Icon(Icons.arrow_back, color: c.ink),
+          onPressed: () => Navigator.pop(context),
+        ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(DesignSystem.padding),
+        padding: const EdgeInsets.all(Gap.pad),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -23,22 +33,22 @@ class QuestionFeedbackScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: isCorrect ? DesignSystem.accent.withValues(alpha: 0.1) : DesignSystem.error.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: isCorrect ? DesignSystem.accent : DesignSystem.error, width: 1),
+                color: isCorrect ? c.goodWeak : c.warnWeak,
+                borderRadius: BorderRadius.circular(R.card),
+                border: Border.all(color: isCorrect ? c.good : c.warn, width: 1),
               ),
               child: Row(
                 children: [
                   Icon(
                     isCorrect ? Icons.check_circle : Icons.cancel,
-                    color: isCorrect ? DesignSystem.accent : DesignSystem.error,
+                    color: isCorrect ? c.good : c.warn,
                     size: 32,
                   ),
                   const SizedBox(width: 16),
                   Text(
                     isCorrect ? 'Correct Answer!' : 'Incorrect Answer',
                     style: TextStyle(
-                      color: isCorrect ? DesignSystem.accent : DesignSystem.error,
+                      color: isCorrect ? c.good : c.warn,
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
                     ),
@@ -49,12 +59,20 @@ class QuestionFeedbackScreen extends StatelessWidget {
             
             const SizedBox(height: 30),
             
-            Text('EXPLANATION', style: DesignSystem.interFont.copyWith(color: DesignSystem.onSurfaceVariant, fontWeight: FontWeight.bold, fontSize: 12, letterSpacing: 1.2)),
+            Text(
+              'EXPLANATION',
+              style: TextStyle(
+                color: c.ink2,
+                fontWeight: FontWeight.w800,
+                fontSize: 12,
+                letterSpacing: 1.2,
+              ),
+            ),
             const SizedBox(height: 16),
-            const GlassCard(
+            GlassCard(
               child: Text(
                 'The question asks for the value of x in 3x + 5 = 20.\n\nStep 1: Subtract 5 from both sides:\n3x = 15\n\nStep 2: Divide by 3:\nx = 5.',
-                style: TextStyle(color: Colors.white, height: 1.6, fontSize: 16),
+                style: TextStyle(color: c.ink, height: 1.6, fontSize: 16),
               ),
             ),
             
@@ -67,15 +85,23 @@ class QuestionFeedbackScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.auto_awesome, color: DesignSystem.primary, size: 20),
+                      Icon(Icons.auto_awesome, color: c.accent, size: 20),
                       const SizedBox(width: 8),
-                      Text('AI STRATEGY', style: DesignSystem.interFont.copyWith(color: DesignSystem.primary, fontWeight: FontWeight.bold, fontSize: 12, letterSpacing: 1.2)),
+                      Text(
+                        'AI STRATEGY',
+                        style: TextStyle(
+                          color: c.accent,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12,
+                          letterSpacing: 1.2,
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 12),
-                  const Text(
+                  Text(
                     'For linear equations, always isolate the variable term first. This type of question usually appears in the first 5 questions of the SSC CGL Quant section.',
-                    style: TextStyle(color: Colors.white70, height: 1.4, fontSize: 14),
+                    style: TextStyle(color: c.ink2, height: 1.4, fontSize: 14),
                   ),
                 ],
               ),
@@ -86,13 +112,16 @@ class QuestionFeedbackScreen extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               height: 56,
-              child: ElevatedButton(
+              child: FilledButton(
                 onPressed: () => Navigator.pop(context),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: DesignSystem.primary,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                style: FilledButton.styleFrom(
+                  backgroundColor: c.accent,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
                 ),
-                child: const Text('Next Question', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                child: const Text(
+                  'Next Question',
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                ),
               ),
             ),
           ],

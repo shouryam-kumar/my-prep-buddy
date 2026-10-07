@@ -208,3 +208,141 @@ BEGIN
     (sub_interior_id, 'Plate Boundaries', 'Plate boundaries are of three types: divergent, convergent, and transform, depending on the movement of plates.', '', 'Divergent boundaries create new crust, convergent boundaries destroy crust, and transform boundaries neither create nor destroy crust.', '', 'Plate Boundary', 'The zone where two tectonic plates meet and interact through separation, collision, or sliding movement.', 'Types of Plate Boundaries', NULL, 53),
     (sub_interior_id, 'Ring of Fire', 'The Ring of Fire is a horseshoe-shaped zone around the Pacific Ocean with high earthquake and volcanic activity.', 'Volcanoes≈75%; Earthquakes≈90%', 'The Ring of Fire is formed due to plate tectonic activity around the Pacific Ocean.', '', 'Ring of Fire', 'A highly active seismic and volcanic belt surrounding the Pacific Ocean.', 'Global Tectonic Zones', NULL, 54);
 END $$;
+
+-- ====================================================================
+-- SEED GEOGRAPHY MCQS
+-- ====================================================================
+
+-- First, ensure the main topics exist
+INSERT INTO topics (id, name, subject)
+SELECT gen_random_uuid(), 'Physical Geography', 'Geography'
+WHERE NOT EXISTS (SELECT 1 FROM topics WHERE name = 'Physical Geography');
+
+INSERT INTO topics (id, name, subject)
+SELECT gen_random_uuid(), 'Indian Geography', 'Geography'
+WHERE NOT EXISTS (SELECT 1 FROM topics WHERE name = 'Indian Geography');
+
+INSERT INTO topics (id, name, subject)
+SELECT gen_random_uuid(), 'World Geography', 'Geography'
+WHERE NOT EXISTS (SELECT 1 FROM topics WHERE name = 'World Geography');
+
+-- Seed the 10 MCQs
+-- Q1
+INSERT INTO questions (topic_id, question_text, options, correct_option, explanation, difficulty, tags)
+VALUES (
+    (SELECT id FROM topics WHERE name = 'Physical Geography' LIMIT 1),
+    'Which of the following rocks is an example of an Extrusive Igneous Rock?',
+    '["Granite", "Basalt", "Limestone", "Marble"]'::jsonb,
+    1,
+    'Basalt is an extrusive igneous rock formed by the rapid cooling of lava on the Earth''s surface. Granite is an intrusive igneous rock.',
+    1,
+    ARRAY['rocks', 'physical-geography']
+);
+
+-- Q2
+INSERT INTO questions (topic_id, question_text, options, correct_option, explanation, difficulty, tags)
+VALUES (
+    (SELECT id FROM topics WHERE name = 'Physical Geography' LIMIT 1),
+    'The boundary that separates the crust and the mantle is known as:',
+    '["Conrad Discontinuity", "Mohorovičić (Moho) Discontinuity", "Gutenberg Discontinuity", "Lehmann Discontinuity"]'::jsonb,
+    1,
+    'The Moho discontinuity lies between the crust and the upper mantle. Gutenberg separates the mantle from the outer core.',
+    2,
+    ARRAY['earth-interior', 'physical-geography']
+);
+
+-- Q3
+INSERT INTO questions (topic_id, question_text, options, correct_option, explanation, difficulty, tags)
+VALUES (
+    (SELECT id FROM topics WHERE name = 'Physical Geography' LIMIT 1),
+    'Which atmospheric layer contains the ozone layer that protects Earth from UV radiation?',
+    '["Troposphere", "Stratosphere", "Mesosphere", "Thermosphere"]'::jsonb,
+    1,
+    'The ozone layer is located in the Stratosphere, approximately 30-35 km above the Earth''s surface.',
+    1,
+    ARRAY['atmosphere', 'climatology']
+);
+
+-- Q4
+INSERT INTO questions (topic_id, question_text, options, correct_option, explanation, difficulty, tags)
+VALUES (
+    (SELECT id FROM topics WHERE name = 'Physical Geography' LIMIT 1),
+    'The roaring forties, furious fifties, and shrieking sixties are names given to which type of planetary winds?',
+    '["Trade Winds", "Westerlies", "Polar Easterlies", "Local Winds"]'::jsonb,
+    1,
+    'These are strong Westerly winds in the Southern Hemisphere that blow over the 40°S, 50°S, and 60°S latitudes. Their high speed is due to less landmass in the Southern Hemisphere.',
+    2,
+    ARRAY['winds', 'climatology']
+);
+
+-- Q5
+INSERT INTO questions (topic_id, question_text, options, correct_option, explanation, difficulty, tags)
+VALUES (
+    (SELECT id FROM topics WHERE name = 'Indian Geography' LIMIT 1),
+    'Which of the following Indian states does NOT share a border with Bangladesh?',
+    '["West Bengal", "Meghalaya", "Manipur", "Tripura"]'::jsonb,
+    2,
+    'India''s border with Bangladesh is shared by West Bengal, Meghalaya, Mizoram, Tripura, and Assam. Manipur borders Myanmar.',
+    2,
+    ARRAY['indian-borders', 'political-geography']
+);
+
+-- Q6
+INSERT INTO questions (topic_id, question_text, options, correct_option, explanation, difficulty, tags)
+VALUES (
+    (SELECT id FROM topics WHERE name = 'Indian Geography' LIMIT 1),
+    'The western coastal plain of India is famous for backwaters locally known as ''Kayals''. In which state are they primarily found?',
+    '["Gujarat", "Maharashtra", "Kerala", "Karnataka"]'::jsonb,
+    2,
+    'Kayals are shallow lagoons or backwaters found along the Malabar Coast in Kerala. The Punnamada Kayal is famous for the Nehru Trophy Boat Race.',
+    1,
+    ARRAY['coastal-plains', 'indian-geography']
+);
+
+-- Q7
+INSERT INTO questions (topic_id, question_text, options, correct_option, explanation, difficulty, tags)
+VALUES (
+    (SELECT id FROM topics WHERE name = 'Indian Geography' LIMIT 1),
+    'Which river is known as the "Sorrow of Bihar" due to its frequent devastating floods?',
+    '["Damodar", "Kosi", "Son", "Gandak"]'::jsonb,
+    1,
+    'The Kosi river is infamous for shifting its course and causing heavy floods in Bihar, earning it the title "Sorrow of Bihar".',
+    1,
+    ARRAY['indian-rivers', 'drainage-system']
+);
+
+-- Q8
+INSERT INTO questions (topic_id, question_text, options, correct_option, explanation, difficulty, tags)
+VALUES (
+    (SELECT id FROM topics WHERE name = 'Indian Geography' LIMIT 1),
+    'The "Golden Revolution" in India is associated with the production of:',
+    '["Oil Seeds", "Milk and Dairy", "Fruit / Honey / Horticulture", "Fish"]'::jsonb,
+    2,
+    'The Golden Revolution relates to the massive increase in the production of fruits, honey, and overall horticulture crops.',
+    2,
+    ARRAY['agriculture', 'economic-geography']
+);
+
+-- Q9
+INSERT INTO questions (topic_id, question_text, options, correct_option, explanation, difficulty, tags)
+VALUES (
+    (SELECT id FROM topics WHERE name = 'World Geography' LIMIT 1),
+    'Which is the deepest known point in the Earth''s oceans?',
+    '["Sunda Trench", "Puerto Rico Trench", "Challenger Deep", "Eurasian Basin"]'::jsonb,
+    2,
+    'Challenger Deep is the deepest known point in the Mariana Trench, located in the Pacific Ocean, at a depth of about 11 km.',
+    1,
+    ARRAY['oceanography', 'world-geography']
+);
+
+-- Q10
+INSERT INTO questions (topic_id, question_text, options, correct_option, explanation, difficulty, tags)
+VALUES (
+    (SELECT id FROM topics WHERE name = 'World Geography' LIMIT 1),
+    'The state animal of Manipur, the Sangai deer, is primarily found in which of the following National Parks?',
+    '["Kaziranga National Park", "Nokrek National Park", "Keibul Lamjao National Park", "Namdapha National Park"]'::jsonb,
+    2,
+    'The Keibul Lamjao National Park (the world''s only floating national park on Loktak Lake) is the exclusive natural habitat of the endangered Sangai deer.',
+    3,
+    ARRAY['national-parks', 'environment']
+);

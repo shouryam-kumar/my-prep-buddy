@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Blocked by Medha</title>
+  <link rel="stylesheet" href="block.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="container">
+    <div class="emoji">🚨</div>
+    <h1>Stay Focused</h1>
+    <p>You are currently in an active Medha focus session.</p>
+    <p class="subtitle">This site is distracting and has been blocked.</p>
+    <button id="return-btn">Return to Medha</button>
+  </div>
+  <script>
+    document.getElementById('return-btn').addEventListener('click', () => {
+      // Try to find the Medha tab or just go back
+      window.close();
+    });
+  </script>
+</body>
+</html>

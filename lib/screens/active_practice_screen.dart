@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:exam_prep_os/theme/design_system.dart';
+import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:exam_prep_os/models/topic.dart';
 import 'package:exam_prep_os/models/question.dart';
 import 'package:provider/provider.dart';
 import 'dart:async';
-import '../data/mock_questions.dart';
-
+import 'package:exam_prep_os/data/mock_questions.dart';
+import 'package:exam_prep_os/widgets/ai_tutor_bottom_sheet.dart';
+import 'package:exam_prep_os/widgets/content_cards.dart';
 
 class ActivePracticeScreen extends StatefulWidget {
   final Topic topic;
@@ -120,11 +121,12 @@ class _ActivePracticeScreenState extends State<ActivePracticeScreen> {
   }
 
   Color _getDifficultyColor(int difficulty) {
+    final c = context.prep;
     switch (difficulty) {
-      case 1: return DesignSystem.accent;
-      case 2: return DesignSystem.warning;
-      case 3: return DesignSystem.error;
-      default: return DesignSystem.primary;
+      case 1: return c.accent;
+      case 2: return c.warn;
+      case 3: return c.warn;
+      default: return c.accent;
     }
   }
 
@@ -222,10 +224,11 @@ class _ActivePracticeScreenState extends State<ActivePracticeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.prep;
     if (_isLoading) {
-      return const Scaffold(
-        backgroundColor: DesignSystem.background,
-        body: Center(child: CircularProgressIndicator(color: DesignSystem.primary)),
+      return Scaffold(
+        backgroundColor: c.bg,
+        body: Center(child: CircularProgressIndicator(color: c.accent)),
       );
     }
 
@@ -233,13 +236,16 @@ class _ActivePracticeScreenState extends State<ActivePracticeScreen> {
     final progress = (_currentIndex + 1) / _questions!.length;
 
     return Scaffold(
-      backgroundColor: DesignSystem.background,
+      backgroundColor: c.bg,
       appBar: AppBar(
-        title: Text(widget.topic.name, style: const TextStyle(fontSize: 16)),
+        title: Text(
+          widget.topic.name,
+          style: TextStyle(fontSize: 16, color: c.ink, fontWeight: FontWeight.bold),
+        ),
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.close),
+          icon: Icon(Icons.close, color: c.ink),
           onPressed: () => context.pop(),
         ),
       ),
@@ -248,13 +254,13 @@ class _ActivePracticeScreenState extends State<ActivePracticeScreen> {
           Column(
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
+                padding: const EdgeInsets.symmetric(horizontal: Gap.pad),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(10),
                   child: LinearProgressIndicator(
                     value: progress,
-                    backgroundColor: Colors.white10,
-                    color: DesignSystem.primary,
+                    backgroundColor: c.line,
+                    color: c.accent,
                     minHeight: 8,
                   ),
                 ),
@@ -262,15 +268,20 @@ class _ActivePracticeScreenState extends State<ActivePracticeScreen> {
               const SizedBox(height: 20),
               Expanded(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  padding: const EdgeInsets.symmetric(horizontal: Gap.pad),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.timer_outlined, color: DesignSystem.onSurfaceVariant, size: 14),
+                          Icon(Icons.timer_outlined, color: c.ink3, size: 14),
                           const SizedBox(width: 4),
-                          Text('$_secondsElapsed s', style: const TextStyle(color: DesignSystem.onSurfaceVariant)),
+                          Text('$_secondsElapsed s', style: TextStyle(color: c.ink2)),
+                          const SizedBox(width: 8),
+                          Text(
+                            'ID: ${question.id.length > 8 ? question.id.substring(0, 8) : question.id}',
+                            style: TextStyle(color: c.ink3.withValues(alpha: 0.5), fontSize: 10, fontFamily: 'Courier'),
+                          ),
                           const Spacer(),
                           Text(
                             _getDifficultyText(question.difficulty),
@@ -286,7 +297,12 @@ class _ActivePracticeScreenState extends State<ActivePracticeScreen> {
                       const SizedBox(height: 16),
                       Text(
                         question.questionText,
-                        style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold, height: 1.3),
+                        style: TextStyle(
+                          color: c.ink,
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          height: 1.3,
+                        ),
                       ),
                       const SizedBox(height: 32),
                       ...List.generate(
@@ -304,18 +320,24 @@ class _ActivePracticeScreenState extends State<ActivePracticeScreen> {
               ),
               if (!_showFeedback)
                 Padding(
-                  padding: const EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(Gap.pad),
                   child: SizedBox(
                     width: double.infinity,
                     height: 56,
                     child: ElevatedButton(
                       onPressed: _selectedOption != null ? _submitAnswer : null,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: DesignSystem.primary,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                        disabledBackgroundColor: Colors.white.withValues(alpha: 0.05),
+                        backgroundColor: c.accent,
+                        disabledBackgroundColor: c.line,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
                       ),
-                      child: const Text('CHECK ANSWER', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                      child: Text(
+                        'CHECK ANSWER',
+                        style: TextStyle(
+                          color: _selectedOption != null ? Colors.white : c.ink3,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -328,6 +350,18 @@ class _ActivePracticeScreenState extends State<ActivePracticeScreen> {
                 isCorrect: _isCurrentCorrect,
                 explanation: question.explanation ?? 'Great job on this one!',
                 onContinue: _nextQuestion,
+                onAskAI: () {
+                  showModalBottomSheet(
+                    context: context,
+                    isScrollControlled: true,
+                    backgroundColor: Colors.transparent,
+                    builder: (context) => AITutorBottomSheet(
+                      question: question,
+                      selectedOption: _selectedOption,
+                      isCorrect: _isCurrentCorrect,
+                    ),
+                  );
+                },
               ),
             ),
         ],

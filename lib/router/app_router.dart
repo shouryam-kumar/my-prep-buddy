@@ -20,11 +20,16 @@ import 'package:exam_prep_os/screens/topic_selection_screen.dart';
 import 'package:exam_prep_os/screens/active_practice_screen.dart';
 import 'package:exam_prep_os/screens/live_test_screen.dart';
 import 'package:exam_prep_os/screens/concept_deck_screen.dart';
+import 'package:exam_prep_os/screens/search_screen.dart';
+import 'package:exam_prep_os/screens/notifications_screen.dart';
 
 import 'package:exam_prep_os/screens/profile_setup_screen.dart';
 import 'package:exam_prep_os/screens/generating_plan_screen.dart';
 import 'package:exam_prep_os/screens/leaderboard_screen.dart';
-import 'package:exam_prep_os/screens/deep_focus_screen.dart';
+import 'package:exam_prep_os/screens/focus/focus_setup_screen.dart';
+import 'package:exam_prep_os/screens/focus/focus_active_screen.dart';
+import 'package:exam_prep_os/screens/focus/focus_completion_screen.dart';
+import 'package:exam_prep_os/screens/focus/focus_analytics_screen.dart';
 import 'package:exam_prep_os/screens/diagnostic_assessment_screen.dart';
 import 'package:exam_prep_os/screens/question_feedback_screen.dart';
 import 'package:exam_prep_os/screens/session_summary_screen.dart';
@@ -33,9 +38,15 @@ import 'package:exam_prep_os/models/question.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:exam_prep_os/screens/sandbox/mock_profile_screen.dart';
+import 'package:exam_prep_os/screens/sandbox/mock_forum_screen.dart';
+import 'package:exam_prep_os/screens/forum/forum_screen.dart';
+import 'package:exam_prep_os/screens/forum/create_post_screen.dart';
+import 'package:exam_prep_os/screens/forum/post_detail_screen.dart';
+
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
 final GlobalKey<NavigatorState> _homeNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'home');
-final GlobalKey<NavigatorState> _plannerNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'planner');
+final GlobalKey<NavigatorState> _forumNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'forum');
 final GlobalKey<NavigatorState> _practiceNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'practice');
 final GlobalKey<NavigatorState> _testsNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'tests');
 final GlobalKey<NavigatorState> _analyticsNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'analytics');
@@ -96,6 +107,37 @@ final GoRouter appRouter = GoRouter(
   },
   routes: [
     GoRoute(
+      path: '/search',
+      builder: (context, state) => const SearchScreen(),
+    ),
+    GoRoute(
+      path: '/notifications',
+      builder: (context, state) => const NotificationsScreen(),
+    ),
+    GoRoute(
+      path: '/sandbox/profile',
+      builder: (context, state) => const MockProfileScreen(),
+    ),
+    GoRoute(
+      path: '/sandbox/forum',
+      builder: (context, state) => const MockForumScreen(),
+    ),
+    GoRoute(
+      path: '/planner',
+      builder: (context, state) => const PlannerScreen(),
+    ),
+    GoRoute(
+      path: '/forum/create',
+      builder: (context, state) => const CreatePostScreen(),
+    ),
+    GoRoute(
+      path: '/forum/post',
+      builder: (context, state) {
+        final post = state.extra as Map<String, dynamic>;
+        return PostDetailScreen(post: post);
+      },
+    ),
+    GoRoute(
       path: '/onboarding',
       builder: (context, state) => const OnboardingScreen(),
     ),
@@ -112,8 +154,26 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) => const GeneratingPlanScreen(),
     ),
     GoRoute(
-      path: '/deep-focus',
-      builder: (context, state) => const DeepFocusScreen(),
+      path: '/focus/setup',
+      builder: (context, state) => const FocusSetupScreen(),
+    ),
+    GoRoute(
+      path: '/focus/active',
+      builder: (context, state) {
+        final config = state.extra as Map<String, dynamic>? ?? {'duration': 25, 'sound': 'none'};
+        return FocusActiveScreen(config: config);
+      },
+    ),
+    GoRoute(
+      path: '/focus/complete',
+      builder: (context, state) {
+        final results = state.extra as Map<String, dynamic>? ?? {};
+        return FocusCompletionScreen(results: results);
+      },
+    ),
+    GoRoute(
+      path: '/focus/analytics',
+      builder: (context, state) => const FocusAnalyticsScreen(),
     ),
     GoRoute(
       path: '/diagnostic-test',
@@ -125,7 +185,10 @@ final GoRouter appRouter = GoRouter(
     ),
     GoRoute(
       path: '/profile',
-      builder: (context, state) => const ProfileScreen(),
+      builder: (context, state) {
+        final userId = state.uri.queryParameters['userId'];
+        return ProfileScreen(targetUserId: userId);
+      },
     ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) {
@@ -156,11 +219,11 @@ final GoRouter appRouter = GoRouter(
           ],
         ),
         StatefulShellBranch(
-          navigatorKey: _plannerNavigatorKey,
+          navigatorKey: _forumNavigatorKey,
           routes: [
             GoRoute(
-              path: '/planner',
-              builder: (context, state) => const PlannerScreen(),
+              path: '/forum',
+              builder: (context, state) => const ForumScreen(),
             ),
           ],
         ),
@@ -181,6 +244,7 @@ final GoRouter appRouter = GoRouter(
                 ),
                 GoRoute(
                   path: 'active',
+                  parentNavigatorKey: _rootNavigatorKey,
                   builder: (context, state) {
                     if (state.extra is Map<String, dynamic>) {
                       final map = state.extra as Map<String, dynamic>;
@@ -195,6 +259,7 @@ final GoRouter appRouter = GoRouter(
                 ),
                 GoRoute(
                   path: 'summary',
+                  parentNavigatorKey: _rootNavigatorKey,
                   builder: (context, state) {
                     final data = state.extra as Map<String, dynamic>? ?? {};
                     return SessionSummaryScreen(summaryData: data);
@@ -202,6 +267,7 @@ final GoRouter appRouter = GoRouter(
                 ),
                 GoRoute(
                   path: 'feedback',
+                  parentNavigatorKey: _rootNavigatorKey,
                   builder: (context, state) {
                     final extra = state.extra as Map<String, dynamic>?;
                     return QuestionFeedbackScreen(isCorrect: extra?['isCorrect'] ?? true);
@@ -231,16 +297,20 @@ final GoRouter appRouter = GoRouter(
               builder: (context, state) => const TestsScreen(),
               routes: [
                 GoRoute(
-                  path: 'mock-test',
-                  builder: (context, state) => const MockTestScreen(),
-                ),
-                GoRoute(
                   path: 'live-test',
-                  builder: (context, state) => const LiveTestScreen(),
+                  parentNavigatorKey: _rootNavigatorKey,
+                  builder: (context, state) {
+                    final config = state.extra as Map<String, dynamic>? ?? {};
+                    return LiveTestScreen(config: config);
+                  },
                 ),
                 GoRoute(
                   path: 'result-detail',
-                  builder: (context, state) => const ResultDetailScreen(),
+                  parentNavigatorKey: _rootNavigatorKey,
+                  builder: (context, state) {
+                    final args = state.extra as Map<String, dynamic>? ?? {};
+                    return ResultDetailScreen(args: args);
+                  },
                 ),
               ],
             ),

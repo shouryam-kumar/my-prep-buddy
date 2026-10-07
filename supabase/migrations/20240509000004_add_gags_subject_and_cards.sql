@@ -5,9 +5,9 @@
 -- and loads all 5 high-retention textbook Knowledge Capsules.
 
 -- 1. Insert Root Subject: GA & GS
-INSERT INTO topics (name, subject, weightage, is_active) 
-VALUES ('GA & GS', 'General Studies', 1.5, true)
-ON CONFLICT DO NOTHING;
+INSERT INTO topics (id, name, subject, weightage, is_active) 
+VALUES ('c969517b-9203-4790-a06b-ce74b6885cf9', 'GA & GS', 'General Studies', 1.5, true)
+ON CONFLICT (id) DO NOTHING;
 
 -- 2. Insert Subtopic: Solar System & Geodesy
 INSERT INTO topics (name, parent_id, weightage, is_active) 

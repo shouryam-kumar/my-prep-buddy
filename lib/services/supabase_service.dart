@@ -97,6 +97,10 @@ class SupabaseService {
     return await _client.auth.signInWithPassword(email: email, password: password);
   }
 
+  Future<AuthResponse> signInAnonymously() async {
+    return await _client.auth.signInAnonymously();
+  }
+
   Future<AuthResponse> signUp({required String email, required String password}) async {
     return await _client.auth.signUp(email: email, password: password);
   }
@@ -155,6 +159,15 @@ class SupabaseService {
 
   // --- Content Operations ---
 
+  Future<Set<String>> _getAllParentIds() async {
+    try {
+      final response = await _client.from('topics').select('parent_id').not('parent_id', 'is', null);
+      return (response as List).map((row) => row['parent_id'] as String).toSet();
+    } catch (_) {
+      return {};
+    }
+  }
+
   /// Fetch all root subjects
   Future<List<Topic>> getSubjects() async {
     try {
@@ -164,7 +177,21 @@ class SupabaseService {
           .filter('parent_id', 'is', null)
           .eq('is_active', true);
       
-      return (response as List).map((json) => Topic.fromJson(json)).toList();
+      final parentIds = await _getAllParentIds();
+      
+      return (response as List).map((json) {
+        final topic = Topic.fromJson(json);
+        return Topic(
+          id: topic.id,
+          parentId: topic.parentId,
+          subject: topic.subject,
+          name: topic.name,
+          weightage: topic.weightage,
+          isActive: topic.isActive,
+          description: topic.description,
+          hasChildren: parentIds.contains(topic.id),
+        );
+      }).toList();
     } catch (e) {
       debugPrint('ERROR in getSubjects: $e');
       return [];
@@ -180,19 +207,21 @@ class SupabaseService {
           .eq('parent_id', parentId)
           .eq('is_active', true);
           
-      if ((response as List).isEmpty && parentName != null && parentName.isNotEmpty) {
-        final parentRes = await _client.from('topics').select('id').eq('name', parentName).limit(1);
-        if ((parentRes as List).isNotEmpty) {
-          final liveParentId = parentRes.first['id'] as String;
-          response = await _client
-              .from('topics')
-              .select()
-              .eq('parent_id', liveParentId)
-              .eq('is_active', true);
-        }
-      }
+      final parentIds = await _getAllParentIds();
       
-      return (response as List).map((json) => Topic.fromJson(json)).toList();
+      return (response as List).map((json) {
+        final topic = Topic.fromJson(json);
+        return Topic(
+          id: topic.id,
+          parentId: topic.parentId,
+          subject: topic.subject,
+          name: topic.name,
+          weightage: topic.weightage,
+          isActive: topic.isActive,
+          description: topic.description,
+          hasChildren: parentIds.contains(topic.id),
+        );
+      }).toList();
     } catch (_) {
       return [];
     }
@@ -210,6 +239,55 @@ class SupabaseService {
       return (response as List).map((json) => Question.fromJson(json)).toList();
     } catch (_) {
       return [];
+    }
+  }
+
+  // --- Revision / Spaced Repetition Operations ---
+
+  /// Fetch all topics currently due for revision
+  Future<List<Map<String, dynamic>>> getScheduledRevisionTasks() async {
+    final userId = effectiveUserId;
+    final prefs = await SharedPreferences.getInstance();
+    final cacheKey = 'scheduled_revisions_$userId';
+
+    try {
+      final today = DateTime.now().toIso8601String().split('T').first;
+
+      final response = await _client
+          .from('topic_revision')
+          .select('*, topics(id, name, subject)')
+          .eq('user_id', userId)
+          .lte('next_revision_date', today)
+          .order('next_revision_date');
+
+      final tasks = List<Map<String, dynamic>>.from(response as List);
+      await prefs.setString(cacheKey, jsonEncode(tasks));
+      return tasks;
+    } catch (e) {
+      debugPrint('ERROR in getScheduledRevisionTasks: $e');
+      final cachedStr = prefs.getString(cacheKey);
+      if (cachedStr != null) {
+        try {
+          return List<Map<String, dynamic>>.from(jsonDecode(cachedStr));
+        } catch (_) {}
+      }
+      return [];
+    }
+  }
+
+  /// Schedule/update revision date for a topic in Supabase
+  Future<void> upsertTopicRevision(String topicId, String nextRevisionDate, int cycleCount) async {
+    final userId = effectiveUserId;
+    try {
+      await _client.from('topic_revision').upsert({
+        'user_id': userId,
+        'topic_id': topicId,
+        'next_revision_date': nextRevisionDate,
+        'cycle_count': cycleCount,
+      });
+      debugPrint('Successfully upserted topic_revision for topic $topicId to $nextRevisionDate (cycle: $cycleCount)');
+    } catch (e) {
+      debugPrint('Error upserting topic_revision: $e');
     }
   }
 
@@ -252,9 +330,11 @@ class SupabaseService {
 
   /// Get high-level dashboard stats
   Future<Map<String, dynamic>> getDashboardStats() async {
+    final userId = effectiveUserId;
+    final prefs = await SharedPreferences.getInstance();
+    final cacheKey = 'dashboard_stats_$userId';
+    
     try {
-      final userId = effectiveUserId;
-
       // 1. Fetch solved questions
       final response = await _client
           .from('user_topic_performance')
@@ -292,18 +372,28 @@ class SupabaseService {
         final testsRes = await _client
             .from('tests')
             .select('id')
-            .eq('user_id', userId);
+            .eq('user_id', userId)
+            .gt('time_taken_seconds', 0);
         mockTestsCount = (testsRes as List).length;
       } catch (_) {}
 
-      return {
+      final data = {
         'accuracy': accuracy.toStringAsFixed(1),
         'solved': totalSolved,
         'streak': streak,
         'mockTestsCount': mockTestsCount,
       };
+
+      await prefs.setString(cacheKey, jsonEncode(data));
+      return data;
     } catch (e) {
       debugPrint('ERROR in getDashboardStats: $e');
+      final cachedStr = prefs.getString(cacheKey);
+      if (cachedStr != null) {
+        try {
+          return Map<String, dynamic>.from(jsonDecode(cachedStr));
+        } catch (_) {}
+      }
       return {
         'accuracy': '0.0',
         'solved': 0,
@@ -326,6 +416,127 @@ class SupabaseService {
     } catch (e) {
       debugPrint('ERROR in getLeaderboardProfiles: $e');
       return [];
+    }
+  }
+
+  /// Fetch comprehensive public profile data for any user
+  Future<Map<String, dynamic>> getPublicProfileData(String targetUserId) async {
+    try {
+      // 1. Fetch basic profile
+      final profileRes = await _client.from('profiles').select().eq('id', targetUserId).maybeSingle();
+      if (profileRes == null) throw Exception('Profile not found');
+      
+      final profile = Profile.fromJson(profileRes);
+
+      // 2. Fetch stats (Streak, Mock Tests Count)
+      int streak = 0;
+      try {
+        final streakRes = await _client.from('user_streaks').select('current_streak').eq('user_id', targetUserId).maybeSingle();
+        if (streakRes != null) streak = (streakRes['current_streak'] as num).toInt();
+      } catch (_) {}
+
+      int mockCount = 0;
+      try {
+        final testsRes = await _client.from('tests').select('id').eq('user_id', targetUserId).gt('time_taken_seconds', 0);
+        mockCount = (testsRes as List).length;
+      } catch (_) {}
+
+      // 3. Fetch Combat Record (Top Strength / Weakness)
+      final perfRes = await _client
+          .from('user_topic_performance')
+          .select('accuracy, total_attempts, topics(name, subject)')
+          .eq('user_id', targetUserId)
+          .gt('total_attempts', 5);
+
+      Map<String, dynamic>? topStrength;
+      Map<String, dynamic>? topWeakness;
+
+      if ((perfRes as List).isNotEmpty) {
+        final sortedList = List<Map<String, dynamic>>.from(perfRes);
+        sortedList.sort((a, b) => (a['accuracy'] as num).compareTo(b['accuracy'] as num));
+        
+        final weakest = sortedList.first;
+        final strongest = sortedList.last;
+
+        topWeakness = {
+          'subject': weakest['topics']?['subject'] ?? 'General',
+          'topic': weakest['topics']?['name'] ?? 'Unknown',
+          'accuracy': weakest['accuracy'],
+        };
+        
+        topStrength = {
+          'subject': strongest['topics']?['subject'] ?? 'General',
+          'topic': strongest['topics']?['name'] ?? 'Unknown',
+          'accuracy': strongest['accuracy'],
+        };
+      }
+
+      return {
+        'profile': profile,
+        'streak': streak,
+        'mockCount': mockCount,
+        'created_at': profileRes['created_at'],
+        'topStrength': topStrength,
+        'topWeakness': topWeakness,
+      };
+    } catch (e) {
+      debugPrint('ERROR in getPublicProfileData: $e');
+      rethrow;
+    }
+  }
+
+  /// Fetch activity intensity map for the last [days] days
+  Future<Map<String, double>> getActivityHeatmap(String targetUserId, {int days = 30}) async {
+    try {
+      final thirtyDaysAgo = DateTime.now().subtract(Duration(days: days)).toIso8601String();
+      final response = await _client
+          .from('user_activity')
+          .select('created_at, activity_type')
+          .eq('user_id', targetUserId)
+          .gte('created_at', thirtyDaysAgo);
+
+      final Map<String, double> heatmap = {};
+      
+      for (var act in (response as List)) {
+        final dateStr = (act['created_at'] as String).split('T').first;
+        final type = act['activity_type'] as String;
+        
+        // Weight activities
+        double weight = 0.2; // default e.g. app_open
+        if (type == 'practice_complete' || type == 'theory_complete') weight = 0.6;
+        if (type == 'mock_test_complete') weight = 1.0;
+
+        heatmap[dateStr] = (heatmap[dateStr] ?? 0.0) + weight;
+      }
+
+      // Normalize weights so max is 1.0 per day for the UI
+      heatmap.updateAll((key, value) => value > 1.0 ? 1.0 : value);
+      return heatmap;
+    } catch (e) {
+      debugPrint('ERROR in getActivityHeatmap: $e');
+      return {};
+    }
+  }
+
+  /// Best completed-mock score as a 0–1 fraction, or null if none are visible.
+  /// RLS only exposes the caller's own tests, so this is null for other users.
+  Future<double?> getBestMockScore(String targetUserId) async {
+    try {
+      final res = await _client
+          .from('tests')
+          .select('score, total_questions')
+          .eq('user_id', targetUserId)
+          .gt('time_taken_seconds', 0)
+          .gt('total_questions', 0);
+      double? best;
+      for (final t in (res as List)) {
+        final pct = (t['score'] as num) / (t['total_questions'] as num);
+        if (best == null || pct > best) best = pct.toDouble();
+      }
+      return best;
+    } catch (e) {
+      debugPrint('ERROR in getBestMockScore: $e');
+      return null;
     }
   }
 
@@ -367,10 +578,25 @@ class SupabaseService {
   Future<Map<String, dynamic>> getDetailedAnalytics() async {
     final userId = effectiveUserId;
     try {
-      // 1. Get all performance records
+      // Completed mocks only (sessions are created with time_taken_seconds = 0
+      // and updated on submit), newest first. Fetched up front so users who've
+      // only taken mocks still see them.
+      List<Map<String, dynamic>> recentMocks = [];
+      try {
+        final mocksResponse = await _client
+            .from('tests')
+            .select('title, score, total_questions, time_taken_seconds, updated_at')
+            .eq('user_id', userId)
+            .gt('time_taken_seconds', 0)
+            .order('updated_at', ascending: false)
+            .limit(8);
+        recentMocks = List<Map<String, dynamic>>.from(mocksResponse as List);
+      } catch (_) {}
+
+      // 1. Get all performance records with speed data
       final response = await _client
           .from('user_topic_performance')
-          .select('accuracy, learning_progress, topic_id, topics(name, subject, parent_id)')
+          .select('accuracy, avg_time_seconds, learning_progress, topic_id, topics(name, subject, parent_id)')
           .eq('user_id', userId);
       
       if ((response as List).isEmpty) {
@@ -379,14 +605,21 @@ class SupabaseService {
           'subjectMastery': {},
           'weakTopics': [],
           'recentProgress': [],
+          'recentMocks': recentMocks,
+          'efficiencyIndex': 0.0,
+          'avgSecondsPerQuestion': null,
         };
       }
 
       final data = response as List;
       
-      // 2. Calculate readiness (average of learning_progress for root topics)
+      // 2. Calculate readiness and weighted metrics
       double totalProgress = 0;
       int rootCount = 0;
+      double cumulativeEfficiency = 0;
+      int efficiencyCount = 0;
+      double totalAvgTime = 0;
+      
       final Map<String, List<double>> subjectScores = {};
       final List<Map<String, dynamic>> weakTopics = [];
 
@@ -394,18 +627,32 @@ class SupabaseService {
         final topic = item['topics'] as Map<String, dynamic>;
         final accuracy = (item['accuracy'] as num).toDouble();
         final progress = (item['learning_progress'] as num).toDouble();
+        final avgTime = (item['avg_time_seconds'] as num?)?.toDouble() ?? 0.0;
         
         // Subject-wise grouping
         final sub = topic['subject'] as String? ?? 'General';
         subjectScores.putIfAbsent(sub, () => []).add(progress);
 
-        // Identify weak topics (accuracy < 60% and has attempts)
-        if (accuracy < 60 && accuracy > 0) {
+        // Efficiency Index (E) = (TargetTime / ActualTime) * Accuracy
+        // Assuming TargetTime is 45s for standard questions
+        if (avgTime > 0) {
+          final efficiency = (45.0 / avgTime).clamp(0.0, 2.0) * accuracy;
+          cumulativeEfficiency += efficiency;
+          efficiencyCount++;
+          totalAvgTime += avgTime;
+        }
+
+        // Weighted Weakness Score = (1 - Accuracy) * 50 + (Progress penalty) * 20
+        final weaknessScore = (1.0 - accuracy) * 50 + (1.0 - progress) * 20;
+
+        // Identify weak topics (Weakness Score > 40)
+        if (weaknessScore > 40 && accuracy > 0) {
           weakTopics.add({
             'id': item['topic_id'],
             'name': topic['name'],
             'accuracy': accuracy,
             'subject': sub,
+            'weaknessScore': weaknessScore,
           });
         }
 
@@ -416,6 +663,7 @@ class SupabaseService {
       }
 
       final readinessIndex = rootCount > 0 ? totalProgress / rootCount : 0.0;
+      final avgEfficiency = efficiencyCount > 0 ? cumulativeEfficiency / efficiencyCount : 0.0;
       
       // Average subject mastery
       final Map<String, double> subjectMastery = {};
@@ -423,11 +671,49 @@ class SupabaseService {
         subjectMastery[key] = scores.reduce((a, b) => a + b) / scores.length;
       });
 
+      // Fetch last 7 days velocity curve
+      final sevenDaysAgo = DateTime.now().subtract(const Duration(days: 7)).toIso8601String();
+      final velocityRes = await _client
+          .from('user_attempts')
+          .select('is_correct, created_at')
+          .eq('user_id', userId)
+          .gte('created_at', sevenDaysAgo);
+          
+      final Map<int, List<bool>> dailyAttempts = {};
+      for (int i = 0; i < 7; i++) dailyAttempts[i] = [];
+      
+      final now = DateTime.now();
+      for (var att in (velocityRes as List)) {
+        final date = DateTime.parse(att['created_at']);
+        final diff = now.difference(date).inDays;
+        if (diff >= 0 && diff < 7) {
+          final chartIndex = 6 - diff;
+          dailyAttempts[chartIndex]?.add(att['is_correct'] as bool);
+        }
+      }
+      
+      final List<Map<String, dynamic>> velocityCurve = [];
+      for (int i = 0; i < 7; i++) {
+        final attempts = dailyAttempts[i]!;
+        if (attempts.isEmpty) {
+          double val = i > 0 && velocityCurve.isNotEmpty ? (velocityCurve.last['accuracy'] as double) : 0.0;
+          velocityCurve.add({'day': i, 'accuracy': val});
+        } else {
+          final corrects = attempts.where((e) => e).length;
+          final accuracy = (corrects / attempts.length) * 100;
+          velocityCurve.add({'day': i, 'accuracy': accuracy});
+        }
+      }
+
       return {
         'readinessIndex': readinessIndex,
         'subjectMastery': subjectMastery,
-        'weakTopics': weakTopics..sort((a, b) => (a['accuracy'] as num).compareTo(b['accuracy'] as num)),
-        'totalQuestions': rootCount * 50, // Simulated scale
+        'weakTopics': weakTopics..sort((a, b) => (b['weaknessScore'] as num).compareTo(a['weaknessScore'] as num)),
+        'totalQuestions': rootCount * 50,
+        'velocityCurve': velocityCurve,
+        'recentMocks': recentMocks,
+        'efficiencyIndex': avgEfficiency,
+        'avgSecondsPerQuestion': efficiencyCount > 0 ? totalAvgTime / efficiencyCount : null,
       };
     } catch (e) {
       debugPrint('Error in getDetailedAnalytics: $e');
@@ -436,6 +722,7 @@ class SupabaseService {
         'subjectMastery': {},
         'weakTopics': [],
         'recentProgress': [],
+        'recentMocks': [],
       };
     }
   }
@@ -443,6 +730,8 @@ class SupabaseService {
   /// Fetch daily missions based on weak areas
   Future<List<Map<String, dynamic>>> getDailyMissions() async {
     final userId = effectiveUserId;
+    final prefs = await SharedPreferences.getInstance();
+    final cacheKey = 'daily_missions_$userId';
     
     try {
       // 1. Get topics with accuracy < 70% or unattempted
@@ -453,8 +742,9 @@ class SupabaseService {
           .order('accuracy', ascending: true)
           .limit(3);
       
+      List<Map<String, dynamic>> missions;
       if ((response as List).isNotEmpty) {
-        return (response as List).map((item) {
+        missions = (response as List).map((item) {
           final topic = item['topics'] as Map<String, dynamic>;
           final accuracy = (item['accuracy'] as num).toDouble();
           
@@ -465,15 +755,24 @@ class SupabaseService {
             'isCritical': accuracy < 0.5,
           };
         }).toList();
+      } else {
+        // Fallback: suggest 2 random subjects if no data yet
+        missions = [
+          {'title': 'Diagnostic Assessment', 'subtitle': 'Analyze your current baseline', 'isCritical': true},
+          {'title': 'Topic-wise Practice', 'subtitle': 'Start mastering subjects', 'isCritical': false},
+        ];
       }
-      
-      // Fallback: suggest 2 random subjects if no data yet
-      return [
-        {'title': 'Diagnostic Assessment', 'subtitle': 'Analyze your current baseline', 'isCritical': true},
-        {'title': 'Topic-wise Practice', 'subtitle': 'Start mastering subjects', 'isCritical': false},
-      ];
+
+      await prefs.setString(cacheKey, jsonEncode(missions));
+      return missions;
     } catch (e) {
       debugPrint('Error fetching daily missions: $e');
+      final cachedStr = prefs.getString(cacheKey);
+      if (cachedStr != null) {
+        try {
+          return List<Map<String, dynamic>>.from(jsonDecode(cachedStr));
+        } catch (_) {}
+      }
       return [];
     }
   }
@@ -484,18 +783,33 @@ class SupabaseService {
   Future<List<StudyPlan>> getStudyPlans({DateTime? start, DateTime? end}) async {
     final user = currentUser;
     if (user == null) return [];
+    final prefs = await SharedPreferences.getInstance();
+    final cacheKey = 'study_plans_${user.id}_${start?.toIso8601String()}_${end?.toIso8601String()}';
 
-    var query = _client
-        .from('study_plans')
-        .select('*, topics(name)')
-        .eq('user_id', user.id);
+    try {
+      var query = _client
+          .from('study_plans')
+          .select('*, topics(name)')
+          .eq('user_id', user.id);
 
-    if (start != null) query = query.gte('scheduled_date', start.toIso8601String());
-    if (end != null) query = query.lte('scheduled_date', end.toIso8601String());
+      if (start != null) query = query.gte('scheduled_date', start.toIso8601String());
+      if (end != null) query = query.lte('scheduled_date', end.toIso8601String());
 
-    final response = await query.order('scheduled_date');
-    
-    return (response as List).map((json) => StudyPlan.fromJson(json)).toList();
+      final response = await query.order('scheduled_date');
+
+      await prefs.setString(cacheKey, jsonEncode(response));
+      return (response as List).map((json) => StudyPlan.fromJson(json)).toList();
+    } catch (e) {
+      debugPrint('Error fetching study plans: $e');
+      final cachedStr = prefs.getString(cacheKey);
+      if (cachedStr != null) {
+        try {
+          final cachedList = jsonDecode(cachedStr) as List;
+          return cachedList.map((json) => StudyPlan.fromJson(json)).toList();
+        } catch (_) {}
+      }
+      return [];
+    }
   }
 
   /// Mark a task as completed/missed
@@ -531,11 +845,72 @@ class SupabaseService {
     }
   }
 
-  /// Generate personalized 7-day study plans based on weakest subjects/topics
-  Future<void> generateDailyStudyPlans() async {
+  /// Check if the user is potentially burnt out (missed tasks in the last 3 days)
+  Future<bool> checkPotentialBurnout() async {
     final userId = effectiveUserId;
     try {
-      // 1. Fetch active leaf topics (topics with parent_id)
+      final threeDaysAgo = DateTime.now().subtract(const Duration(days: 3));
+      final todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
+      
+      final response = await _client
+          .from('study_plans')
+          .select('status')
+          .eq('user_id', userId)
+          .gte('scheduled_date', DateFormat('yyyy-MM-dd').format(threeDaysAgo))
+          .lt('scheduled_date', todayStr);
+      
+      final tasks = response as List;
+      if (tasks.isEmpty) return false;
+      
+      final pendingCount = tasks.where((t) => t['status'] == 'pending').length;
+      return (pendingCount / tasks.length) > 0.6; // Burnout if > 60% missed
+    } catch (e) {
+      debugPrint('Error checking burnout: $e');
+      return false;
+    }
+  }
+
+  /// Fetch topics where accuracy is critically low (< 40%)
+  Future<List<Map<String, dynamic>>> getCriticalWeaknesses() async {
+    final userId = effectiveUserId;
+    try {
+      final response = await _client
+          .from('user_topic_performance')
+          .select('topic_id, accuracy, total_attempts, topics(name, subject)')
+          .eq('user_id', userId)
+          .lt('accuracy', 0.4)
+          .gt('total_attempts', 10)
+          .order('accuracy', ascending: true)
+          .limit(2);
+      
+      return List<Map<String, dynamic>>.from(response as List);
+    } catch (e) {
+      debugPrint('Error fetching critical weaknesses: $e');
+      return [];
+    }
+  }
+
+  /// Generate personalized 7-day study plans based on weakest subjects/topics
+  /// [isRecoveryMode] reduces study load and prioritizes revisions
+  /// Generate personalized 7-day study plans based on weakest subjects/topics
+  /// [isRecoveryMode] reduces study load and prioritizes revisions
+  Future<void> generateDailyStudyPlans({bool isRecoveryMode = false}) async {
+    final userId = effectiveUserId;
+    final now = DateTime.now();
+    final todayStr = DateFormat('yyyy-MM-dd').format(now);
+    
+    try {
+      final profile = await getProfile();
+      if (profile == null) return;
+
+      final dailyLimitMins = profile.studyHoursDaily * 60;
+      final examDate = profile.examDate ?? now.add(const Duration(days: 90));
+      final daysUntilExam = examDate.difference(now).inDays.clamp(1, 730);
+      
+      final prefs = await SharedPreferences.getInstance();
+      final strategyPriority = prefs.getString('strategy_priority') ?? 'Balanced Verbal Anchor';
+      
+      // 1. Fetch active leaf topics
       final topicsRes = await _client
           .from('topics')
           .select()
@@ -543,83 +918,151 @@ class SupabaseService {
           .eq('is_active', true);
       
       final List<Map<String, dynamic>> leafTopics = List<Map<String, dynamic>>.from(topicsRes as List);
-      
-      if (leafTopics.isEmpty) {
-        debugPrint('DEBUG: No leaf topics found in DB. Skipping automated study plan generation.');
-        return;
-      }
+      if (leafTopics.isEmpty) return;
 
-      // 2. Fetch current performance for prioritization
+      // 2. Fetch current performance
       final perfRes = await _client
           .from('user_topic_performance')
-          .select('topic_id, accuracy')
+          .select('topic_id, accuracy, learning_progress, last_studied_at')
           .eq('user_id', userId);
       
-      final Map<String, double> accuracyMap = {};
+      final Map<String, Map<String, dynamic>> perfMap = {};
+      double totalProgress = 0;
       for (var p in (perfRes as List)) {
-        accuracyMap[p['topic_id'] as String] = (p['accuracy'] as num).toDouble();
+        perfMap[p['topic_id'] as String] = p;
+        totalProgress += (p['learning_progress'] as num?)?.toDouble() ?? 0.0;
       }
 
-      // 3. Prioritize: Lowest accuracy first, followed by unattempted ones
-      leafTopics.sort((a, b) {
-        final aId = a['id'] as String;
-        final bId = b['id'] as String;
-        final aAcc = accuracyMap[aId] ?? -1.0;
-        final bAcc = accuracyMap[bId] ?? -1.0;
+      // 3. Calculate Required Velocity (Topics needed per day to finish syllabus)
+      // For simplicity, we assume every leaf topic is 1 "unit"
+      double remainingUnits = leafTopics.length - totalProgress;
+      double requiredVelocity = remainingUnits / daysUntilExam;
+      debugPrint('DEBUG: Required Velocity: ${requiredVelocity.toStringAsFixed(2)} topics/day');
 
-        if (aAcc != bAcc) {
-          return aAcc.compareTo(bAcc); // -1.0 (unattempted) will be first
-        }
-        return 0;
-      });
+      // 4. Fetch due revisions from SRS system
+      final revRes = await _client
+          .from('topic_revision')
+          .select('topic_id, next_revision_date, cycle_count')
+          .eq('user_id', userId)
+          .lte('next_revision_date', todayStr);
+      
+      final List<Map<String, dynamic>> dueRevisions = List<Map<String, dynamic>>.from(revRes as List);
 
-      // 4. Generate morning (Theory) & evening (Practice) tasks for the next 7 days
+      // 5. Multi-Factor Topic Scoring
+      // S = (Weakness * 0.4) + (Stale * 0.3) + (Weightage * 0.2) + (NewContent * 0.1)
+      List<Map<String, dynamic>> scoredTopics = leafTopics.map((topic) {
+        final id = topic['id'] as String;
+        final perf = perfMap[id];
+        final accuracy = (perf?['accuracy'] as num?)?.toDouble() ?? 0.5;
+        final progress = (perf?['learning_progress'] as num?)?.toDouble() ?? 0.0;
+        final lastStudiedStr = perf?['last_studied_at'] as String?;
+        final lastStudied = lastStudiedStr != null ? DateTime.parse(lastStudiedStr) : now.subtract(const Duration(days: 30));
+        final daysStale = now.difference(lastStudied).inDays.clamp(0, 30);
+        final weightage = (topic['weightage'] as num? ?? 1.0).toDouble();
+
+        double score = ((1.0 - accuracy) * 0.4) + 
+                       ((daysStale / 30.0) * 0.3) + 
+                       ((weightage / 10.0) * 0.2) + 
+                       ((1.0 - progress) * 0.1);
+        
+        return {
+          ...topic,
+          'plan_score': score,
+          'accuracy': accuracy,
+          'progress': progress,
+        };
+      }).toList();
+
+      scoredTopics.sort((a, b) => (b['plan_score'] as num).compareTo(a['plan_score'] as num));
+
       final List<Map<String, dynamic>> plansToInsert = [];
-      final now = DateTime.now();
 
       for (int i = 0; i < 7; i++) {
         final date = now.add(Duration(days: i));
         final dateStr = DateFormat('yyyy-MM-dd').format(date);
-        
-        final topic = leafTopics[i % leafTopics.length];
-        final topicId = topic['id'] as String;
-        final topicName = topic['name'] as String;
+        int allocatedMins = 0;
+        int executionOrder = 0;
 
-        // Morning Theory Milestone (Concept Cards)
-        plansToInsert.add({
-          'user_id': userId,
-          'topic_id': topicId,
-          'scheduled_date': dateStr,
-          'status': 'pending',
-          'priority': 3,
-          'execution_order': 1,
-          'estimated_time_minutes': 20,
-          'generated_by': 'ai_v1',
-          'ai_reason': 'Title: Theory: $topicName | Description: Flip through interactive cards to build foundational memory structures on $topicName.',
-        });
+        // A. MANDATORY REVISION TAX (Non-negotiable up to 40% of time)
+        final revisionLimit = (dailyLimitMins * 0.4).toInt();
+        for (var rev in dueRevisions) {
+          if (allocatedMins >= revisionLimit) break;
+          
+          final topicId = rev['topic_id'] as String;
+          final topic = leafTopics.firstWhere((t) => t['id'] == topicId, orElse: () => {});
+          if (topic.isNotEmpty) {
+            int taskTime = isRecoveryMode ? 10 : 15;
+            plansToInsert.add({
+              'user_id': userId,
+              'topic_id': topicId,
+              'scheduled_date': dateStr,
+              'status': 'pending',
+              'priority': 5,
+              'execution_order': executionOrder++,
+              'estimated_time_minutes': taskTime,
+              'generated_by': 'robust_v2_srs',
+              'ai_reason': 'Title: Mandatory Revision: ${topic['name']} | Description: Critical retention cycle to prevent memory decay.',
+            });
+            allocatedMins += taskTime;
+          }
+        }
 
-        // Evening Practice Milestone (Drills)
-        plansToInsert.add({
-          'user_id': userId,
-          'topic_id': topicId,
-          'scheduled_date': dateStr,
-          'status': 'pending',
-          'priority': 3,
-          'execution_order': 2,
-          'estimated_time_minutes': 30,
-          'generated_by': 'ai_v1',
-          'ai_reason': 'Title: Practice: $topicName | Description: Test your operational limits and solve dynamic practice questions on $topicName.',
-        });
+        // B. WEAKNESS FIX & NEW CONTENT (Bucket filler)
+        for (var topic in scoredTopics) {
+          if (allocatedMins >= dailyLimitMins) break;
+
+          final topicId = topic['id'] as String;
+          final topicName = topic['name'] as String;
+          final accuracy = topic['accuracy'] as double;
+          
+          final subject = topic['subject'] as String? ?? 'General Studies';
+          final velocityFactor = profile.subjectVelocity?[subject] ?? 1.0;
+          
+          // Prescriptive Difficulty
+          String level = accuracy < 0.4 ? 'Foundation' : (accuracy > 0.8 ? 'Elite' : 'Performance');
+          int theoryTime = (isRecoveryMode ? 10 : (accuracy < 0.4 ? 25 : 15) * velocityFactor).toInt();
+          int practiceTime = (isRecoveryMode ? 15 : (accuracy < 0.4 ? 20 : 35) * velocityFactor).toInt();
+
+          // Theory Block
+          if (allocatedMins + theoryTime <= dailyLimitMins) {
+            plansToInsert.add({
+              'user_id': userId,
+              'topic_id': topicId,
+              'scheduled_date': dateStr,
+              'status': 'pending',
+              'priority': 3,
+              'execution_order': executionOrder++,
+              'estimated_time_minutes': theoryTime,
+              'generated_by': 'robust_v2_velocity',
+              'ai_reason': 'Title: $level Theory: $topicName | Description: Calibrated for $strategyPriority at current velocity.',
+            });
+            allocatedMins += theoryTime;
+          }
+
+          // Practice Block
+          if (allocatedMins + practiceTime <= dailyLimitMins) {
+            plansToInsert.add({
+              'user_id': userId,
+              'topic_id': topicId,
+              'scheduled_date': dateStr,
+              'status': 'pending',
+              'priority': 3,
+              'execution_order': executionOrder++,
+              'estimated_time_minutes': practiceTime,
+              'generated_by': 'robust_v2_velocity',
+              'ai_reason': 'Title: $level Practice: $topicName | Description: Precision drill target: ${(requiredVelocity * 100).toInt()}% mastery increase.',
+            });
+            allocatedMins += practiceTime;
+          }
+        }
       }
 
-      // 5. Upsert plans into database
       await _client.from('study_plans').upsert(
         plansToInsert,
-        onConflict: 'user_id,topic_id,scheduled_date',
+        onConflict: 'user_id,topic_id,scheduled_date,execution_order',
       );
-      debugPrint('DEBUG: Automated Study Scheduler created/updated 14 daily plans.');
-    } catch (e, stackTrace) {
-      debugPrint('ERROR generating automated study plans: $e\n$stackTrace');
+    } catch (e, st) {
+      debugPrint('Error generating robust adaptive plans: $e\n$st');
       rethrow;
     }
   }
@@ -649,13 +1092,12 @@ class SupabaseService {
     int executionOrder = 1,
   }) async {
     final userId = effectiveUserId;
-    final resolvedId = await _resolveTopicId(topicId);
     final dateStr = DateFormat('yyyy-MM-dd').format(date);
     final structuredReason = 'Title: $title | Description: $description';
 
     await _client.from('study_plans').insert({
       'user_id': userId,
-      'topic_id': resolvedId,
+      'topic_id': topicId,
       'scheduled_date': dateStr,
       'status': 'pending',
       'priority': 3,
@@ -685,25 +1127,19 @@ class SupabaseService {
     required int totalCount,
   }) async {
     final userId = effectiveUserId;
-    final resolvedId = await _resolveTopicId(topicId);
-    debugPrint('DEBUG: Saving session for topic: $topicId (resolved: $resolvedId), user: $userId');
+    debugPrint('DEBUG: Saving session for topic: $topicId, user: $userId');
     
     // Update local cache IMMEDIATELY for optimistic offline feedback
     _performanceCache[topicId] = accuracy;
     _performanceCache['$topicId-attempts'] = (_performanceCache['$topicId-attempts'] ?? 0.0) + totalCount;
-    if (resolvedId != topicId) {
-      _performanceCache[resolvedId] = accuracy;
-      _performanceCache['$resolvedId-attempts'] = (_performanceCache['$resolvedId-attempts'] ?? 0.0) + totalCount;
-    }
     _saveCache();
     
     try {
-      // 1. Get existing performance
-      final existingRes = await _client
-          .from('user_topic_performance')
-          .select()
+      // Check if entry exists
+      final existingRes = await _client.from('user_topic_performance')
+          .select('total_attempts, correct_attempts')
           .eq('user_id', userId)
-          .eq('topic_id', resolvedId)
+          .eq('topic_id', topicId)
           .maybeSingle();
       
       if (existingRes != null) {
@@ -722,69 +1158,91 @@ class SupabaseService {
           'accuracy': newAccuracy,
           'avg_time_seconds': avgTime,
           'last_updated': DateTime.now().toIso8601String(),
-        }).eq('user_id', userId).eq('topic_id', resolvedId);
+          'last_studied_at': DateTime.now().toIso8601String(),
+        }).eq('user_id', userId).eq('topic_id', topicId);
       } else {
         // Create new record
         await _client.from('user_topic_performance').insert({
           'user_id': userId,
-          'topic_id': resolvedId,
+          'topic_id': topicId,
           'total_attempts': totalCount,
           'correct_attempts': correctCount,
           'accuracy': accuracy,
           'avg_time_seconds': avgTime,
           'last_updated': DateTime.now().toIso8601String(),
+          'last_studied_at': DateTime.now().toIso8601String(),
         });
       }
+      
+      // NEW: Update Subject Velocity (Personal Speed calibration)
+      try {
+        final profile = await getProfile();
+        if (profile != null) {
+          // Assume 45s is the baseline target time per question
+          const baselineTarget = 45.0;
+          double factor = avgTime / baselineTarget;
+          
+          final topicsRes = await _client.from('topics').select('subject').eq('id', topicId).maybeSingle();
+          if (topicsRes != null) {
+            final subject = topicsRes['subject'] as String;
+            final velocityMap = Map<String, double>.from(profile.subjectVelocity ?? {});
+            
+            // Rolling average (alpha = 0.3)
+            double oldVelocity = velocityMap[subject] ?? 1.0;
+            double newVelocity = (oldVelocity * 0.7) + (factor * 0.3);
+            velocityMap[subject] = newVelocity;
+            
+            await _client.from('profiles').update({
+              'subject_velocity': velocityMap,
+            }).eq('id', userId);
+          }
+        }
+      } catch (e) {
+        debugPrint('Error calibrating subject velocity: $e');
+      }
+
       debugPrint('DEBUG: Session save successful.');
     } catch (e) {
-      debugPrint('ERROR: saveTopicSessionPerformance failed: $e');
+      debugPrint('ERROR: saveTopicSessionPerformance failed: $e (Falling back to gamification only)');
     }
-  }
 
-  /// Internal helper to resolve fallback IDs to real DB UUIDs via name matching
-  Future<String> _resolveTopicId(String topicId) async {
-    // If it's already a UUID, return as is
-    final uuidRegex = RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', caseSensitive: false);
-    if (uuidRegex.hasMatch(topicId)) return topicId;
+    // TRIGGER practice streak & activity hooks OUTSIDE the try-catch for resilience!
+    try {
+      // Any practice session keeps the streak active
+      await incrementStreakLoop();
 
-    // Map of common fallback IDs to names for reverse lookup
-    final fallbackMap = {
-      'gs-sub-universe': 'Universe, Cosmos & Solar System Dynamics',
-      'gs-sub-celestial': 'Celestial Bodies, Moons & Star Systems',
-      'gs-sub-geodesy': 'Earth Geodesy, Grids & Orbital Cycles',
-      'gs-sub-geophysics': 'Internal Geophysics & Global Plate Tectonics',
-      'quant-sub-geometry': 'Geometry Formulas',
-      'quant-sub-numbers': 'Number Systems',
-      'reasoning-sub-syllogism': 'Syllogism Premises',
-      'root-subject-gs': 'GA & GS',
-      'root-subject-quant': 'Quantitative Aptitude',
-      'root-subject-reasoning': 'Logical Reasoning',
-      'root-subject-english': 'English Language',
-    };
-
-    final name = fallbackMap[topicId];
-    if (name != null) {
-      try {
-        final res = await _client.from('topics').select('id').eq('name', name).maybeSingle();
-        if (res != null) return res['id'] as String;
-      } catch (_) {}
+      if (totalCount >= 5) {
+        // Award XP for drill completion (20 base + accuracy bonus)
+        final xpBonus = (accuracy * 20).toInt();
+        await awardXP(20 + xpBonus);
+      }
+      await logActivity('practice_complete', metadata: {
+        'topic_id': topicId,
+        'accuracy': accuracy,
+        'total_count': totalCount,
+      });
+    } catch (err) {
+      debugPrint('Error in practice session gamification hooks: $err');
     }
-    
-    return topicId;
   }
 
   /// Mark a topic as learned (e.g. after completing knowledge cards)
   Future<void> saveTopicLearningProgress(String topicId, double progress) async {
     final userId = effectiveUserId;
-    final resolvedId = await _resolveTopicId(topicId);
     
-    debugPrint('DEBUG: Updating learning progress for topic: $topicId (resolved: $resolvedId) to ${progress * 100}%');
-    
-    // Update local cache IMMEDIATELY
-    _performanceCache['$topicId-learned'] = progress;
-    if (resolvedId != topicId) {
-      _performanceCache['$resolvedId-learned'] = progress;
+    // Resolve fallback IDs to their real parent ID for database persistence
+    String resolvedId = topicId;
+    if (topicId.startsWith('fallback_')) {
+      final parts = topicId.split('_');
+      if (parts.length > 1) {
+        resolvedId = parts.last;
+      }
     }
+
+    debugPrint('DEBUG: Updating learning progress for topic: $topicId (Resolved: $resolvedId) to ${progress * 100}%');
+    
+    // Update local cache IMMEDIATELY (using original topicId for UI consistency)
+    _performanceCache['$topicId-learned'] = progress;
     _saveCache();
     
     try {
@@ -794,13 +1252,31 @@ class SupabaseService {
         'learning_progress': progress,
         'is_learned': progress >= 1.0,
         'last_updated': DateTime.now().toIso8601String(),
+        'last_studied_at': DateTime.now().toIso8601String(),
       });
       debugPrint('DEBUG: Learning progress saved to cloud for $resolvedId');
       
       // NEW: Update parent and root subject progress recursively
       await _updateNestedProgress(resolvedId);
     } catch (e) {
-      debugPrint('ERROR: saveTopicLearningProgress failed: $e (Progress cached locally)');
+      debugPrint('ERROR: saveTopicLearningProgress failed: $e (Progress cached locally, falling back to gamification hooks)');
+    }
+
+    // Resilient Gamification Hooks (always execute even if DB update fails)
+    try {
+      await logActivity('theory_complete', metadata: {
+        'topic_id': resolvedId,
+        'progress': progress,
+      });
+
+      // Any learning progress updates keep the streak active
+      await incrementStreakLoop();
+
+      if (progress >= 1.0) {
+        await awardXP(30);
+      }
+    } catch (err) {
+      debugPrint('Error executing learning progress gamification hooks: $err');
     }
   }
 
@@ -859,6 +1335,7 @@ class SupabaseService {
         'learning_progress': average,
         'is_learned': average >= 1.0,
         'last_updated': DateTime.now().toIso8601String(),
+        'last_studied_at': DateTime.now().toIso8601String(),
       });
       
       debugPrint('DEBUG: Auto-updated parent $parentId progress to ${(average * 100).toStringAsFixed(1)}%');
@@ -870,26 +1347,53 @@ class SupabaseService {
   /// Fetch interactive review capsules for a given topic ID from cloud backend
   Future<List<Map<String, dynamic>>> fetchDeckContent(String topicId, {String? topicName}) async {
     try {
-      var response = await _client
-          .from('knowledge_capsules')
-          .select()
-          .eq('topic_id', topicId)
-          .order('sort_order');
+      var response = <dynamic>[];
       
-      if ((response as List).isEmpty && topicName != null && topicName.isNotEmpty) {
-        final topicRes = await _client.from('topics').select('id').eq('name', topicName).limit(1);
-        if ((topicRes as List).isNotEmpty) {
-          final liveTopicId = topicRes.first['id'] as String;
+      final uuidRegex = RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', caseSensitive: false);
+      
+      String? targetId = topicId;
+      if (!uuidRegex.hasMatch(topicId) && topicName != null) {
+        // Try to find by name if the ID is a fallback or non-UUID
+        final topicMatch = await _client
+            .from('topics')
+            .select('id')
+            .ilike('name', topicName)
+            .limit(1)
+            .maybeSingle();
+        if (topicMatch != null) {
+          targetId = topicMatch['id'];
+        }
+      }
+
+      if (targetId != null && uuidRegex.hasMatch(targetId)) {
+        try {
+          final validTopicIds = [targetId];
+          final childrenRes = await _client.from('topics').select('id').eq('parent_id', targetId);
+          
+          if (childrenRes.isNotEmpty) {
+            final childIds = (childrenRes as List).map((c) => c['id'] as String).toList();
+            validTopicIds.addAll(childIds);
+            
+            // Fetch grandchildren (Level 2)
+            final grandChildrenRes = await _client.from('topics').select('id').inFilter('parent_id', childIds);
+            if (grandChildrenRes.isNotEmpty) {
+              validTopicIds.addAll((grandChildrenRes as List).map((c) => c['id'] as String));
+            }
+          }
+
           response = await _client
               .from('knowledge_capsules')
               .select()
-              .eq('topic_id', liveTopicId)
-              .order('sort_order');
+              .inFilter('topic_id', validTopicIds)
+              .order('sort_order', ascending: true);
+        } catch (e) {
+          debugPrint('Error fetching capsules by id: $e');
         }
       }
       
-      return List<Map<String, dynamic>>.from(response as List);
-    } catch (_) {
+      return List<Map<String, dynamic>>.from(response);
+    } catch (e) {
+      debugPrint('Error in fetchDeckContent: $e');
       return [];
     }
   }
@@ -976,12 +1480,199 @@ class SupabaseService {
     if (user == null) return;
 
     try {
-      // Asynchronously invoke remote RPC call or update local streak row safely
-      await _client.from('user_streaks').upsert({
-        'user_id': user.id,
-        'last_active_date': DateTime.now().toIso8601String().split('T').first,
+      // 1. Try calling the database RPC for atomic streak calculation
+      await _client.rpc('increment_streak', params: {'p_user_id': user.id});
+      debugPrint('DEBUG: Streak updated via RPC.');
+    } catch (e) {
+      debugPrint('Warning: RPC increment_streak failed, falling back to Dart calculation: $e');
+      
+      // 2. Fallback: Perform calculation client-side in Dart
+      try {
+        final todayStr = DateTime.now().toIso8601String().split('T').first;
+        final today = DateTime.parse(todayStr);
+
+        // Fetch current streak info
+        final streakRes = await _client
+            .from('user_streaks')
+            .select('current_streak, max_streak, last_active_date')
+            .eq('user_id', user.id)
+            .maybeSingle();
+
+        int currentStreak = 1;
+        int maxStreak = 1;
+
+        if (streakRes != null) {
+          final lastActiveStr = streakRes['last_active_date'] as String?;
+          final int dbCurrent = (streakRes['current_streak'] as num?)?.toInt() ?? 0;
+          final int dbMax = (streakRes['max_streak'] as num?)?.toInt() ?? 0;
+
+          if (lastActiveStr != null) {
+            final lastActive = DateTime.parse(lastActiveStr);
+            final difference = today.difference(lastActive).inDays;
+
+            if (difference == 0) {
+              // Already active today, no further action needed
+              return;
+            } else if (difference == 1) {
+              // Consecutive day
+              currentStreak = dbCurrent + 1;
+              maxStreak = currentStreak > dbMax ? currentStreak : dbMax;
+            } else {
+              // Streak broken (gap > 1 day)
+              currentStreak = 1;
+              maxStreak = dbMax;
+            }
+          }
+        }
+
+        // Upsert to user_streaks
+        await _client.from('user_streaks').upsert({
+          'user_id': user.id,
+          'current_streak': currentStreak,
+          'max_streak': maxStreak,
+          'last_active_date': todayStr,
+        });
+
+        // Sync with profiles table
+        await _client.from('profiles').update({
+          'streak_count': currentStreak,
+        }).eq('id', user.id);
+
+        debugPrint('DEBUG: Streak updated via Dart fallback. Streak: $currentStreak');
+      } catch (err) {
+        debugPrint('Error in Dart fallback streak calculation: $err');
+      }
+    }
+  }
+
+  /// Log a generic user activity event
+  Future<void> logActivity(String type, {Map<String, dynamic>? metadata}) async {
+    try {
+      await _client.from('user_activity').insert({
+        'user_id': effectiveUserId,
+        'activity_type': type,
+        'metadata': metadata ?? {},
       });
-    } catch (_) {}
+
+      // Award small XP for daily app open (Hook)
+      if (type == 'app_open') {
+        await awardXP(5);
+      }
+    } catch (e) {
+      debugPrint('Error logging activity ($type): $e');
+    }
+  }
+
+  /// Atomically award XP to the current user
+  Future<void> awardXP(int amount) async {
+    try {
+      await _client.rpc('award_xp', params: {'p_amount': amount});
+      debugPrint('DEBUG: Awarded $amount XP to user.');
+    } catch (e) {
+      debugPrint('ERROR in awardXP: $e');
+    }
+  }
+
+  // --- Forum Operations ---
+
+  /// Fetch a user's most recent forum posts, plus their total post count
+  Future<({List<Map<String, dynamic>> posts, int total})> getUserForumPosts(String targetUserId, {int limit = 3}) async {
+    try {
+      final res = await _client
+          .from('forum_posts')
+          .select('id, title, content, tag, upvote_count, comment_count, created_at')
+          .eq('user_id', targetUserId)
+          .order('created_at', ascending: false)
+          .limit(limit)
+          .count(CountOption.exact);
+      return (posts: List<Map<String, dynamic>>.from(res.data), total: res.count);
+    } catch (e) {
+      debugPrint('ERROR in getUserForumPosts: $e');
+      return (posts: <Map<String, dynamic>>[], total: 0);
+    }
+  }
+
+  /// Fetch forum posts, optionally filtered by tag
+  Future<List<Map<String, dynamic>>> getForumPosts({String? tag}) async {
+    try {
+      var query = _client
+          .from('forum_posts')
+          .select('*, profiles!forum_posts_user_id_fkey(full_name, total_xp)');
+
+      if (tag != null && tag != 'Feed') {
+        query = query.eq('tag', tag);
+      }
+
+      final response = await query.order('created_at', ascending: false).limit(50);
+      return List<Map<String, dynamic>>.from(response as List);
+    } catch (e) {
+      debugPrint('ERROR fetching forum posts: $e');
+      return [];
+    }
+  }
+
+  /// Create a new forum post
+  Future<void> createForumPost(String title, String content, String tag, {String? questionId}) async {
+    final userId = effectiveUserId;
+    try {
+      await _client.from('forum_posts').insert({
+        'user_id': userId,
+        'title': title,
+        'content': content,
+        'tag': tag,
+        'embedded_question_id': questionId,
+      });
+      // Reward user for contributing to the community
+      await logActivity('forum_post_created');
+      await awardXP(10);
+    } catch (e) {
+      debugPrint('ERROR creating forum post: $e');
+      rethrow;
+    }
+  }
+
+  /// Toggle an upvote for a specific post
+  Future<int?> toggleForumUpvote(String postId) async {
+    try {
+      final response = await _client.rpc('toggle_forum_upvote', params: {'p_post_id': postId});
+      return response as int?;
+    } catch (e) {
+      debugPrint('ERROR toggling upvote: $e');
+      return null;
+    }
+  }
+
+  /// Fetch comments for a specific post
+  Future<List<Map<String, dynamic>>> getForumComments(String postId) async {
+    try {
+      final response = await _client
+          .from('forum_comments')
+          .select('*, profiles(full_name, total_xp)')
+          .eq('post_id', postId)
+          .order('created_at', ascending: true);
+      return List<Map<String, dynamic>>.from(response as List);
+    } catch (e) {
+      debugPrint('ERROR fetching forum comments: $e');
+      return [];
+    }
+  }
+
+  /// Add a comment to a specific post
+  Future<void> addForumComment(String postId, String content) async {
+    final userId = effectiveUserId;
+    try {
+      await _client.from('forum_comments').insert({
+        'post_id': postId,
+        'user_id': userId,
+        'content': content,
+      });
+      // Reward user for participating
+      await logActivity('forum_comment_created');
+      await awardXP(5);
+    } catch (e) {
+      debugPrint('ERROR adding forum comment: $e');
+      rethrow;
+    }
   }
 
   // --- Onboarding & Diagnostic Operations ---
@@ -1007,7 +1698,12 @@ class SupabaseService {
   }
 
   /// Update profile setup data
-  Future<void> updateProfileSetup({required String exam, required int hours, String? fullName}) async {
+  Future<void> updateProfileSetup({
+    required String exam,
+    required int hours,
+    String? fullName,
+    DateTime? examDate,
+  }) async {
     try {
       await _client.from('profiles').upsert({
         'id': effectiveUserId,
@@ -1015,6 +1711,7 @@ class SupabaseService {
         'study_hours_daily': hours,
         'onboarding_completed': false,
         'full_name': fullName,
+        'exam_date': examDate?.toIso8601String(),
       });
     } catch (e) {
       debugPrint('Error updating profile setup: $e');
@@ -1051,6 +1748,7 @@ class SupabaseService {
               'total_attempts': 0,
               'correct_attempts': 0,
               'last_updated': DateTime.now().toIso8601String(),
+              'last_studied_at': DateTime.now().toIso8601String(),
             });
             
             // Update local cache
@@ -1114,6 +1812,85 @@ class SupabaseService {
     } catch (e) {
       debugPrint('ERROR: deleteAccount failed: $e');
       rethrow;
+    }
+  }
+  // ==========================================
+  // MOCK TESTS & SIMULATION
+  // ==========================================
+  
+  Future<List<Map<String, dynamic>>> generateMockTestQuestions(int count, {String? subject, String? tag}) async {
+    try {
+      if (subject == null || subject.isEmpty) {
+        // FULL MOCK via RPC: Natively handles 4x25 distribution and shuffling
+        final response = await _client.rpc('generate_full_mock', params: {
+          'p_tag': tag,
+        });
+        
+        final list = (response as List).map((e) => e as Map<String, dynamic>).toList();
+        return list;
+      } else {
+        // SECTIONAL / CUSTOM MOCK via RPC
+        final response = await _client.rpc('generate_sectional_mock', params: {
+          'p_subject': subject,
+          'p_limit': count,
+          'p_tag': tag,
+        });
+        
+        final list = (response as List).map((e) => e as Map<String, dynamic>).toList();
+        return list;
+      }
+    } catch (e) {
+      debugPrint('Error generating mock test questions via RPC: $e');
+      return [];
+    }
+  }
+
+  Future<String?> createMockTestSession(String title, int totalQuestions) async {
+    final userId = effectiveUserId;
+    try {
+      final response = await _client.from('tests').insert({
+        'user_id': userId,
+        'title': title,
+        'total_questions': totalQuestions,
+        'score': 0.0,
+        'time_taken_seconds': 0,
+      }).select('id').single();
+      
+      return response['id'] as String;
+    } catch (e) {
+      debugPrint('Error creating mock test session: $e');
+      return null;
+    }
+  }
+
+  Future<void> submitMockTestResults(String testId, double score, int timeTaken, List<Map<String, dynamic>> attempts) async {
+    try {
+      // Update tests table
+      await _client.from('tests').update({
+        'score': score,
+        'time_taken_seconds': timeTaken,
+        'updated_at': DateTime.now().toIso8601String(),
+      }).eq('id', testId);
+      
+      // Insert attempts
+      if (attempts.isNotEmpty) {
+        await _client.from('test_attempts').insert(attempts);
+      }
+
+      // TRIGGER: Activity Hook
+      await logActivity('mock_test_complete', metadata: {
+        'test_id': testId,
+        'score': score,
+        'time_taken': timeTaken,
+      });
+
+      // Award XP for Mock Test based strictly on marks achieved
+      await awardXP(score.toInt());
+
+      // Increment daily streak for completing a mock test
+      await incrementStreakLoop();
+    } catch (e) {
+      debugPrint('Error submitting mock test results: $e');
     }
   }
 }

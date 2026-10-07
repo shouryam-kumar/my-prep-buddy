@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:exam_prep_os/theme/design_system.dart';
+import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/models/topic.dart';
+import 'package:exam_prep_os/models/profile.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
+import 'package:exam_prep_os/widgets/content_cards.dart';
 import 'package:provider/provider.dart';
-import 'package:fl_chart/fl_chart.dart';
 
 class AnalyticsScreen extends StatefulWidget {
   const AnalyticsScreen({super.key});
@@ -16,112 +17,140 @@ class AnalyticsScreen extends StatefulWidget {
 class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProviderStateMixin {
   int _selectedTabIndex = 0;
   Map<String, dynamic>? _analyticsData;
+  Map<String, dynamic>? _dashboardStats;
+  Profile? _profile;
   bool _isLoading = true;
-  late AnimationController _animController;
-  late Animation<double> _scaleAnimation;
 
   @override
   void initState() {
     super.initState();
-    _animController = AnimationController(
-      vsync: this, 
-      duration: const Duration(milliseconds: 800),
-    )..forward();
-    
-    _scaleAnimation = CurvedAnimation(parent: _animController, curve: Curves.easeOutCubic);
     _loadAnalyticsData();
   }
 
   Future<void> _loadAnalyticsData() async {
     final service = context.read<SupabaseService>();
-    final data = await service.getDetailedAnalytics();
-    if (mounted) {
-      setState(() {
-        _analyticsData = data;
-        _isLoading = false;
-      });
+    try {
+      final data = await service.getDetailedAnalytics();
+      final stats = await service.getDashboardStats();
+      final profile = await service.getProfile();
+      if (mounted) {
+        setState(() {
+          _analyticsData = data;
+          _dashboardStats = stats;
+          _profile = profile;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
   @override
-  void dispose() {
-    _animController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final c = context.prep;
+    final themeController = Provider.of<ThemeController>(context);
+
     return Scaffold(
-      backgroundColor: DesignSystem.background,
-      appBar: AppBar(
-        title: Text('Mastery Analytics', style: DesignSystem.interFont.copyWith(fontSize: 18, fontWeight: FontWeight.bold)),
+      backgroundColor: c.bg,
+      appBar: MediaQuery.of(context).size.width > 850 ? null : AppBar(
+        title: Text(
+          'Your progress',
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                color: c.ink,
+                fontWeight: FontWeight.w800,
+                fontSize: 22,
+                letterSpacing: -0.5,
+              ),
+        ),
         backgroundColor: Colors.transparent,
         elevation: 0,
-        centerTitle: false,
+        scrolledUnderElevation: 0,
+        actions: [
+          IconButton(
+            icon: Icon(
+              themeController.themeMode == ThemeMode.dark
+                  ? Icons.light_mode_rounded
+                  : Icons.dark_mode_rounded,
+              color: c.ink2,
+            ),
+            onPressed: () {
+              themeController.setThemeMode(
+                themeController.themeMode == ThemeMode.dark
+                    ? ThemeMode.light
+                    : ThemeMode.dark,
+              );
+            },
+          ),
+          const SizedBox(width: 8),
+        ],
       ),
       body: SafeArea(
-        child: _isLoading 
-          ? const Center(child: CircularProgressIndicator(color: DesignSystem.primary))
-          : Column(
-              children: [
-                // Custom Visual Tab Selector
-                _buildTabSelector(),
-                const SizedBox(height: DesignSystem.gap),
-                
-                // Dynamic Scrollable Dashboard Content
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: DesignSystem.padding),
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 400),
+        child: _isLoading
+            ? Center(child: CircularProgressIndicator(color: c.accent))
+            : Column(
+                children: [
+                  const SizedBox(height: 12),
+                  _buildTabSelector(),
+                  const SizedBox(height: 20),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(horizontal: Gap.pad),
+                      physics: const BouncingScrollPhysics(),
                       child: _buildSelectedTabView(),
                     ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
       ),
     );
   }
 
   Widget _buildTabSelector() {
+    final c = context.prep;
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: DesignSystem.padding),
+      margin: const EdgeInsets.symmetric(horizontal: Gap.pad),
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: DesignSystem.surface.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+        color: c.surface,
+        borderRadius: BorderRadius.circular(R.btn),
+        border: Border.all(color: c.line),
       ),
       child: Row(
         children: [
           _buildTabButton('Overview', 0),
           _buildTabButton('Subjects', 1),
-          _buildTabButton('Velocity', 2),
+          _buildTabButton('Pace', 2),
         ],
       ),
     );
   }
 
   Widget _buildTabButton(String title, int index) {
+    final c = context.prep;
     final isSelected = _selectedTabIndex == index;
     return Expanded(
       child: GestureDetector(
         onTap: () => setState(() => _selectedTabIndex = index),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 10),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(vertical: 11),
           decoration: BoxDecoration(
-            color: isSelected ? DesignSystem.primary : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
+            color: isSelected ? c.accentWeak : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
           ),
           child: Text(
             title,
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: isSelected ? Colors.white : DesignSystem.onSurfaceVariant,
-              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-              fontSize: 13,
-            ),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: isSelected ? c.accent : c.ink2,
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  fontSize: 13.5,
+                ),
           ),
         ),
       ),
@@ -131,457 +160,669 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
   Widget _buildSelectedTabView() {
     switch (_selectedTabIndex) {
       case 1:
-        return _buildSubjectsDrilldownView();
+        return _buildSubjectsPanel();
       case 2:
-        return _buildVelocityView();
+        return _buildPacePanel();
       default:
-        return _buildOverviewView();
+        return _buildOverviewPanel();
     }
   }
 
   // ==========================================
-  // TAB 1: READINESS OVERVIEW
+  // TAB 1: OVERVIEW
   // ==========================================
-  Widget _buildOverviewView() {
-    final readiness = _analyticsData?['readinessIndex'] ?? 0.0;
-    final weakTopics = (_analyticsData?['weakTopics'] as List?) ?? [];
+  Widget _buildOverviewPanel() {
+    final c = context.prep;
     
+    final double readiness = (_analyticsData?['readinessIndex'] as num?)?.toDouble() ?? 0.0;
+    final targetExam = _profile?.targetExam ?? 'your exam';
+
+    // Stats: show a dash until there's real data behind them
+    final avgScorePct = _calculateAvgScorePct();
+    final int solved = (_dashboardStats?['solved'] as num?)?.toInt() ?? 0;
+    final accuracy = solved > 0 ? '${double.parse(_dashboardStats!['accuracy'].toString()).round()}%' : '—';
+    final num? avgSeconds = _analyticsData?['avgSecondsPerQuestion'];
+    final pacePerQuestion = avgSeconds != null ? '${avgSeconds.round()}s' : '—';
+
+    final List<dynamic> weakTopics = _analyticsData?['weakTopics'] ?? [];
+    final List<dynamic> recentMocks = (_analyticsData?['recentMocks'] as List<dynamic>? ?? []).take(5).toList();
+
     return Column(
-      key: const ValueKey('overview'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Premium Core Readiness Ring Indicator
-        ScaleTransition(
-          scale: _scaleAnimation,
-          child: GlassCard(
-            padding: const EdgeInsets.all(24),
-            borderColor: DesignSystem.accent.withValues(alpha: 0.3),
-            child: Column(
-              children: [
-                Text('EXAM READINESS INDEX', style: TextStyle(color: DesignSystem.accent.withValues(alpha: 0.8), fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.5)),
-                const SizedBox(height: 16),
-                Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    SizedBox(
-                      width: 140,
-                      height: 140,
-                      child: CircularProgressIndicator(
-                        value: readiness,
-                        strokeWidth: 12,
-                        backgroundColor: Colors.white.withValues(alpha: 0.05),
-                        color: DesignSystem.accent,
-                        strokeCap: StrokeCap.round,
-                      ),
-                    ),
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '${(readiness * 100).toInt()}%',
-                          style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold),
-                        ),
-                        const Text('Mastered', style: TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 11)),
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _buildSubMetric('Target', '85%'),
-                    Container(width: 1, height: 24, color: Colors.white10),
-                    _buildSubMetric('Pace', '+${(readiness * 5).toStringAsFixed(1)}% /wk'),
-                    Container(width: 1, height: 24, color: Colors.white10),
-                    _buildSubMetric('Questions', '${_analyticsData?['totalQuestions'] ?? 0}'),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: DesignSystem.padding),
-
-        // Actionable Weakness Tray
-        if (weakTopics.isNotEmpty) ...[
-          Text('Critical Weaknesses', style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-          const SizedBox(height: DesignSystem.gap),
-          ...weakTopics.take(3).map((wt) => _buildActionableWeaknessCard(
-            title: '${wt['subject']}: ${wt['name']}',
-            accuracy: '${(wt['accuracy'] as num).toInt()}%',
-            priorityColor: (wt['accuracy'] as num) < 40 ? DesignSystem.error : DesignSystem.warning,
-            onTap: () => _launchTargetedDrill(wt['name'], wt['id']),
-          )),
-        ] else ...[
-          Text('Recommended Focus', style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-          const SizedBox(height: DesignSystem.gap),
-          _buildActionableWeaknessCard(
-            title: 'Diagnostic Refinement',
-            accuracy: '--%',
-            priorityColor: DesignSystem.primary,
-            onTap: () => context.push('/diagnostic-test'),
-          ),
-        ],
-        const SizedBox(height: DesignSystem.padding),
-
-        // Predicted Score Band
+        // 1. Readiness Card
         GlassCard(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: DesignSystem.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)),
-                child: const Icon(Icons.analytics, color: DesignSystem.primary),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Projected Tier', style: TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 12)),
-                    const SizedBox(height: 2),
-                    Text('Top 5% Percentile Band', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)),
-                  ],
-                ),
-              ),
-              const Text('165 - 172', style: TextStyle(color: DesignSystem.accent, fontSize: 16, fontWeight: FontWeight.bold)),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-
-        // Dedicated Strategy Layer Hub Launcher
-        GlassCard(
-          padding: const EdgeInsets.all(16),
-          borderColor: DesignSystem.accent,
-          onTap: () => context.push('/analytics/strategy'),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: DesignSystem.accent.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)),
-                child: const Icon(Icons.psychology_alt, color: DesignSystem.accent),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('TACTICAL STRATEGY HUB', style: TextStyle(color: DesignSystem.accent, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 1.1)),
-                    const SizedBox(height: 2),
-                    const Text('Configure section priority & pacing buffers.', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
-                  ],
-                ),
-              ),
-              const Icon(Icons.arrow_forward_ios, color: DesignSystem.accent, size: 14),
-            ],
-          ),
-        ),
-        const SizedBox(height: DesignSystem.padding),
-      ],
-    );
-  }
-
-  Widget _buildSubMetric(String label, String val) {
-    return Column(
-      children: [
-        Text(val, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 2),
-        Text(label, style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 10)),
-      ],
-    );
-  }
-
-  Widget _buildActionableWeaknessCard({required String title, required String accuracy, required Color priorityColor, required VoidCallback onTap}) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: GlassCard(
-        padding: const EdgeInsets.all(16),
-        borderColor: priorityColor.withValues(alpha: 0.3),
-        child: Row(
-          children: [
-            Container(
-              width: 10,
-              height: 40,
-              decoration: BoxDecoration(color: priorityColor, borderRadius: BorderRadius.circular(5)),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
-                  const SizedBox(height: 4),
-                  Text('Current Accuracy: $accuracy', style: TextStyle(color: priorityColor, fontSize: 11, fontWeight: FontWeight.bold)),
-                ],
-              ),
-            ),
-            ElevatedButton(
-              onPressed: onTap,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: priorityColor.withValues(alpha: 0.15),
-                foregroundColor: priorityColor,
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: priorityColor.withValues(alpha: 0.4))),
-              ),
-              child: const Text('REMEDY', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // Helper integration firing targeted drills
-  void _launchTargetedDrill(String topicName, String topicId) {
-    final targetTopic = Topic(id: topicId, name: topicName, description: 'Targeted Analytics Handoff Recovery Drill');
-    context.push('/practice/active', extra: targetTopic);
-  }
-
-  // ==========================================
-  // TAB 2: SUBJECTS DRILLDOWN
-  // ==========================================
-  Widget _buildSubjectsDrilldownView() {
-    final mastery = (_analyticsData?['subjectMastery'] as Map<String, double>?) ?? {};
-    
-    return Column(
-      key: const ValueKey('subjects'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text('Curriculum Mastery Radar', style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-        const SizedBox(height: DesignSystem.gap),
-        
-        // Premium Radar Chart for Subject Mastery
-        if (mastery.length >= 3)
-          SizedBox(
-            height: 220,
-            child: RadarChart(
-              RadarChartData(
-                radarShape: RadarShape.circle,
-                dataSets: [
-                  RadarDataSet(
-                    fillColor: DesignSystem.primary.withValues(alpha: 0.3),
-                    borderColor: DesignSystem.primary,
-                    entryRadius: 3,
-                    dataEntries: mastery.values.map((v) => RadarEntry(value: v * 100)).toList(),
-                  ),
-                ],
-                getTitle: (index, angle) {
-                  final keys = mastery.keys.toList();
-                  if (index >= keys.length) return const RadarChartTitle(text: '');
-                  return RadarChartTitle(
-                    text: keys[index].toUpperCase(),
-                    angle: angle,
-                  );
-                },
-                tickCount: 5,
-                ticksTextStyle: const TextStyle(color: Colors.white24, fontSize: 8),
-                gridBorderData: const BorderSide(color: Colors.white10),
-              ),
-            ),
-          )
-        else
-          Container(
-            height: 180,
-            margin: const EdgeInsets.symmetric(vertical: 16),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.02),
-              borderRadius: BorderRadius.circular(DesignSystem.radius),
-              border: Border.all(color: Colors.white10),
-            ),
-            child: const Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.radar, color: Colors.white24, size: 40),
-                SizedBox(height: 12),
-                Text(
-                  'Mastery Radar requires at least 3 subjects with data.',
-                  style: TextStyle(color: Colors.white38, fontSize: 13, fontWeight: FontWeight.bold),
-                ),
-                SizedBox(height: 4),
-                Text(
-                  'Solve more diagnostic questions or topics to unlock.',
-                  style: TextStyle(color: Colors.white24, fontSize: 11),
-                ),
-              ],
-            ),
-          ),
-          
-        const SizedBox(height: DesignSystem.padding),
-        Text('Subject Progress Tracks', style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-        const SizedBox(height: DesignSystem.gap),
-        ...mastery.entries.map((e) => _buildSubjectTrackMeter(e.key, e.value, _getColorForSubject(e.key))),
-        
-        const SizedBox(height: DesignSystem.padding),
-      ],
-    );
-  }
-
-  Color _getColorForSubject(String subject) {
-    if (subject.contains('Quant')) return DesignSystem.accent;
-    if (subject.contains('Reasoning')) return DesignSystem.warning;
-    if (subject.contains('General')) return DesignSystem.primary;
-    return DesignSystem.primary;
-  }
-
-  Widget _buildSubjectTrackMeter(String title, double progress, Color color) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      child: GlassCard(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
-                const Spacer(),
-                Text('${(progress * 100).toInt()}%', style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 13)),
-              ],
-            ),
-            const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: Stack(
-                children: [
-                  Container(height: 8, color: Colors.white.withValues(alpha: 0.05)),
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 600),
-                    curve: Curves.easeOutCubic,
-                    height: 8,
-                    width: (MediaQuery.of(context).size.width - 96) * progress,
-                    decoration: BoxDecoration(
-                      color: color,
-                      borderRadius: BorderRadius.circular(6),
-                      boxShadow: [BoxShadow(color: color.withValues(alpha: 0.4), blurRadius: 4)],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTimelineRow(String title, String status, Color dotColor, {bool isFirst = false, bool isLast = false}) {
-    return ListTile(
-      leading: Column(
-        children: [
-          Container(width: 2, height: isFirst ? 0 : 12, color: Colors.white10),
-          Container(width: 10, height: 10, decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle)),
-          Expanded(child: Container(width: 2, color: isLast ? Colors.transparent : Colors.white10)),
-        ],
-      ),
-      title: Text(title, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
-      subtitle: Text(status, style: TextStyle(color: dotColor, fontSize: 11)),
-      dense: true,
-      minLeadingWidth: 16,
-    );
-  }
-
-  // ==========================================
-  // TAB 3: VELOCITY & EFFICIENCY
-  // ==========================================
-  Widget _buildVelocityView() {
-    return Column(
-      key: const ValueKey('velocity'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(child: _buildVelocityTile('Avg Speed', '42s', 'Optimal pace')),
-            const SizedBox(width: DesignSystem.gap),
-            Expanded(child: _buildVelocityTile('Streak Ratio', '4.2x', 'Highly consistent')),
-          ],
-        ),
-        const SizedBox(height: DesignSystem.gap),
-        GlassCard(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Mastery Velocity (Last 7 Days)', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'EXAM READINESS',
+                  style: TextStyle(
+                    color: c.ink3,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Stack(
+                alignment: Alignment.center,
+                children: [
+                  TweenAnimationBuilder<double>(
+                    tween: Tween<double>(begin: 0.0, end: readiness),
+                    duration: const Duration(milliseconds: 1000),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, value, child) {
+                      return CustomPaint(
+                        size: const Size(190, 190),
+                        painter: GaugePainter(
+                          progress: value,
+                          trackColor: c.bg2,
+                          progressColor: c.accent,
+                          strokeWidth: 14,
+                        ),
+                      );
+                    },
+                  ),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: '${(readiness * 100).toInt()}',
+                              style: Theme.of(context).textTheme.displayLarge?.copyWith(
+                                    fontSize: 38,
+                                    fontWeight: FontWeight.w800,
+                                    color: c.ink,
+                                    letterSpacing: -1.0,
+                                  ),
+                            ),
+                            TextSpan(
+                              text: '%',
+                              style: TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                                color: c.ink,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        readiness > 0 ? 'Readiness for $targetExam' : 'Practise a few topics to build this',
+                        style: TextStyle(
+                          color: c.ink2,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
               const SizedBox(height: 24),
-              SizedBox(
-                height: 180,
-                child: LineChart(
-                  LineChartData(
-                    gridData: FlGridData(show: true, drawVerticalLine: false, getDrawingHorizontalLine: (value) => FlLine(color: Colors.white10, strokeWidth: 1)),
-                    titlesData: const FlTitlesData(show: false),
-                    borderData: FlBorderData(show: false),
-                    lineBarsData: [
-                      LineChartBarData(
-                        spots: [
-                          const FlSpot(0, 30),
-                          const FlSpot(1, 45),
-                          const FlSpot(2, 40),
-                          const FlSpot(3, 65),
-                          const FlSpot(4, 72),
-                          const FlSpot(5, 78),
-                          const FlSpot(6, 82),
-                        ],
-                        isCurved: true,
-                        color: DesignSystem.accent,
-                        barWidth: 4,
-                        isStrokeCapRound: true,
-                        dotData: const FlDotData(show: false),
-                        belowBarData: BarAreaData(
-                          show: true,
-                          color: DesignSystem.accent.withValues(alpha: 0.1),
+              Divider(color: c.line, height: 1),
+              const SizedBox(height: 20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  _buildOverviewSubStat(avgScorePct != null ? '$avgScorePct%' : '—', 'Avg mock'),
+                  Container(width: 1, height: 28, color: c.line),
+                  _buildOverviewSubStat(accuracy, 'Accuracy'),
+                  Container(width: 1, height: 28, color: c.line),
+                  _buildOverviewSubStat(pacePerQuestion, 'Per question'),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+
+        // 2. Focus Areas Section Header
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'FOCUS AREAS',
+              style: TextStyle(
+                color: c.ink3,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.2,
+              ),
+            ),
+            GestureDetector(
+              onTap: () => context.go('/practice'),
+              child: Text(
+                'Practice all',
+                style: TextStyle(
+                  color: c.accent,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+
+        // Focus rows
+        if (weakTopics.isEmpty)
+          _buildEmptyState(Icons.track_changes_rounded, 'No weak areas yet. Practise a few topics and the ones that need work will show up here.'),
+        ...weakTopics.map((wt) {
+          final String name = wt['name'] ?? 'Topic';
+          // Stored as a 0–1 fraction
+          final int accVal = (((wt['accuracy'] as num?) ?? 0) * 100).round();
+          final String topicId = wt['id'] ?? '';
+          final String subtext = '$accVal% accuracy · needs revision';
+
+          return Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            decoration: prepCard(context),
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Container(
+                  width: 4,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: accVal < 50 ? c.warn : c.accent,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        style: TextStyle(
+                          color: c.ink,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14.5,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        subtext,
+                        style: TextStyle(
+                          color: c.ink2,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ],
                   ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              const Center(child: Text('Performance trending UP (+12%)', style: TextStyle(color: DesignSystem.accent, fontSize: 10, fontWeight: FontWeight.bold))),
-            ],
+                GestureDetector(
+                  onTap: () => _launchTargetedReview(name, topicId),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: c.accentWeak,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      'Practice',
+                      style: TextStyle(
+                        color: c.accent,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }),
+        const SizedBox(height: 24),
+
+        // 3. Recent Mocks Section Header
+        Text(
+          'RECENT MOCKS',
+          style: TextStyle(
+            color: c.ink3,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.2,
           ),
         ),
-        const SizedBox(height: DesignSystem.padding),
+        const SizedBox(height: 12),
+
+        // Recent Mocks Card Stack
+        if (recentMocks.isEmpty)
+          _buildEmptyState(Icons.assignment_outlined, 'No mocks taken yet. Your scores will appear here after your first test.')
+        else
+        GlassCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: List.generate(recentMocks.length, (index) {
+              final mock = recentMocks[index];
+              final title = mock['title'] ?? 'Mock Test';
+              final score = (mock['score'] as num).toInt();
+              final total = (mock['total_questions'] as num).toInt();
+              
+              // Formatting time
+              String timeAgo = 'Recently';
+              if (mock['updated_at'] != null) {
+                try {
+                  final dt = DateTime.parse(mock['updated_at']);
+                  final diff = DateTime.now().difference(dt).inDays;
+                  if (diff == 0) {
+                    timeAgo = 'Today';
+                  } else if (diff == 1) {
+                    timeAgo = 'Yesterday';
+                  } else {
+                    timeAgo = '$diff days ago';
+                  }
+                } catch (_) {}
+              }
+
+              final subtitle = timeAgo;
+
+              return Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: c.goodWeak,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(
+                            Icons.bar_chart_rounded,
+                            color: c.good,
+                            size: 20,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                title,
+                                style: TextStyle(
+                                  color: c.ink,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 14.5,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                subtitle,
+                                style: TextStyle(
+                                  color: c.ink2,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              '$score',
+                              style: TextStyle(
+                                color: c.ink,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            Text(
+                              '/$total',
+                              style: TextStyle(
+                                color: c.ink3,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (index < recentMocks.length - 1)
+                    Divider(color: c.line, height: 1, indent: 16, endIndent: 16),
+                ],
+              );
+            }),
+          ),
+        ),
+        const SizedBox(height: 32),
       ],
     );
   }
 
-  Widget _buildVelocityTile(String title, String val, String subtitle) {
-    return GlassCard(
+  Widget _buildOverviewSubStat(String value, String label) {
+    final c = context.prep;
+    return Column(
+      children: [
+        Text(
+          value,
+          style: TextStyle(
+            color: c.ink,
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          style: TextStyle(
+            color: c.ink3,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Average mock score as a percentage (mocks differ in length, so raw
+  /// scores aren't comparable). Null when no mocks have been completed.
+  int? _calculateAvgScorePct() {
+    final List<dynamic> recentMocks = _analyticsData?['recentMocks'] ?? [];
+    final pcts = recentMocks
+        .where((m) => ((m['total_questions'] as num?) ?? 0) > 0)
+        .map((m) => (m['score'] as num) / (m['total_questions'] as num))
+        .toList();
+    if (pcts.isEmpty) return null;
+    return (pcts.reduce((a, b) => a + b) / pcts.length * 100).round();
+  }
+
+  Widget _buildEmptyState(IconData icon, String message) {
+    final c = context.prep;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: prepCard(context),
       padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Text(title, style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 11)),
-          const SizedBox(height: 8),
-          Text(val, style: DesignSystem.interFont.copyWith(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 4),
-          Text(subtitle, style: const TextStyle(color: DesignSystem.accent, fontSize: 10, fontWeight: FontWeight.bold)),
+          Icon(icon, color: c.ink3, size: 22),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(color: c.ink2, fontSize: 13, fontWeight: FontWeight.w600, height: 1.4),
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildStaminaBar(String label, double heightRatio, Color color) {
+  // ==========================================
+  // TAB 2: SUBJECTS
+  // ==========================================
+  Widget _buildSubjectsPanel() {
+    final c = context.prep;
+    final Map<String, dynamic> rawMastery = _analyticsData?['subjectMastery'] ?? {};
+    
+    final List<Map<String, dynamic>> subjectList = [];
+    rawMastery.forEach((key, val) {
+      subjectList.add({
+        'name': key,
+        'mastery': (val as num).toDouble(),
+      });
+    });
+
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('${(heightRatio * 100).toInt()}%', style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
-        Container(
-          width: 24,
-          height: 100 * heightRatio,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(4),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(label, style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 10)),
+        const SizedBox(height: 4),
+        if (subjectList.isEmpty)
+          _buildEmptyState(Icons.menu_book_rounded, 'Subject mastery appears once you start practising topics.'),
+        ...subjectList.map((subj) {
+          final String name = subj['name'];
+          final double mastery = subj['mastery'];
+          final isStrong = mastery >= 0.70;
+
+          return Container(
+            margin: const EdgeInsets.only(bottom: 16),
+            decoration: prepCard(context),
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      name,
+                      style: TextStyle(
+                        color: c.ink,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14.5,
+                      ),
+                    ),
+                    Text(
+                      '${(mastery * 100).toInt()}%',
+                      style: TextStyle(
+                        color: isStrong ? c.good : c.accent,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14.5,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: Stack(
+                    children: [
+                      Container(height: 8, color: c.bg2),
+                      TweenAnimationBuilder<double>(
+                        tween: Tween<double>(begin: 0.0, end: mastery),
+                        duration: const Duration(milliseconds: 800),
+                        curve: Curves.easeOutCubic,
+                        builder: (context, value, child) {
+                          return FractionallySizedBox(
+                            widthFactor: value,
+                            child: Container(
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: isStrong ? c.good : c.accent,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        }),
+        const SizedBox(height: 24),
       ],
     );
+  }
+
+  // ==========================================
+  // TAB 3: PACE
+  // ==========================================
+  Widget _buildPacePanel() {
+    final c = context.prep;
+    
+    // Score % per completed mock, oldest → newest (service returns newest first)
+    final List<dynamic> mocks = _analyticsData?['recentMocks'] ?? [];
+    final List<double> scorePcts = mocks.reversed
+        .where((m) => ((m['total_questions'] as num?) ?? 0) > 0)
+        .map((m) => ((m['score'] as num) / (m['total_questions'] as num)).toDouble().clamp(0.0, 1.0))
+        .toList();
+
+    if (scorePcts.isEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 4),
+          _buildEmptyState(Icons.show_chart_rounded, 'Take a mock test to start tracking your score over time.'),
+        ],
+      );
+    }
+
+    final int changePts = ((scorePcts.last - scorePcts.first) * 100).round();
+    final String trendText = scorePcts.length < 2
+        ? 'Take another mock to see your trend'
+        : changePts == 0
+            ? 'No change since your first mock here'
+            : '${changePts > 0 ? '+' : ''}$changePts points since ${scorePcts.length} mocks ago';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GlassCard(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                scorePcts.length == 1 ? 'Score on your first mock' : 'Score over last ${scorePcts.length} mocks',
+                style: TextStyle(
+                  color: c.ink3,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.2,
+                ),
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                height: 140,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: List.generate(scorePcts.length, (index) {
+                    // Keep a sliver visible for 0% scores
+                    final heightFactor = scorePcts[index].clamp(0.03, 1.0);
+
+                    // Highlight the latest mock
+                    final Color barColor = index == scorePcts.length - 1 ? c.accent : c.accentWeak;
+
+                    return Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween<double>(begin: 0.0, end: heightFactor),
+                          duration: const Duration(milliseconds: 1000),
+                          curve: Curves.easeOutCubic,
+                          builder: (context, value, child) {
+                            return FractionallySizedBox(
+                              heightFactor: value,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: barColor,
+                                  borderRadius: const BorderRadius.only(
+                                    topLeft: Radius.circular(8),
+                                    topRight: Radius.circular(8),
+                                    bottomLeft: Radius.circular(4),
+                                    bottomRight: Radius.circular(4),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Center(
+                child: Text(
+                  trendText,
+                  style: TextStyle(
+                    color: c.ink2,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+      ],
+    );
+  }
+
+  void _launchTargetedReview(String topicName, String topicId) {
+    final targetTopic = Topic(
+      id: topicId,
+      name: topicName,
+      description: 'Targeted Analytics Handoff Recovery Review',
+    );
+    context.push('/practice/concepts', extra: targetTopic);
+  }
+}
+
+// ==========================================
+// CUSTOM PAINTER FOR CIRCULAR GAUGE
+// ==========================================
+class GaugePainter extends CustomPainter {
+  final double progress;
+  final Color trackColor;
+  final Color progressColor;
+  final double strokeWidth;
+
+  GaugePainter({
+    required this.progress,
+    required this.trackColor,
+    required this.progressColor,
+    required this.strokeWidth,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = (size.width - strokeWidth) / 2;
+
+    // Track circle
+    final trackPaint = Paint()
+      ..color = trackColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth;
+    canvas.drawCircle(center, radius, trackPaint);
+
+    // Progress arc
+    if (progress > 0) {
+      final progressPaint = Paint()
+        ..color = progressColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth
+        ..strokeCap = StrokeCap.round;
+
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius),
+        -3.141592653589793 / 2, // Start at 12 o'clock
+        2 * 3.141592653589793 * progress,
+        false,
+        progressPaint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant GaugePainter oldDelegate) {
+    return oldDelegate.progress != progress ||
+        oldDelegate.trackColor != trackColor ||
+        oldDelegate.progressColor != progressColor ||
+        oldDelegate.strokeWidth != strokeWidth;
   }
 }

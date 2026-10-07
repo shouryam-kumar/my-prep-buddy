@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:exam_prep_os/theme/design_system.dart';
+import 'package:go_router/go_router.dart';
+import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:provider/provider.dart';
 
@@ -32,6 +33,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
       final List<Map<String, dynamic>> dynamicList = realProfiles.map((p) {
         final name = p.fullName ?? 'Prep Soldier';
         return {
+          'userId': p.id,
           'name': name,
           'pts': p.totalXp,
           'ptsText': '${p.totalXp} pts',
@@ -40,25 +42,6 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
           'avatarInitials': name.isNotEmpty ? name[0].toUpperCase() : 'P',
         };
       }).toList();
-
-      // Backfill with high-quality mock candidates if database is small
-      final List<Map<String, dynamic>> mockBackfills = [
-        {'name': 'Rahul S.', 'pts': 1420, 'ptsText': '1420 pts', 'streak': '15 day streak', 'isMe': false, 'avatarInitials': 'R'},
-        {'name': 'Anjali K.', 'pts': 1390, 'ptsText': '1390 pts', 'streak': '10 day streak', 'isMe': false, 'avatarInitials': 'A'},
-        {'name': 'Amit P.', 'pts': 1250, 'ptsText': '1250 pts', 'streak': '15 day streak', 'isMe': false, 'avatarInitials': 'A'},
-        {'name': 'Sriya M.', 'pts': 1180, 'ptsText': '1180 pts', 'streak': '8 day streak', 'isMe': false, 'avatarInitials': 'S'},
-        {'name': 'Vikram R.', 'pts': 1100, 'ptsText': '1100 pts', 'streak': '12 day streak', 'isMe': false, 'avatarInitials': 'V'},
-        {'name': 'Neha G.', 'pts': 1050, 'ptsText': '1050 pts', 'streak': '5 day streak', 'isMe': false, 'avatarInitials': 'N'},
-        {'name': 'Karan J.', 'pts': 980, 'ptsText': '980 pts', 'streak': '20 day streak', 'isMe': false, 'avatarInitials': 'K'},
-      ];
-
-      for (var mock in mockBackfills) {
-        // Only append mock data if not already matching a real profile name
-        final alreadyExists = dynamicList.any((p) => p['name'].toString().toLowerCase() == mock['name'].toString().toLowerCase());
-        if (!alreadyExists) {
-          dynamicList.add(mock);
-        }
-      }
 
       // Sort by points descending
       dynamicList.sort((a, b) => (b['pts'] as num).compareTo(a['pts'] as num));
@@ -81,10 +64,11 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.prep;
     if (_isLoading) {
-      return const Scaffold(
-        backgroundColor: DesignSystem.background,
-        body: Center(child: CircularProgressIndicator(color: DesignSystem.primary)),
+      return Scaffold(
+        backgroundColor: c.bg,
+        body: Center(child: CircularProgressIndicator(color: c.accent)),
       );
     }
 
@@ -94,15 +78,15 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     final third = _leaderboardData.length > 2 ? _leaderboardData[2] : null;
 
     return Scaffold(
-      backgroundColor: DesignSystem.background,
+      backgroundColor: c.bg,
       appBar: AppBar(
-        title: Text('Leaderboard', style: DesignSystem.interFont.copyWith(fontWeight: FontWeight.bold)),
+        title: Text('Leaderboard', style: TextStyle(color: c.ink, fontWeight: FontWeight.bold, fontSize: 16)),
         backgroundColor: Colors.transparent,
         elevation: 0,
       ),
       body: RefreshIndicator(
         onRefresh: _loadLeaderboard,
-        color: DesignSystem.primary,
+        color: c.accent,
         child: Column(
           children: [
             // Top 3 Podium
@@ -115,40 +99,56 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     if (second != null)
-                      _buildPodiumItem(second['name'], '2', second['ptsText'], 80, isMe: second['isMe'] ?? false),
+                      _buildPodiumItem(context, second['name'], '2', second['ptsText'], 80, isMe: second['isMe'] ?? false, userId: second['userId']),
                     const SizedBox(width: 20),
-                    _buildPodiumItem(first['name'], '1', first['ptsText'], 110, isPrimary: true, isMe: first['isMe'] ?? false),
+                    _buildPodiumItem(context, first['name'], '1', first['ptsText'], 110, isPrimary: true, isMe: first['isMe'] ?? false, userId: first['userId']),
                     const SizedBox(width: 20),
                     if (third != null)
-                      _buildPodiumItem(third['name'], '3', third['ptsText'], 70, isMe: third['isMe'] ?? false),
+                      _buildPodiumItem(context, third['name'], '3', third['ptsText'], 70, isMe: third['isMe'] ?? false, userId: third['userId']),
                   ],
                 ),
               ),
             
             Expanded(
               child: Container(
-                padding: const EdgeInsets.all(DesignSystem.padding),
-                decoration: const BoxDecoration(
-                  color: DesignSystem.surface,
-                  borderRadius: BorderRadius.only(topLeft: Radius.circular(30), topRight: Radius.circular(30)),
+                padding: const EdgeInsets.all(Gap.pad),
+                decoration: BoxDecoration(
+                  color: c.surface,
+                  borderRadius: const BorderRadius.only(topLeft: Radius.circular(30), topRight: Radius.circular(30)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('GLOBAL RANKING', style: DesignSystem.interFont.copyWith(color: DesignSystem.onSurfaceVariant, fontWeight: FontWeight.bold, fontSize: 12, letterSpacing: 1.2)),
+                    Text(
+                      'GLOBAL RANKING',
+                      style: TextStyle(color: c.ink2, fontWeight: FontWeight.bold, fontSize: 12, letterSpacing: 1.2),
+                    ),
                     const SizedBox(height: 16),
+                    if (_leaderboardData.length <= 3)
+                      Text(
+                        'More rankings will appear here as more learners earn XP.',
+                        style: TextStyle(color: c.ink3, fontSize: 13),
+                      ),
                     Expanded(
                       child: ListView.builder(
                         itemCount: _leaderboardData.length > 3 ? _leaderboardData.length - 3 : 0,
                         itemBuilder: (context, index) {
                           final rankIndex = index + 3;
                           final data = _leaderboardData[rankIndex];
-                          return _buildRankTile(
-                            '${rankIndex + 1}',
-                            data['name'],
-                            data['ptsText'],
-                            data['streak'],
-                            isMe: data['isMe'] ?? false,
+                          return GestureDetector(
+                            onTap: () {
+                              if (data['userId'] != null) {
+                                context.push('/profile?userId=${data['userId']}');
+                              }
+                            },
+                            child: _buildRankTile(
+                              context,
+                              '${rankIndex + 1}',
+                              data['name'],
+                              data['ptsText'],
+                              data['streak'],
+                              isMe: data['isMe'] ?? false,
+                            ),
                           );
                         },
                       ),
@@ -163,76 +163,92 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     );
   }
 
-  Widget _buildPodiumItem(String name, String rank, String pts, double height, {bool isPrimary = false, bool isMe = false}) {
+  Widget _buildPodiumItem(BuildContext context, String name, String rank, String pts, double height, {bool isPrimary = false, bool isMe = false, String? userId}) {
+    final c = context.prep;
     final initials = name.isNotEmpty ? name[0].toUpperCase() : 'P';
-    return Column(
-      children: [
-        Container(
-          decoration: isMe ? BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: DesignSystem.accent, width: 2),
-          ) : null,
-          child: CircleAvatar(
-            radius: isPrimary ? 35 : 25,
-            backgroundColor: isPrimary ? DesignSystem.primary : Colors.white12,
-            child: Text(initials, style: TextStyle(color: Colors.white, fontSize: isPrimary ? 24 : 18, fontWeight: FontWeight.bold)),
+    return GestureDetector(
+      onTap: () {
+        if (userId != null) {
+          context.push('/profile?userId=$userId');
+        }
+      },
+      child: Column(
+        children: [
+          Container(
+            decoration: isMe ? BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: c.good, width: 2),
+            ) : null,
+            child: CircleAvatar(
+              radius: isPrimary ? 35 : 25,
+              backgroundColor: isPrimary ? c.accent : c.bg2,
+              child: Text(initials, style: TextStyle(color: Colors.white, fontSize: isPrimary ? 24 : 18, fontWeight: FontWeight.bold)),
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          name, 
-          style: TextStyle(
-            color: isMe ? DesignSystem.accent : Colors.white, 
-            fontWeight: (isPrimary || isMe) ? FontWeight.bold : FontWeight.normal,
+          const SizedBox(height: 8),
+          Text(
+            name, 
+            style: TextStyle(
+              color: isMe ? c.good : c.ink, 
+              fontWeight: (isPrimary || isMe) ? FontWeight.bold : FontWeight.normal,
+            ),
           ),
-        ),
-        const SizedBox(height: 12),
-        Container(
-          width: 60,
-          height: height,
-          decoration: BoxDecoration(
-            color: isPrimary ? DesignSystem.primary.withValues(alpha: 0.3) : Colors.white.withValues(alpha: 0.05),
-            borderRadius: const BorderRadius.only(topLeft: Radius.circular(12), topRight: Radius.circular(12)),
-            border: Border.all(color: isPrimary ? DesignSystem.primary : (isMe ? DesignSystem.accent : Colors.white12)),
+          const SizedBox(height: 12),
+          Container(
+            width: 60,
+            height: height,
+            decoration: BoxDecoration(
+              color: isPrimary ? c.accentWeak : c.bg2,
+              borderRadius: const BorderRadius.only(topLeft: Radius.circular(12), topRight: Radius.circular(12)),
+              border: Border.all(color: isPrimary ? c.accent : (isMe ? c.good : c.line)),
+            ),
+            child: Center(
+              child: Text(
+                rank,
+                style: TextStyle(
+                  color: isPrimary ? c.accent : (isMe ? c.good : c.ink),
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
           ),
-          child: Center(
-            child: Text(rank, style: TextStyle(color: isPrimary ? DesignSystem.primary : (isMe ? DesignSystem.accent : Colors.white70), fontSize: 24, fontWeight: FontWeight.bold)),
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(pts, style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 10)),
-      ],
+          const SizedBox(height: 4),
+          Text(pts, style: TextStyle(color: c.ink2, fontSize: 10)),
+        ],
+      ),
     );
   }
 
-  Widget _buildRankTile(String rank, String name, String pts, String streak, {bool isMe = false}) {
+  Widget _buildRankTile(BuildContext context, String rank, String name, String pts, String streak, {bool isMe = false}) {
+    final c = context.prep;
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: isMe ? DesignSystem.primary.withValues(alpha: 0.1) : Colors.white.withValues(alpha: 0.03),
+        color: isMe ? c.accentWeak : c.bg2,
         borderRadius: BorderRadius.circular(16),
-        border: isMe ? Border.all(color: DesignSystem.primary.withValues(alpha: 0.4)) : null,
+        border: isMe ? Border.all(color: c.accent.withOpacity(0.4)) : null,
       ),
       child: Row(
         children: [
-          SizedBox(width: 30, child: Text(rank, style: TextStyle(color: isMe ? DesignSystem.primary : DesignSystem.onSurfaceVariant, fontWeight: FontWeight.bold))),
+          SizedBox(width: 30, child: Text(rank, style: TextStyle(color: isMe ? c.accent : c.ink2, fontWeight: FontWeight.bold))),
           CircleAvatar(
             radius: 18, 
-            backgroundColor: isMe ? DesignSystem.primary : Colors.white12, 
-            child: Icon(Icons.person, size: 20, color: isMe ? Colors.white : Colors.white38),
+            backgroundColor: isMe ? c.accent : c.lineStrong, 
+            child: Icon(Icons.person, size: 20, color: isMe ? Colors.white : c.ink3),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(name, style: TextStyle(color: isMe ? DesignSystem.primary : Colors.white, fontWeight: FontWeight.bold)),
-                Text(streak, style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 10)),
+                Text(name, style: TextStyle(color: isMe ? c.accent : c.ink, fontWeight: FontWeight.bold)),
+                Text(streak, style: TextStyle(color: c.ink2, fontSize: 10)),
               ],
             ),
           ),
-          Text(pts, style: const TextStyle(color: DesignSystem.accent, fontWeight: FontWeight.bold)),
+          Text(pts, style: TextStyle(color: c.good, fontWeight: FontWeight.bold)),
         ],
       ),
     );

@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:exam_prep_os/theme/design_system.dart';
+import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/models/topic.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
+import 'package:exam_prep_os/services/srs_service.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ConceptDeckScreen extends StatefulWidget {
@@ -24,8 +27,30 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
   bool _showSuccessOverlay = false;
   bool _isLoading = true;
   bool _isAnswerRevealed = false;
+  late SharedPreferences _prefs;
+  final Set<String> _answeredQuizzes = {};
 
-  bool get _isQuizCard => _currentIndex > 0 && (_currentIndex + 1) % 4 == 0;
+  // Interactive study view modes: true = Flashcard mode (flip card), false = Study Sheet mode (scroll sheet)
+  bool _isFlashcardMode = false;
+  bool _isCardFlipped = false;
+
+  bool get _isQuizCard => _deckCards.isNotEmpty && _currentIndex < _deckCards.length && _deckCards[_currentIndex]['isQuiz'] == true;
+
+  int get _currentKnowledgeCardIndex {
+    int count = 0;
+    for (int i = 0; i <= _currentIndex && i < _deckCards.length; i++) {
+      if (_deckCards[i]['isQuiz'] != true) count++;
+    }
+    return count;
+  }
+
+  int get _totalKnowledgeCards {
+    int count = 0;
+    for (var card in _deckCards) {
+      if (card['isQuiz'] != true) count++;
+    }
+    return count;
+  }
   
   // MCQ Quiz State
   int? _selectedOptionIndex;
@@ -41,23 +66,61 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
   @override
   void initState() {
     super.initState();
+    _initPrefsAndLoad();
+  }
+
+  Future<void> _initPrefsAndLoad() async {
+    _prefs = await SharedPreferences.getInstance();
+    final keys = _prefs.getKeys();
+    for (var key in keys) {
+      if (key.startsWith('quiz_')) {
+        _answeredQuizzes.add(key);
+      }
+    }
     _loadRemoteCurriculum();
+  }
+
+  List<Map<String, dynamic>> _buildDeckWithQuizzes(List<Map<String, dynamic>> rawCards, {bool skipQuizzes = false}) {
+    List<Map<String, dynamic>> processed = [];
+    int conceptCount = 0;
+    final random = Random();
+    
+    for (int i = 0; i < rawCards.length; i++) {
+      conceptCount++;
+      processed.add({...rawCards[i], 'isQuiz': false});
+      
+      // Inject 2 consecutive quizzes every 3 knowledge cards
+      if (!skipQuizzes && conceptCount > 0 && conceptCount % 3 == 0) {
+        int startIdx = i >= 2 ? i - 2 : 0;
+        List<Map<String, dynamic>> recentCards = List.from(rawCards.sublist(startIdx, i + 1));
+        
+        if (recentCards.length >= 2) {
+          recentCards.shuffle(random);
+          processed.add({...recentCards[0], 'isQuiz': true, 'quizId': 'quiz_${widget.topic?.id}_${recentCards[0]['title']}'});
+          processed.add({...recentCards[1], 'isQuiz': true, 'quizId': 'quiz_${widget.topic?.id}_${recentCards[1]['title']}'});
+        }
+      }
+    }
+    return processed;
   }
 
   Future<void> _loadRemoteCurriculum() async {
     final service = context.read<SupabaseService>();
-    final topicId = widget.topic?.id;
+    String? topicId = widget.topic?.id;
+    
+    if (topicId != null && topicId.startsWith('fallback') && widget.topic?.parentId != null) {
+      topicId = widget.topic?.parentId;
+    }
     
     if (topicId != null && topicId.isNotEmpty) {
       final remoteData = await service.fetchDeckContent(topicId, topicName: widget.topic?.name);
       if (remoteData.isNotEmpty) {
-        // Fetch current progress to resume from last card
         final perfMap = await service.getPerformanceForTopics([topicId]);
         final progress = perfMap['$topicId-learned'] ?? 0.0;
 
         if (mounted) {
           setState(() {
-            _deckCards = remoteData.map((row) => {
+            final rawMapped = remoteData.map((row) => {
               'title': row['title'] ?? 'Core Knowledge Block',
               'subtitle': row['subtitle'] ?? '',
               'formula': row['formula_text'] ?? '',
@@ -70,7 +133,8 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
               'deepDive': row['deep_dive_text'] ?? '',
             }).toList();
             
-            // Resume logic: jump to the card corresponding to the current progress
+            _deckCards = _buildDeckWithQuizzes(rawMapped, skipQuizzes: progress >= 0.8);
+            
             if (progress > 0 && progress < 1.0) {
               _currentIndex = (progress * _deckCards.length).floor();
               if (_currentIndex >= _deckCards.length) {
@@ -86,93 +150,12 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
       }
     }
 
-    // High-speed fallback to ensure 100% offline operational capacity
-    final name = widget.topic?.name ?? widget.deckTitle ?? 'Universal Foundations';
-    
+    // No cards for this topic (or the fetch failed): show the empty state
+    // rather than unrelated placeholder content.
     if (mounted) {
       setState(() {
-        if (name.contains('Geometry')) {
-          _deckCards = [
-            {
-              'title': 'The Pythagoras Foundation',
-              'subtitle': 'In any right-angled triangle, the area of the square whose side is the hypotenuse equals the sum of the areas of the squares on the other two sides.',
-              'formula': 'a² + b² = c²',
-              'tip': 'Verify integer multipliers (e.g., 3-4-5, 5-12-13) before executing manual roots.',
-              'figureCaption': 'Fig 1.1: Right-angled bounds mapping segment c.',
-              'glossaryTerm': 'hypotenuse',
-              'glossaryDef': 'The longest side of a right-angled triangle, opposite the right angle.',
-              'drillTopicName': 'Pythagoras Triplets',
-            },
-            {
-              'title': 'Apollonius Median Bounds',
-              'subtitle': 'Maps absolute median lengths to the surrounding triangle boundaries, enabling direct calculation of internal dividing nodes.',
-              'formula': 'AB² + AC² = 2(AD² + BD²)',
-              'tip': 'AD represents the internal median bisecting base BC.',
-              'figureCaption': 'Fig 1.2: Median segment AD bisecting base BC.',
-              'glossaryTerm': 'median',
-              'glossaryDef': 'A line segment joining a vertex to the midpoint of the opposing side.',
-              'drillTopicName': 'Median Vector Proportions',
-            },
-            {
-              'title': 'Cyclic Chord Intersections',
-              'subtitle': 'Intersecting internal chords split segments such that their individual sub-products balance symmetrically.',
-              'formula': 'AE × EB = CE × ED',
-              'tip': 'Ensures instant verification of circle secants without trigonometric functions.',
-              'figureCaption': 'Fig 1.3: Chords intersecting cleanly at interior node E.',
-              'glossaryTerm': 'secants',
-              'glossaryDef': 'A straight line cutting a curve or bounding circle at two distinct points.',
-              'drillTopicName': 'Intersecting Chords Theorem',
-            },
-          ];
-        } else if (name.contains('Syllogism')) {
-          _deckCards = [
-            {
-              'title': 'Universal Identity Premise',
-              'subtitle': 'A true statement of "All A are B" mandates unidirectional inclusion. The reverse container mapping remains undefined.',
-              'formula': 'A ⊆ B does NOT imply B ⊆ A',
-              'tip': 'Never mark reverse constraints true unless supported by symmetric Venn exclusions.',
-              'figureCaption': 'Fig 2.1: Concentric layout mapping outer boundary set B.',
-              'glossaryTerm': 'unidirectional',
-              'glossaryDef': 'Operating or moving in a single designated direction of deduction.',
-              'drillTopicName': 'Unidirectional Deductions',
-            },
-            {
-              'title': 'Symmetric Overlap Condition',
-              'subtitle': 'A premise declaring "Some A are B" guarantees continuous bidirectional intersection zones.',
-              'formula': 'A ∩ B ≠ ∅',
-              'tip': 'Validates intermediate cross-chain deduction chains immediately.',
-              'figureCaption': 'Fig 2.2: Venn regions isolating shared target set properties.',
-              'glossaryTerm': 'intersection',
-              'glossaryDef': 'The set containing all elements common to both input parameters.',
-              'drillTopicName': 'Symmetric Venn Overlaps',
-            },
-          ];
-        } else {
-          _deckCards = [
-            {
-              'title': 'Euler Totient Cycle',
-              'subtitle': 'Counts positive integers up to a designated ceiling that maintain relative prime independence.',
-              'formula': 'φ(n) = n ∏ (1 - 1/p)',
-              'tip': 'Accelerates modular division processing nodes without manual remainder iterations.',
-              'figureCaption': 'Fig 3.1: Prime modulo distribution map across integer parameters.',
-              'glossaryTerm': 'totient',
-              'glossaryDef': 'The count of integers smaller than n that are coprime to n.',
-              'drillTopicName': 'Modular Division Totients',
-            },
-            {
-              'title': 'Divisibility Conformance',
-              'subtitle': 'Alternating numerical position subtractions isolate factors of 11 accurately.',
-              'formula': '|(∑ Even) - (∑ Odd)| mod 11 = 0',
-              'tip': 'Resolves multi-digit banking cipher keys instantly.',
-              'figureCaption': 'Fig 3.2: Alternating digit index graph tracking parity signs.',
-              'glossaryTerm': 'parity',
-              'glossaryDef': 'The property of an integer indicating whether it is even or odd.',
-              'drillTopicName': 'Cipher Parity Division',
-            },
-          ];
-        }
+        _deckCards = [];
         _isLoading = false;
-        _resetCardInteractions();
       });
     }
   }
@@ -181,35 +164,6 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
   void dispose() {
     _audioTimer?.cancel();
     super.dispose();
-  }
-
-  // ignore: unused_element
-  void _toggleBookmark(int index) {
-    setState(() {
-      if (_bookmarkedCards.contains(index)) {
-        _bookmarkedCards.remove(index);
-      } else {
-        _bookmarkedCards.add(index);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                const Icon(Icons.star_rounded, color: DesignSystem.warning, size: 18),
-                const SizedBox(width: 8),
-                Text(
-                  'Added to Day 1 Priority Review Hub!',
-                  style: TextStyle(color: DesignSystem.background, fontWeight: FontWeight.bold, fontSize: 12),
-                ),
-              ],
-            ),
-            backgroundColor: DesignSystem.surface,
-            duration: const Duration(seconds: 2),
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-        );
-      }
-    });
   }
 
   void _toggleAudio() {
@@ -234,16 +188,17 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
   }
 
   void _showGlossaryDialog(String term, String definition) {
+    final c = context.prep;
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: DesignSystem.surface,
+        backgroundColor: c.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
-            Icon(Icons.menu_book_rounded, color: DesignSystem.primary, size: 20),
+            Icon(Icons.menu_book_rounded, color: c.accent, size: 20),
             const SizedBox(width: 8),
-            Text('Glossary Term', style: TextStyle(color: DesignSystem.primary, fontSize: 13, fontWeight: FontWeight.bold)),
+            Text('Glossary Term', style: TextStyle(color: c.accent, fontSize: 13, fontWeight: FontWeight.bold)),
           ],
         ),
         content: Column(
@@ -252,68 +207,19 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
           children: [
             Text(
               term.toUpperCase(),
-              style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 0.5),
+              style: TextStyle(color: c.ink, fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 0.5),
             ),
             const SizedBox(height: 8),
             Text(
               definition,
-              style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
+              style: TextStyle(color: c.ink2, fontSize: 13, height: 1.4),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text('DISMISS', style: TextStyle(color: DesignSystem.primary, fontSize: 12, fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ignore: unused_element
-  void _showAddNoteDialog() {
-    final TextEditingController controller = TextEditingController(text: _itemNotes[_currentIndex]);
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: DesignSystem.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Add Custom Rule Note', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)),
-        content: TextField(
-          controller: controller,
-          style: const TextStyle(color: Colors.white, fontSize: 13),
-          maxLines: 3,
-          decoration: InputDecoration(
-            hintText: 'Type your study note or memory shortcut here...',
-            hintStyle: const TextStyle(color: Colors.white38, fontSize: 12),
-            filled: true,
-            fillColor: DesignSystem.background.withValues(alpha: 0.5),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('CANCEL', style: TextStyle(color: Colors.white54, fontSize: 11)),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              setState(() {
-                if (controller.text.trim().isNotEmpty) {
-                  _itemNotes[_currentIndex] = controller.text.trim();
-                } else {
-                  _itemNotes.remove(_currentIndex);
-                }
-              });
-              Navigator.pop(context);
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: DesignSystem.primary,
-              foregroundColor: DesignSystem.background,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-            child: const Text('SAVE NOTE', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
+            child: Text('DISMISS', style: TextStyle(color: c.accent, fontSize: 12, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -321,7 +227,6 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
   }
 
   void _launchRuleDrill(String targetDrillName) {
-    // Dispatch student straight to active practice tailored for this constraint
     context.push(
       '/practice/active',
       extra: Topic(
@@ -341,13 +246,38 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
     }
   }
 
-  void _nextCard() {
-    // Record incremental progress
+  void _nextCard() async {
+    if (_currentIndex < _deckCards.length && widget.topic != null) {
+      final card = _deckCards[_currentIndex];
+      if (card['isQuiz'] != true) {
+        final cardTitle = card['title'] as String;
+        final topicId = widget.topic!.id;
+        final supabaseService = context.read<SupabaseService>();
+        await SrsService.rateCard(
+          prefs: _prefs,
+          topicId: topicId,
+          cardTitle: cardTitle,
+          quality: 4, // Auto-advance SRS schedule under-the-hood on completion
+          supabaseService: supabaseService,
+        );
+      }
+    }
+
     if (widget.topic != null) {
       final service = context.read<SupabaseService>();
       final progress = (_currentIndex + 1).toDouble() / _deckCards.length.toDouble();
-      debugPrint('DEBUG DECK: Card ${_currentIndex + 1}/${_deckCards.length} = ${(progress * 100).toStringAsFixed(0)}% for topic ${widget.topic!.id}');
       service.saveTopicLearningProgress(widget.topic!.id, progress);
+    }
+
+    if (_isQuizCard && _selectedOptionIndex != null) {
+      final card = _deckCards[_currentIndex];
+      final option = _currentQuizOptions[_selectedOptionIndex!];
+      if (option == card['title']) {
+        if (card.containsKey('quizId')) {
+          _answeredQuizzes.add(card['quizId'] as String);
+          _prefs.setBool(card['quizId'] as String, true);
+        }
+      }
     }
 
     if (_currentIndex < _deckCards.length - 1) {
@@ -380,11 +310,13 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
     _audioProgress = 0.0;
     _isAnswerRevealed = false;
     _selectedOptionIndex = null;
+    _isCardFlipped = false;
     _audioTimer?.cancel();
     
     if (_isQuizCard && _deckCards.isNotEmpty) {
       final currentTitle = _deckCards[_currentIndex]['title'] as String;
       final otherTitles = _deckCards
+          .where((c) => c['isQuiz'] != true)
           .map((c) => c['title'] as String)
           .where((t) => t != currentTitle)
           .toList()
@@ -396,19 +328,17 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
     }
   }
 
-  // Parses body description to inject underlined tappable glossary widgets
-  // ignore: unused_element
+  // Parses description to inject underlined glossary terms
   Widget _buildGlossaryText(String fullText, String targetTerm, String definition) {
+    final c = context.prep;
     final lowerText = fullText.toLowerCase();
     final lowerTerm = targetTerm.toLowerCase();
     final startIndex = lowerText.indexOf(lowerTerm);
 
-    if (startIndex == -1) {
+    if (startIndex == -1 || targetTerm.isEmpty) {
       return Text(
         fullText,
-        style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
-        maxLines: 3,
-        overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: c.ink2, fontSize: 14.5, height: 1.45),
       );
     }
 
@@ -417,10 +347,8 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
     final afterText = fullText.substring(startIndex + targetTerm.length);
 
     return RichText(
-      maxLines: 3,
-      overflow: TextOverflow.ellipsis,
       text: TextSpan(
-        style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.4, fontFamily: 'Inter'),
+        style: TextStyle(color: c.ink2, fontSize: 14.5, height: 1.45, fontFamily: 'Plus Jakarta Sans'),
         children: [
           TextSpan(text: beforeText),
           WidgetSpan(
@@ -429,18 +357,18 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
             child: GestureDetector(
               onTap: () => _showGlossaryDialog(targetTerm, definition),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                 decoration: BoxDecoration(
-                  color: DesignSystem.primary.withValues(alpha: 0.15),
+                  color: c.accentWeak,
                   borderRadius: BorderRadius.circular(4),
-                  border: Border(bottom: BorderSide(color: DesignSystem.primary, width: 1.5)),
+                  border: Border(bottom: BorderSide(color: c.accent, width: 1.5)),
                 ),
                 child: Text(
                   termText,
                   style: TextStyle(
-                    color: DesignSystem.primary,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
+                    color: c.accent,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13.5,
                   ),
                 ),
               ),
@@ -454,28 +382,29 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.prep;
+    
     if (_isLoading) {
-      return const Scaffold(
-        backgroundColor: DesignSystem.background,
-        body: Center(child: CircularProgressIndicator(color: DesignSystem.primary)),
+      return Scaffold(
+        backgroundColor: c.bg,
+        body: Center(child: CircularProgressIndicator(color: c.accent)),
       );
     }
     
     if (_deckCards.isEmpty) {
       return Scaffold(
-        backgroundColor: DesignSystem.background,
+        backgroundColor: c.bg,
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.auto_awesome_mosaic_rounded, color: Colors.white24, size: 48),
+              Icon(Icons.layers_clear_rounded, color: c.ink3, size: 48),
               const SizedBox(height: 12),
-              const Text('Module Content Streaming Offline', style: TextStyle(color: Colors.white54, fontSize: 13)),
+              Text('No concept cards for this topic yet', style: TextStyle(color: c.ink2, fontSize: 14)),
               const SizedBox(height: 16),
-              ElevatedButton(
+              FilledButton(
                 onPressed: () => context.canPop() ? context.pop() : context.go('/home'),
-                style: ElevatedButton.styleFrom(backgroundColor: DesignSystem.primary),
-                child: const Text('RETURN TO HUB', style: TextStyle(color: DesignSystem.background, fontSize: 11, fontWeight: FontWeight.bold)),
+                child: const Text('Go back'),
               ),
             ],
           ),
@@ -484,127 +413,89 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
     }
 
     final card = _deckCards[_currentIndex];
-    final primaryAccent = DesignSystem.primary;
 
     return Scaffold(
-      backgroundColor: DesignSystem.background,
+      backgroundColor: c.bg,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        leading: IconButton(
+          icon: Icon(Icons.close, color: c.ink, size: 20),
+          onPressed: () => context.canPop() ? context.pop() : context.go('/home'),
+        ),
+        title: Row(
+          children: [
+            // Linear Segmented Progress Bar matching mockups
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(R.pill),
+                child: LinearProgressIndicator(
+                  value: (_currentIndex + 1) / _deckCards.length,
+                  backgroundColor: c.line,
+                  valueColor: AlwaysStoppedAnimation<Color>(c.accent),
+                  minHeight: 8,
+                ),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Text(
+              '${_currentIndex + 1} / ${_deckCards.length}',
+              style: TextStyle(color: c.ink2, fontSize: 13, fontWeight: FontWeight.w800),
+            ),
+          ],
+        ),
+        actions: const [],
+      ),
       body: SafeArea(
         child: Stack(
           children: [
             Column(
               children: [
-                // Minimalist Progress Track
-                // Top Header Text
-                Padding(
-                  padding: const EdgeInsets.only(top: 16, bottom: 8),
-                  child: Center(
-                    child: Text(
-                      (widget.deckTitle ?? widget.topic?.subject ?? 'CONCEPT MODULE').toUpperCase(),
-                      style: const TextStyle(color: Colors.white54, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.2),
-                    ),
-                  ),
-                ),
-                // Minimalist Progress Track
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                  child: Row(
-                    children: [
-                      Text(
-                        '${_currentIndex + 1}/${_deckCards.length}',
-                        style: const TextStyle(color: Colors.white54, fontSize: 11, fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Row(
-                          children: List.generate(_deckCards.length, (index) {
-                            final isCompleted = index <= _currentIndex;
-                            return Expanded(
-                              child: Container(
-                                height: 4,
-                                margin: EdgeInsets.only(right: index == _deckCards.length - 1 ? 0 : 4),
-                                decoration: BoxDecoration(
-                                  color: isCompleted ? primaryAccent : Colors.white.withValues(alpha: 0.05),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                              ),
-                            );
-                          }),
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      IconButton(
-                        icon: const Icon(Icons.close, color: Colors.white54, size: 20),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                        onPressed: () {
-                          if (context.canPop()) {
-                            context.pop();
-                          } else {
-                            context.go('/home');
-                          }
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Scroll-Free Rigid Viewport-Locked Container
                 Expanded(
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 300),
-                    transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
-                    child: Padding(
-                      key: ValueKey('$_currentIndex-$_isAnswerRevealed'),
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      child: _isQuizCard ? _buildQuizCard(card) : _buildKnowledgeCard(card),
-                    ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(Gap.pad),
+                    child: _isQuizCard
+                        ? _buildQuizCheckpoint(card)
+                        : (_isFlashcardMode ? _buildFlashcardView(card) : _buildStudySheetView(card)),
                   ),
                 ),
               ],
             ),
-            // Immersive Completion Graphics Overlay Layer
+            
+            // Completion Overlay
             if (_showSuccessOverlay)
               Positioned.fill(
-                child: TweenAnimationBuilder<double>(
-                  duration: const Duration(milliseconds: 400),
-                  curve: Curves.easeOutBack,
-                  tween: Tween<double>(begin: 0, end: 1),
-                  builder: (context, scale, _) => Container(
-                    decoration: BoxDecoration(
-                      color: DesignSystem.background.withValues(alpha: 0.95),
-                    ),
-                    child: Center(
-                      child: Transform.scale(
-                        scale: scale,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(24),
-                              decoration: BoxDecoration(
-                                color: DesignSystem.primary.withValues(alpha: 0.2),
-                                shape: BoxShape.circle,
-                                border: Border.all(color: DesignSystem.primary, width: 2),
-                              ),
-                              child: const Icon(Icons.workspace_premium_rounded, color: DesignSystem.primary, size: 64),
-                            ),
-                            const SizedBox(height: 20),
-                            const Text(
-                              'MODULE CONQUERED!',
-                              style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 1.5),
-                            ),
-                            const SizedBox(height: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                              decoration: BoxDecoration(color: DesignSystem.warning, borderRadius: BorderRadius.circular(12)),
-                              child: const Text(
-                                '+50 Mastery XP',
-                                style: TextStyle(color: DesignSystem.background, fontWeight: FontWeight.bold, fontSize: 12),
-                              ),
-                            ),
-                          ],
+                child: Container(
+                  color: c.bg.withOpacity(0.95),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                            color: c.accentWeak,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: c.accent, width: 2),
+                          ),
+                          child: Icon(Icons.workspace_premium_rounded, color: c.accent, size: 64),
                         ),
-                      ),
+                        const SizedBox(height: 20),
+                        Text(
+                          'MODULE CONQUERED!',
+                          style: TextStyle(color: c.ink, fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 1.5),
+                        ),
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                          decoration: BoxDecoration(color: c.good, borderRadius: BorderRadius.circular(12)),
+                          child: const Text(
+                            '+50 Mastery XP',
+                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -614,42 +505,319 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
       ),
     );
   }
-  Widget _buildTopicChips() {
-    final String subjectName = widget.topic?.subject ?? widget.deckTitle ?? 'General';
-    final String topicName = widget.topic?.name ?? 'Concept';
-    return Row(
+
+  // 1. FLASHCARD REDESIGN (Duolingo flip card with 3D Y-axis rotation)
+  Widget _buildFlashcardView(Map<String, dynamic> card) {
+    final c = context.prep;
+    
+    return Column(
       children: [
-        Flexible(
-          child: _buildChip(subjectName),
-        ),
-        const SizedBox(width: 6),
         Expanded(
-          flex: 2,
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: _buildChip(topicName),
+          child: Center(
+            child: GestureDetector(
+              onTap: () => setState(() => _isCardFlipped = !_isCardFlipped),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween<double>(begin: 0, end: _isCardFlipped ? pi : 0),
+                duration: const Duration(milliseconds: 400),
+                builder: (context, angle, child) {
+                  final isBack = angle >= pi / 2;
+                  return Transform(
+                    transform: Matrix4.identity()
+                      ..setEntry(3, 2, 0.001) // perspective
+                      ..rotateY(angle),
+                    alignment: Alignment.center,
+                    child: isBack
+                        ? Transform(
+                            transform: Matrix4.identity()..rotateY(pi),
+                            alignment: Alignment.center,
+                            child: _buildFlashcardBack(card),
+                          )
+                        : _buildFlashcardFront(card),
+                  );
+                },
+              ),
+            ),
           ),
         ),
-        const SizedBox(width: 6),
-        _buildChip('Focus', isOutline: true),
+        const SizedBox(height: 20),
+        // Flashcard controls
+        _isCardFlipped
+            ? Row(
+                children: [
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: _nextCard,
+                      style: FilledButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(R.btn),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(_currentIndex == _deckCards.length - 1 ? 'Finish' : 'Next Card'),
+                          const SizedBox(width: 6),
+                          Icon(Icons.arrow_forward, size: 16, color: c.surface),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            : Row(
+                children: [
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () => setState(() => _isCardFlipped = true),
+                      style: FilledButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(R.btn),
+                        ),
+                      ),
+                      child: const Text('Reveal Answer'),
+                    ),
+                  ),
+                ],
+              ),
+      ],
+    );
+  }
+
+  Widget _buildFlashcardFront(Map<String, dynamic> card) {
+    final c = context.prep;
+    return Container(
+      width: double.infinity,
+      height: 320,
+      padding: const EdgeInsets.all(24),
+      decoration: prepCard(context, radius: R.card),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                (widget.deckTitle ?? 'Quant').toUpperCase(),
+                style: TextStyle(color: c.ink3, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(color: c.accentWeak, borderRadius: BorderRadius.circular(R.pill)),
+                child: Text('Card', style: TextStyle(color: c.accent, fontSize: 10, fontWeight: FontWeight.w800)),
+              ),
+            ],
+          ),
+          const Spacer(),
+          Text(
+            card['title'] as String,
+            style: TextStyle(color: c.ink, fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -0.5),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Inquire and learn this concept rule.',
+            style: TextStyle(color: c.ink3, fontSize: 13.5, fontWeight: FontWeight.w500),
+          ),
+          const Spacer(),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.touch_app_rounded, size: 16, color: c.accent),
+              const SizedBox(width: 6),
+              Text('Tap to reveal answer', style: TextStyle(color: c.accent, fontSize: 12.5, fontWeight: FontWeight.w800)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFlashcardBack(Map<String, dynamic> card) {
+    final c = context.prep;
+    return Container(
+      width: double.infinity,
+      height: 320,
+      padding: const EdgeInsets.all(24),
+      decoration: prepCard(context, radius: R.card).copyWith(
+        border: Border.all(color: c.accent.withOpacity(0.4), width: 1.5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'EXPLANATION',
+                style: TextStyle(color: c.accent, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(color: c.accentWeak, borderRadius: BorderRadius.circular(R.pill)),
+                child: Text('Card', style: TextStyle(color: c.accent, fontSize: 10, fontWeight: FontWeight.w800)),
+              ),
+            ],
+          ),
+          const Spacer(),
+          Text(
+            card['subtitle'] as String,
+            style: TextStyle(color: c.ink, fontSize: 15.5, height: 1.45, fontWeight: FontWeight.w600),
+          ),
+          if (card['formula'] != null && (card['formula'] as String).isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: c.bg2, borderRadius: BorderRadius.circular(8)),
+              child: Text(
+                card['formula'] as String,
+                style: TextStyle(color: c.accent, fontWeight: FontWeight.bold, fontSize: 13.5),
+              ),
+            ),
+          ],
+          const Spacer(),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text('Tap to flip back', style: TextStyle(color: c.ink3, fontSize: 12, fontWeight: FontWeight.w600)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // 2. STUDY SHEET REDESIGN (Scrollable study sheet view)
+  Widget _buildStudySheetView(Map<String, dynamic> card) {
+    final c = context.prep;
+    final subjectName = widget.topic?.subject ?? widget.deckTitle ?? 'General';
+    final topicName = widget.topic?.name ?? 'Prehistory';
+
+    return Column(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Info chips
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    _buildChip(subjectName),
+                    _buildChip(topicName),
+                    _buildChip('Focus', isOutline: true),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                // Title
+                Text(
+                  card['title'] as String,
+                  style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                    color: c.ink,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                // Subtitle / Intro text
+                _buildGlossaryText(
+                  card['subtitle'] as String,
+                  card['glossaryTerm'] as String,
+                  card['glossaryDef'] as String,
+                ),
+                const SizedBox(height: 20),
+
+                // Audio Player
+                _buildAudioPlayerCard(),
+                const SizedBox(height: 20),
+
+                // Infographic / Image Slot
+                if (card['imageUrl'] != null && (card['imageUrl'] as String).isNotEmpty) ...[
+                  _buildInfographic(card['imageUrl'] as String, card['figureCaption'] as String),
+                  const SizedBox(height: 20),
+                ],
+
+                // Callouts (Memory Hook & Exam Trap)
+                if (card['tip'] != null && (card['tip'] as String).isNotEmpty) ...[
+                  _buildCallout(
+                    context,
+                    label: 'Remember this',
+                    body: card['tip'] as String,
+                    isTrap: false,
+                  ),
+                  const SizedBox(height: 12),
+                ],
+
+                if (card['formula'] != null && (card['formula'] as String).isNotEmpty) ...[
+                  _buildCallout(
+                    context,
+                    label: 'Exam trap',
+                    body: card['formula'] as String,
+                    isTrap: true,
+                  ),
+                  const SizedBox(height: 12),
+                ],
+
+                // Deep Dive Accordion
+                if (card['deepDive'] != null && (card['deepDive'] as String).isNotEmpty)
+                  DeepDiveAccordion(text: card['deepDive'] as String),
+                const SizedBox(height: 20),
+              ],
+            ),
+          ),
+        ),
+        // Next buttons / Footer CTA
+        Container(
+          padding: const EdgeInsets.only(top: 12),
+          child: Row(
+            children: [
+              if (_currentIndex > 0) ...[
+                OutlinedButton(
+                  onPressed: _prevCard,
+                  style: OutlinedButton.styleFrom(
+                    shape: const CircleBorder(),
+                    padding: const EdgeInsets.all(14),
+                    minimumSize: Size.zero,
+                  ),
+                  child: Icon(Icons.arrow_back_rounded, color: c.ink, size: 20),
+                ),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: FilledButton(
+                  onPressed: _nextCard,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(_currentIndex == _deckCards.length - 1 ? 'Finish' : 'Next Card'),
+                      const SizedBox(width: 6),
+                      Icon(Icons.arrow_forward, size: 16, color: c.surface),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
 
   Widget _buildChip(String label, {bool isOutline = false}) {
+    final c = context.prep;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: isOutline ? Colors.transparent : DesignSystem.innerBlock,
+        color: isOutline ? Colors.transparent : c.bg2,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isOutline ? DesignSystem.accent.withValues(alpha: 0.5) : DesignSystem.border),
+        border: Border.all(color: isOutline ? c.accent.withOpacity(0.5) : c.line),
       ),
       child: Text(
         label,
         style: TextStyle(
-          color: isOutline ? DesignSystem.accent : DesignSystem.onSurfaceVariant,
-          fontSize: 10,
-          fontWeight: FontWeight.bold,
+          color: isOutline ? c.accent : c.ink2,
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
         ),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
@@ -657,32 +825,29 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
     );
   }
 
-  Widget _buildAudioDictationBlock() {
+  Widget _buildAudioPlayerCard() {
+    final c = context.prep;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: DesignSystem.innerBlock.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: DesignSystem.border),
-      ),
+      padding: const EdgeInsets.all(16),
+      decoration: prepCard(context, radius: R.card),
       child: Row(
         children: [
           GestureDetector(
             onTap: _toggleAudio,
             child: Container(
               padding: const EdgeInsets.all(10),
-              decoration: const BoxDecoration(
-                color: DesignSystem.primary,
+              decoration: BoxDecoration(
+                color: c.accent,
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 _isPlayingAudio ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                color: DesignSystem.background,
+                color: Colors.white,
                 size: 20,
               ),
             ),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -691,130 +856,24 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Concept Audio', style: TextStyle(color: DesignSystem.onSurface, fontSize: 13, fontWeight: FontWeight.bold)),
+                    Text(
+                      'Listen to this concept',
+                      style: TextStyle(color: c.ink, fontSize: 13.5, fontWeight: FontWeight.w800),
+                    ),
                     Text(
                       '0:${(_audioProgress * 30).toInt().toString().padLeft(2, '0')} / 0:30', 
-                      style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 10)
+                      style: TextStyle(color: c.ink3, fontSize: 11, fontWeight: FontWeight.bold)
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
-                LinearProgressIndicator(
-                  value: _audioProgress,
-                  backgroundColor: DesignSystem.background,
-                  color: DesignSystem.primary,
-                  minHeight: 4,
+                ClipRRect(
                   borderRadius: BorderRadius.circular(2),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildKnowledgeCard(Map<String, dynamic> card) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: DesignSystem.surface,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: DesignSystem.border),
-      ),
-      child: Column(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildTopicChips(),
-                  const SizedBox(height: 16),
-                  Text(
-                    card['title'] as String,
-                    style: DesignSystem.interFont.copyWith(
-                      color: DesignSystem.onSurface,
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      height: 1.2,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    card['subtitle'] as String,
-                    style: const TextStyle(
-                      color: DesignSystem.onSurfaceVariant,
-                      fontSize: 15,
-                      height: 1.5,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  
-                  _buildAudioDictationBlock(),
-                  const SizedBox(height: 20),
-                  
-                  if (card['imageUrl'] != null && (card['imageUrl'] as String).isNotEmpty) ...[
-                    _buildImageBlock(card['imageUrl'] as String),
-                    const SizedBox(height: 20),
-                  ] else if ((card['title'] as String).toLowerCase().contains('aditya')) ...[
-                    _buildComparisonBlock(card),
-                    const SizedBox(height: 20),
-                  ],
-                  
-                  if (card['tip'] != null && (card['tip'] as String).isNotEmpty)
-                    _buildInfoBlock('MEMORY HOOK', card['tip'] as String, DesignSystem.accent),
-                  
-                  const SizedBox(height: 12),
-                  
-                  if (card['formula'] != null && (card['formula'] as String).isNotEmpty) ...[
-                    _buildInfoBlock('EXAM TRAP', card['formula'] as String, DesignSystem.warning),
-                    const SizedBox(height: 12),
-                  ],
-                  
-                  if (card['deepDive'] != null && (card['deepDive'] as String).isNotEmpty)
-                    DeepDiveAccordion(text: card['deepDive'] as String),
-                ],
-              ),
-            ),
-          ),
-          
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: const BoxDecoration(
-              border: Border(top: BorderSide(color: DesignSystem.border)),
-            ),
-            child: Row(
-              children: [
-                if (_currentIndex > 0) ...[
-                  GestureDetector(
-                    onTap: _prevCard,
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: DesignSystem.border),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.arrow_back_rounded, color: DesignSystem.onSurfaceVariant, size: 20),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                ],
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: _nextCard,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: DesignSystem.warning,
-                      foregroundColor: DesignSystem.background,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      elevation: 0,
-                    ),
-                    child: Text(
-                      _currentIndex == _deckCards.length - 1 ? 'Finish' : 'Got It - Next',
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)
-                    ),
+                  child: LinearProgressIndicator(
+                    value: _audioProgress,
+                    backgroundColor: c.bg2,
+                    valueColor: AlwaysStoppedAnimation<Color>(c.accent),
+                    minHeight: 4,
                   ),
                 ),
               ],
@@ -825,296 +884,8 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
     );
   }
 
-  String _getMaskedQuestion(String subtitle, String titleRaw) {
-    final title = titleRaw.trim();
-    if (title.isEmpty) return subtitle;
-    
-    String masked = subtitle;
-    
-    // 1. Try exact case-insensitive match first
-    final exactPattern = RegExp(RegExp.escape(title), caseSensitive: false);
-    if (exactPattern.hasMatch(masked)) {
-      return masked.replaceAll(exactPattern, '_________');
-    }
-    
-    // 2. Split by " and ", "&", ",", "or"
-    final parts = title.split(RegExp(r'\s+(and|&|or|,)\s+', caseSensitive: false));
-    bool maskedAny = false;
-    for (var part in parts) {
-      if (part.trim().length > 3) {
-        final partPattern = RegExp(RegExp.escape(part.trim()), caseSensitive: false);
-        if (partPattern.hasMatch(masked)) {
-          masked = masked.replaceAll(partPattern, '_________');
-          maskedAny = true;
-        }
-      }
-    }
-    if (maskedAny) return masked;
-    
-    // 3. Fallback: mask significant words (length > 4) from the title
-    final words = title.split(RegExp(r'\s+'));
-    for (var word in words) {
-      word = word.replaceAll(RegExp(r'[^a-zA-Z0-9]'), ''); // remove punctuation
-      if (word.length > 4) {
-        final wordPattern = RegExp(r'\b' + RegExp.escape(word) + r'\b', caseSensitive: false);
-        if (wordPattern.hasMatch(masked)) {
-          masked = masked.replaceAll(wordPattern, '_____');
-        }
-      }
-    }
-    
-    return masked;
-  }
-
-  Widget _buildQuizCard(Map<String, dynamic> card) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: DesignSystem.surface,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: DesignSystem.border),
-      ),
-      child: Column(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildTopicChips(),
-                  const SizedBox(height: 24),
-                  const Text('ACTIVE RECALL', style: TextStyle(color: DesignSystem.primary, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
-                  const SizedBox(height: 12),
-                  Text(
-                    _getMaskedQuestion(card['subtitle'] as String, card['title'] as String),
-                    style: DesignSystem.interFont.copyWith(
-                      color: DesignSystem.onSurface,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-                  
-                  // Options List
-                  ...List.generate(_currentQuizOptions.length, (index) {
-                    final option = _currentQuizOptions[index];
-                    final isSelected = _selectedOptionIndex == index;
-                    final isCorrectOption = option == card['title'];
-                    
-                    Color borderColor = DesignSystem.border;
-                    Color bgColor = Colors.transparent;
-                    Color iconColor = DesignSystem.onSurfaceVariant;
-                    IconData iconData = Icons.radio_button_unchecked_rounded;
-                    
-                    if (_isAnswerRevealed) {
-                      if (isCorrectOption) {
-                        borderColor = DesignSystem.accent;
-                        bgColor = DesignSystem.accent.withValues(alpha: 0.1);
-                        iconColor = DesignSystem.accent;
-                        iconData = Icons.check_circle_rounded;
-                      } else if (isSelected) {
-                        borderColor = DesignSystem.error;
-                        bgColor = DesignSystem.error.withValues(alpha: 0.1);
-                        iconColor = DesignSystem.error;
-                        iconData = Icons.cancel_rounded;
-                      } else {
-                        borderColor = DesignSystem.border.withValues(alpha: 0.3);
-                        iconColor = DesignSystem.onSurfaceVariant.withValues(alpha: 0.3);
-                      }
-                    } else if (isSelected) {
-                      borderColor = DesignSystem.primary;
-                      bgColor = DesignSystem.primary.withValues(alpha: 0.1);
-                      iconColor = DesignSystem.primary;
-                      iconData = Icons.radio_button_checked_rounded;
-                    }
-                    
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: InkWell(
-                        onTap: _isAnswerRevealed ? null : () {
-                          setState(() {
-                            _selectedOptionIndex = index;
-                            _isAnswerRevealed = true;
-                          });
-                        },
-                        borderRadius: BorderRadius.circular(16),
-                        child: Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: bgColor,
-                            border: Border.all(color: borderColor, width: isSelected || (isCorrectOption && _isAnswerRevealed) ? 2 : 1),
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(iconData, color: iconColor, size: 20),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  option,
-                                  style: TextStyle(
-                                    color: _isAnswerRevealed && !isCorrectOption && !isSelected 
-                                      ? DesignSystem.onSurfaceVariant.withValues(alpha: 0.5) 
-                                      : DesignSystem.onSurface,
-                                    fontSize: 15,
-                                    fontWeight: isSelected || (isCorrectOption && _isAnswerRevealed) ? FontWeight.bold : FontWeight.normal,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                  }),
-                  
-                  if (_isAnswerRevealed) ...[
-                    const SizedBox(height: 24),
-                    const Divider(color: DesignSystem.border),
-                    const SizedBox(height: 24),
-                    const Text('EXPLANATION', style: TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
-                    const SizedBox(height: 16),
-                    if (card['imageUrl'] != null && (card['imageUrl'] as String).isNotEmpty)
-                      _buildImageBlock(card['imageUrl'] as String)
-                    else if ((card['title'] as String).toLowerCase().contains('aditya'))
-                      _buildComparisonBlock(card)
-                    else
-                      _buildFallbackImageBlock(card),
-                    const SizedBox(height: 20),
-                    if (card['tip'] != null && (card['tip'] as String).isNotEmpty)
-                      _buildInfoBlock('MEMORY HOOK', card['tip'] as String, DesignSystem.accent),
-                    const SizedBox(height: 12),
-                    if (card['formula'] != null && (card['formula'] as String).isNotEmpty)
-                      _buildInfoBlock('EXAM TRAP', card['formula'] as String, DesignSystem.warning),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: const BoxDecoration(
-              border: Border(top: BorderSide(color: DesignSystem.border)),
-            ),
-            child: Row(
-              children: [
-                if (_currentIndex > 0 && _isAnswerRevealed) ...[
-                  GestureDetector(
-                    onTap: _prevCard,
-                    child: Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: DesignSystem.border),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.arrow_back_rounded, color: DesignSystem.onSurfaceVariant, size: 20),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () {
-                       _launchRuleDrill(card['drillTopicName'] as String);
-                    },
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: DesignSystem.border),
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    child: const Text('Drill Deeper', style: TextStyle(color: DesignSystem.onSurface, fontSize: 14, fontWeight: FontWeight.bold)),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: !_isAnswerRevealed ? null : () {
-                      _nextCard();
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: DesignSystem.primary,
-                      foregroundColor: DesignSystem.background,
-                      disabledBackgroundColor: DesignSystem.border,
-                      disabledForegroundColor: DesignSystem.onSurfaceVariant,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      elevation: 0,
-                    ),
-                    child: Text(
-                      _currentIndex == _deckCards.length - 1 ? 'Finish' : 'Next Card', 
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildInfoBlock(String title, String content, Color accentColor) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: accentColor.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: accentColor.withValues(alpha: 0.3)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(title == 'EXAM TRAP' ? Icons.warning_amber_rounded : Icons.lightbulb_outline_rounded, color: accentColor, size: 16),
-              const SizedBox(width: 6),
-              Text(title, style: TextStyle(color: accentColor, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(content, style: TextStyle(color: DesignSystem.onSurface, fontSize: 13, height: 1.4)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFallbackImageBlock(Map<String, dynamic> card) {
-    return Container(
-      width: double.infinity,
-      height: 80,
-      decoration: BoxDecoration(
-        color: DesignSystem.background.withValues(alpha: 0.4),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.auto_awesome_mosaic_outlined, color: Colors.white24, size: 24),
-          const SizedBox(height: 6),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(
-              card['figureCaption'] != null && (card['figureCaption'] as String).isNotEmpty
-                  ? card['figureCaption'] as String
-                  : 'Theoretical Core Concept',
-              style: const TextStyle(color: Colors.white54, fontSize: 11, fontStyle: FontStyle.italic),
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildImageBlock(String imageUrl) {
+  Widget _buildInfographic(String imageUrl, String caption) {
+    final c = context.prep;
     String normalizedUrl = imageUrl.trim();
     if (normalizedUrl.contains('/capsule_graphics/')) {
       normalizedUrl = normalizedUrl.split('/capsule_graphics/').last;
@@ -1124,129 +895,348 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
         ? normalizedUrl 
         : Supabase.instance.client.storage.from('capsule_graphics').getPublicUrl(normalizedUrl);
 
-    return GestureDetector(
-      onTap: () {
-        Navigator.of(context).push(MaterialPageRoute(
-          builder: (context) => Scaffold(
-            backgroundColor: Colors.black,
-            appBar: AppBar(
-              backgroundColor: Colors.black,
-              iconTheme: const IconThemeData(color: Colors.white),
-            ),
-            body: Center(
-              child: InteractiveViewer(
-                child: Image.network(
-                  finalUrl,
-                  fit: BoxFit.contain,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        GestureDetector(
+          onTap: () {
+            Navigator.of(context).push(MaterialPageRoute(
+              builder: (context) => Scaffold(
+                backgroundColor: Colors.black,
+                appBar: AppBar(
+                  backgroundColor: Colors.black,
+                  elevation: 0,
+                  iconTheme: const IconThemeData(color: Colors.white),
+                ),
+                body: Center(
+                  child: InteractiveViewer(
+                    maxScale: 4.0,
+                    child: Image.network(
+                      finalUrl,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) => const Center(
+                        child: Icon(Icons.broken_image_rounded, color: Colors.white54, size: 48),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ));
+          },
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: Container(
+              width: double.infinity,
+              height: 180,
+              decoration: BoxDecoration(
+                color: c.surface2,
+                border: Border.all(color: c.line),
+              ),
+              child: Image.network(
+                finalUrl,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.broken_image_rounded, color: c.ink3, size: 28),
+                      const SizedBox(height: 6),
+                      Text('Timeline Infographic Slot', style: TextStyle(color: c.ink3, fontSize: 12, fontWeight: FontWeight.bold)),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-        ));
-      },
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          width: double.infinity,
-          height: 180,
-          decoration: BoxDecoration(
-            color: DesignSystem.innerBlock,
-            border: Border.all(color: DesignSystem.border),
-          ),
-          child: Image.network(
-            finalUrl,
-            fit: BoxFit.cover,
-            errorBuilder: (context, error, stackTrace) {
-              return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.image_not_supported_rounded, color: DesignSystem.onSurfaceVariant.withValues(alpha: 0.5), size: 32),
-                    const SizedBox(height: 8),
-                    Text('Asset unavailable', style: TextStyle(color: DesignSystem.onSurfaceVariant.withValues(alpha: 0.5), fontSize: 10, fontWeight: FontWeight.bold)),
-                  ],
-                ),
-              );
-            },
-          ),
         ),
-      ),
+        if (caption.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Center(
+            child: Text(
+              caption,
+              style: TextStyle(color: c.ink3, fontSize: 11.5, fontStyle: FontStyle.italic),
+            ),
+          ),
+        ],
+      ],
     );
   }
 
-  Widget _buildComparisonBlock(Map<String, dynamic> card) {
-    if (!(card['title'] as String).toLowerCase().contains('aditya')) return const SizedBox.shrink();
+  Widget _buildCallout(BuildContext context, {required String label, required String body, required bool isTrap}) {
+    final c = context.prep;
+    final color = isTrap ? c.warn : c.accent;
+    final bgColor = isTrap ? c.warnWeak : c.accentWeak;
     
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: DesignSystem.innerBlock,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: DesignSystem.border),
+      decoration: prepCard(context, radius: R.card).copyWith(
+        border: Border.all(color: color.withOpacity(0.25)),
+        color: bgColor.withOpacity(0.08),
       ),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Quick Comparison', style: TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 12, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: DesignSystem.warning.withValues(alpha: 0.05),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: DesignSystem.warning.withValues(alpha: 0.3)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text('ADITYA-L1', style: TextStyle(color: DesignSystem.warning, fontSize: 10, fontWeight: FontWeight.bold)),
-                          const Icon(Icons.wb_sunny_rounded, color: DesignSystem.warning, size: 16),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      const Text('Destination: Sun-Earth L1\\nType: Solar Observatory', style: TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 10, height: 1.4)),
-                    ],
-                  ),
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: bgColor,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              isTrap ? Icons.warning_amber_rounded : Icons.lightbulb_outline_rounded,
+              color: color,
+              size: 16,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label.toUpperCase(),
+                  style: TextStyle(color: color, fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 0.5),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: DesignSystem.primary.withValues(alpha: 0.05),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: DesignSystem.primary.withValues(alpha: 0.3)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text('CHANDRAYAAN-3', style: TextStyle(color: DesignSystem.primary, fontSize: 10, fontWeight: FontWeight.bold)),
-                          const Icon(Icons.nightlight_round, color: DesignSystem.primary, size: 16),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      const Text('Destination: Moon\\nType: Lunar Mission', style: TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 10, height: 1.4)),
-                    ],
-                  ),
+                const SizedBox(height: 4),
+                Text(
+                  body,
+                  style: TextStyle(color: c.ink, fontSize: 13.5, height: 1.4, fontWeight: FontWeight.w500),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
+  // 3. KNOWLEDGE CHECKPOINT REDESIGN (Active Recall Checkpoint)
+  Widget _buildQuizCheckpoint(Map<String, dynamic> card) {
+    final c = context.prep;
+    final subjectName = widget.topic?.subject ?? widget.deckTitle ?? 'General Studies';
+    final topicName = widget.topic?.name ?? 'Vedic Society';
+    final isSkipped = card.containsKey('quizId') && _answeredQuizzes.contains(card['quizId']);
+
+    return Column(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Info chips
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    _buildChip(subjectName),
+                    _buildChip(topicName),
+                    _buildChip('Focus', isOutline: true),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                // Kicker
+                Row(
+                  children: [
+                    Icon(Icons.query_stats_rounded, color: c.accent, size: 16),
+                    const SizedBox(width: 6),
+                    Text(
+                      'ACTIVE RECALL',
+                      style: TextStyle(color: c.accent, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                // Question text
+                Text(
+                  _getMaskedQuestion(card['subtitle'] as String, card['title'] as String),
+                  style: TextStyle(
+                    color: c.ink,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    height: 1.35,
+                  ),
+                ),
+                const SizedBox(height: 20),
+
+                if (isSkipped && !_isAnswerRevealed) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: OutlinedButton(
+                      onPressed: _nextCard,
+                      child: const Text('Skip (Already Answered)'),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                ],
+
+                // Option Choice Items
+                ...List.generate(_currentQuizOptions.length, (index) {
+                  final option = _currentQuizOptions[index];
+                  final isSelected = _selectedOptionIndex == index;
+                  final isCorrectOption = option == card['title'];
+                  
+                  Color borderColor = c.line;
+                  Color bgColor = c.surface;
+                  Color textColor = c.ink;
+                  
+                  if (_isAnswerRevealed) {
+                    if (isCorrectOption) {
+                      borderColor = c.good;
+                      bgColor = c.goodWeak;
+                      textColor = c.good;
+                    } else if (isSelected) {
+                      borderColor = c.warn;
+                      bgColor = c.warnWeak;
+                      textColor = c.warn;
+                    } else {
+                      borderColor = c.line.withOpacity(0.3);
+                      textColor = c.ink3;
+                    }
+                  } else if (isSelected) {
+                    borderColor = c.accent;
+                    bgColor = c.accentWeak;
+                  }
+                  
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: InkWell(
+                      onTap: _isAnswerRevealed ? null : () {
+                        setState(() {
+                          _selectedOptionIndex = index;
+                          _isAnswerRevealed = true;
+                        });
+                      },
+                      borderRadius: BorderRadius.circular(R.sm),
+                      child: Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: bgColor,
+                          border: Border.all(
+                            color: borderColor,
+                            width: isSelected || (isCorrectOption && _isAnswerRevealed) ? 2 : 1,
+                          ),
+                          borderRadius: BorderRadius.circular(R.sm),
+                        ),
+                        child: Row(
+                          children: [
+                            // Key Index circle placeholder
+                            Container(
+                              width: 20,
+                              height: 20,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: isSelected || (isCorrectOption && _isAnswerRevealed) ? borderColor : Colors.transparent,
+                                border: Border.all(color: borderColor, width: 2),
+                              ),
+                              child: Center(
+                                child: Text(
+                                  String.fromCharCode(65 + index),
+                                  style: TextStyle(
+                                    color: isSelected || (isCorrectOption && _isAnswerRevealed) ? Colors.white : borderColor,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Text(
+                                option,
+                                style: TextStyle(
+                                  color: textColor,
+                                  fontSize: 14.5,
+                                  fontWeight: isSelected || (isCorrectOption && _isAnswerRevealed) ? FontWeight.w800 : FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+
+                // Explanation Block (Revealed after selection)
+                if (_isAnswerRevealed) ...[
+                  const SizedBox(height: 24),
+                  Divider(color: c.line),
+                  const SizedBox(height: 16),
+                  Text(
+                    'EXPLANATION',
+                    style: TextStyle(color: c.ink3, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8),
+                  ),
+                  const SizedBox(height: 12),
+                  _buildCallout(
+                    context,
+                    label: 'Explanation Summary',
+                    body: 'The correct answer is "${card['title']}". ${card['subtitle']}',
+                    isTrap: false,
+                  ),
+                  const SizedBox(height: 12),
+                  if (card['tip'] != null && (card['tip'] as String).isNotEmpty) ...[
+                    _buildCallout(
+                      context,
+                      label: 'Memory hook',
+                      body: card['tip'] as String,
+                      isTrap: false,
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  if (card['formula'] != null && (card['formula'] as String).isNotEmpty) ...[
+                    _buildCallout(
+                      context,
+                      label: 'Exam trap',
+                      body: card['formula'] as String,
+                      isTrap: true,
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                ],
+              ],
+            ),
+          ),
+        ),
+        
+        // Next buttons
+        Container(
+          padding: const EdgeInsets.only(top: 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => _launchRuleDrill(card['drillTopicName'] as String),
+                  child: const Text('Drill deeper'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  onPressed: !_isAnswerRevealed ? null : _nextCard,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(_currentIndex == _deckCards.length - 1 ? 'Finish' : 'Next Card'),
+                      const SizedBox(width: 6),
+                      Icon(Icons.arrow_forward, size: 16, color: c.surface),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _getMaskedQuestion(String subtitle, String title) {
+    if (title.isEmpty) return subtitle;
+    final regex = RegExp(RegExp.escape(title), caseSensitive: false);
+    return subtitle.replaceAll(regex, '_______');
+  }
 }
 
 class DeepDiveAccordion extends StatefulWidget {
@@ -1291,30 +1281,32 @@ class _DeepDiveAccordionState extends State<DeepDiveAccordion> with SingleTicker
 
   @override
   Widget build(BuildContext context) {
+    final c = context.prep;
     return Container(
-      decoration: BoxDecoration(
-        color: DesignSystem.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: DesignSystem.primary.withValues(alpha: 0.3)),
+      decoration: prepCard(context, radius: R.sm).copyWith(
+        border: Border.all(color: c.accent.withOpacity(0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           InkWell(
             onTap: _handleTap,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(R.sm),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               child: Row(
                 children: [
-                  const Icon(Icons.auto_awesome, color: DesignSystem.primary, size: 18),
+                  Icon(Icons.star_rounded, color: c.accent, size: 18),
                   const SizedBox(width: 12),
-                  const Expanded(
-                    child: Text('Explore Deep Dive', style: TextStyle(color: DesignSystem.onSurface, fontSize: 13, fontWeight: FontWeight.bold)),
+                  Expanded(
+                    child: Text(
+                      'Explore deep dive', 
+                      style: TextStyle(color: c.ink, fontSize: 13, fontWeight: FontWeight.w800),
+                    ),
                   ),
                   RotationTransition(
                     turns: _iconTurns,
-                    child: const Icon(Icons.keyboard_arrow_down_rounded, color: DesignSystem.onSurfaceVariant, size: 20),
+                    child: Icon(Icons.keyboard_arrow_down_rounded, color: c.ink3, size: 20),
                   ),
                 ],
               ),
@@ -1328,7 +1320,7 @@ class _DeepDiveAccordionState extends State<DeepDiveAccordion> with SingleTicker
                     padding: const EdgeInsets.only(left: 16, right: 16, bottom: 16),
                     child: Text(
                       widget.text,
-                      style: const TextStyle(color: DesignSystem.onSurfaceVariant, fontSize: 13, height: 1.5),
+                      style: TextStyle(color: c.ink2, fontSize: 13, height: 1.5, fontWeight: FontWeight.w500),
                     ),
                   )
                 : const SizedBox(width: double.infinity),
