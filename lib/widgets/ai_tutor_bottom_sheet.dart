@@ -1,7 +1,5 @@
-import 'dart:convert';
-import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/models/question.dart';
 
@@ -77,7 +75,7 @@ class _AITutorBottomSheetState extends State<AITutorBottomSheet> {
     _scrollToBottom();
 
     try {
-      final reply = await _callOpenAIChat(text);
+      final reply = await _callTutorChat(text);
       if (mounted) {
         setState(() {
           _messages.add(_TutorMessage(text: reply, isUser: false));
@@ -98,77 +96,39 @@ class _AITutorBottomSheetState extends State<AITutorBottomSheet> {
     _scrollToBottom();
   }
 
-  Future<String> _callOpenAIChat(String userQuery) async {
-    final apiKey = dotenv.env['OPENAI_API_KEY'];
-    if (apiKey == null || apiKey.isEmpty || apiKey == 'none') {
-      return "OpenAI API Key is missing in .env configuration. Please add it to start chatting!";
-    }
-
-    try {
-      // Construct messages list for conversational memory
-      final chatHistory = <Map<String, String>>[];
-      
-      // Inject system context
-      chatHistory.add({
-        'role': 'system',
-        'content': '''You are an elite Socratic Prep Tutor for exams like SSC CGL and Bank PO.
-You are helping a student review a question they just answered.
-The question is: "${widget.question.questionText}"
-The options are: ${widget.question.options.toString()}
-The correct option is: ${widget.question.options[widget.question.correctOption]}
-The user selected: ${widget.selectedOption != null ? widget.question.options[widget.selectedOption!] : "No selection"}
-The student answered ${widget.isCorrect ? "CORRECTLY" : "INCORRECTLY"}.
-Original explanation: "${widget.question.explanation ?? ''}"
-
-Guidelines:
-1. Be encouraging, concise, and focused.
-2. Guide them Socrates-style by asking prompting questions instead of just giving answers.
-3. Keep answers under 120 words.
-4. Format math steps clearly using line breaks.'''
-      });
-
-      // Add recent messages (limit history to keep context clean)
-      final startIdx = _messages.length > 8 ? _messages.length - 8 : 0;
-      for (int i = startIdx; i < _messages.length; i++) {
-        final msg = _messages[i];
-        if (msg.similarQuestion == null) {
-          chatHistory.add({
-            'role': msg.isUser ? 'user' : 'assistant',
-            'content': msg.text,
-          });
-        }
-      }
-
-      // Add current query
-      chatHistory.add({
-        'role': 'user',
-        'content': userQuery,
-      });
-
-      final body = {
-        'model': 'gpt-4o-mini',
-        'messages': chatHistory,
-        'temperature': 0.7,
-      };
-
-      final response = await http.post(
-        Uri.parse('https://api.openai.com/v1/chat/completions'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $apiKey',
+  Future<Map<String, dynamic>> _invokeTutor(Map<String, dynamic> body) async {
+    final response = await Supabase.instance.client.functions.invoke(
+      'ai-tutor',
+      body: {
+        ...body,
+        'question': {
+          'questionText': widget.question.questionText,
+          'options': widget.question.options,
+          'correctOption': widget.question.correctOption,
+          'explanation': widget.question.explanation,
         },
-        body: jsonEncode(body),
-      );
-      
-      final json = jsonDecode(response.body) as Map<String, dynamic>;
-      
-      if (json.containsKey('choices') && json['choices'].isNotEmpty) {
-        return json['choices'][0]['message']['content'].toString().trim();
-      }
-      return "Sorry, I received an invalid response.";
-    } catch (e) {
-      rethrow;
-    }
+      },
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<String> _callTutorChat(String userQuery) async {
+    // Recent conversation, excluding the query just appended by _sendMessage
+    final prior = _messages.sublist(0, _messages.length - 1)
+        .where((m) => m.similarQuestion == null)
+        .toList();
+    final recent = prior.length > 8 ? prior.sublist(prior.length - 8) : prior;
+
+    final data = await _invokeTutor({
+      'mode': 'chat',
+      'message': userQuery,
+      'selectedOption': widget.selectedOption,
+      'isCorrect': widget.isCorrect,
+      'history': recent
+          .map((m) => {'role': m.isUser ? 'user' : 'assistant', 'content': m.text})
+          .toList(),
+    });
+    return data['reply']?.toString() ?? "Sorry, I received an invalid response.";
   }
 
   Future<void> _generateSimilarQuestion() async {
@@ -177,83 +137,28 @@ Guidelines:
     });
     _scrollToBottom();
 
-    final apiKey = dotenv.env['OPENAI_API_KEY'];
-    if (apiKey == null || apiKey.isEmpty || apiKey == 'none') {
-      setState(() {
-        _messages.add(_TutorMessage(
-          text: "OpenAI API Key is missing. Cannot generate similar question.",
-          isUser: false,
-        ));
-        _isLoading = false;
-      });
-      return;
-    }
-
     try {
-      final prompt = '''You are a question generator. Based on this question:
-Question: "${widget.question.questionText}"
-Options: ${widget.question.options.toString()}
-Correct option index: ${widget.question.correctOption}
-
-Generate a new, similar question testing the exact same concept/formula but with different numbers or story context.
-Response MUST be a single, valid JSON object with EXACTLY these fields:
-{
-  "questionText": "...",
-  "options": ["Option A", "Option B", "Option C", "Option D"],
-  "correctOption": 0,
-  "explanation": "..."
-}
-Do not wrap in markdown or anything else. Just the raw JSON.''';
-
-      final body = {
-        'model': 'gpt-4o-mini',
-        'messages': [
-          {'role': 'user', 'content': prompt}
-        ],
-        'temperature': 0.8,
-      };
-
-      final response = await http.post(
-        Uri.parse('https://api.openai.com/v1/chat/completions'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $apiKey',
-        },
-        body: jsonEncode(body),
+      final data = await _invokeTutor({'mode': 'similar'});
+      final parsed = data['question'] as Map<String, dynamic>;
+      final newQuestion = Question(
+        id: 'temp_similar_${DateTime.now().millisecondsSinceEpoch}',
+        topicId: widget.question.topicId,
+        questionText: parsed['questionText'],
+        options: List<String>.from(parsed['options']),
+        correctOption: parsed['correctOption'],
+        explanation: parsed['explanation'],
+        difficulty: widget.question.difficulty,
       );
 
-      final responseJson = jsonDecode(response.body) as Map<String, dynamic>;
-
-      if (responseJson.containsKey('choices') && responseJson['choices'].isNotEmpty) {
-        String content = responseJson['choices'][0]['message']['content'].toString().trim();
-        
-        // Clean markdown formatting if present
-        if (content.startsWith('```')) {
-          content = content.replaceAll(RegExp(r'^```(json)?\n'), '');
-          content = content.replaceAll(RegExp(r'\n```$'), '');
-        }
-
-        final parsed = jsonDecode(content) as Map<String, dynamic>;
-        final newQuestion = Question(
-          id: 'temp_similar_${DateTime.now().millisecondsSinceEpoch}',
-          topicId: widget.question.topicId,
-          questionText: parsed['questionText'],
-          options: List<String>.from(parsed['options']),
-          correctOption: parsed['correctOption'],
-          explanation: parsed['explanation'],
-          difficulty: widget.question.difficulty,
-        );
-
-        if (mounted) {
-          setState(() {
-            _messages.add(_TutorMessage(
-              text: "Here is a fresh challenge testing the same concept. Try solving this!",
-              isUser: false,
-              similarQuestion: newQuestion,
-            ));
-            _isLoading = false;
-          });
-        }
+      if (mounted) {
+        setState(() {
+          _messages.add(_TutorMessage(
+            text: "Here is a fresh challenge testing the same concept. Try solving this!",
+            isUser: false,
+            similarQuestion: newQuestion,
+          ));
+          _isLoading = false;
+        });
       }
     } catch (e) {
       if (mounted) {

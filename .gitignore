@@ -123,3 +123,5 @@ app.*.symbols
 .env
 .env.local
 .env.*.local
+.env.public
+mcp-config.json

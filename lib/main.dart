@@ -13,9 +13,10 @@ void main() async {
 
   // Load environment variables
   try {
-    await dotenv.load(fileName: ".env");
+    // Only public values are bundled; secrets live in Supabase function secrets.
+    await dotenv.load(fileName: ".env.public");
   } catch (e) {
-    debugPrint("Warning: .env file not found. Falling back to default values.");
+    debugPrint("Warning: .env.public file not found. Falling back to default values.");
   }
 
   // Initialize Supabase using environment variables
@@ -29,7 +30,6 @@ void main() async {
 
   final notificationService = NotificationService();
   await notificationService.initialize();
-  notificationService.startNotificationSimulation(supabaseService);
 
   final focusService = FocusService();
   await focusService.init();
