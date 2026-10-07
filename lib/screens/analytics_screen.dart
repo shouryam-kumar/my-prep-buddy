@@ -174,32 +174,18 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
   Widget _buildOverviewPanel() {
     final c = context.prep;
     
-    // Readiness Index (Simulated / Real)
-    final readiness = _analyticsData?['readinessIndex'] ?? 0.72;
-    final targetExam = _profile?.targetExam ?? 'SSC CGL';
+    final double readiness = (_analyticsData?['readinessIndex'] as num?)?.toDouble() ?? 0.0;
+    final targetExam = _profile?.targetExam ?? 'your exam';
 
-    // Stats variables
-    final avgScore = _calculateAvgScore();
-    final accuracy = _dashboardStats?['accuracy'] ?? '74';
-    final pacePerQuestion = '42s'; // Standard default pace
+    // Stats: show a dash until there's real data behind them
+    final avgScorePct = _calculateAvgScorePct();
+    final int solved = (_dashboardStats?['solved'] as num?)?.toInt() ?? 0;
+    final accuracy = solved > 0 ? '${double.parse(_dashboardStats!['accuracy'].toString()).round()}%' : '—';
+    final num? avgSeconds = _analyticsData?['avgSecondsPerQuestion'];
+    final pacePerQuestion = avgSeconds != null ? '${avgSeconds.round()}s' : '—';
 
-    // Focus areas
-    final List<dynamic> rawWeak = _analyticsData?['weakTopics'] ?? [];
-    final weakTopics = rawWeak.isNotEmpty 
-        ? rawWeak 
-        : [
-            {'id': 'wt1', 'name': 'Time, Speed & Distance', 'accuracy': 51, 'subject': 'Quant'},
-            {'id': 'wt2', 'name': 'Data Interpretation', 'accuracy': 48, 'subject': 'Reasoning'}
-          ];
-
-    // Recent mocks
-    final List<dynamic> rawMocks = _analyticsData?['recentMocks'] ?? [];
-    final recentMocks = rawMocks.isNotEmpty
-        ? rawMocks
-        : [
-            {'title': 'Full Mock #14', 'score': 138, 'total_questions': 200, 'updated_at': DateTime.now().subtract(const Duration(days: 2)).toIso8601String(), 'time_left': '25 min left'},
-            {'title': 'Sectional · Reasoning', 'score': 42, 'total_questions': 50, 'updated_at': DateTime.now().subtract(const Duration(days: 4)).toIso8601String(), 'time_left': null}
-          ];
+    final List<dynamic> weakTopics = _analyticsData?['weakTopics'] ?? [];
+    final List<dynamic> recentMocks = (_analyticsData?['recentMocks'] as List<dynamic>? ?? []).take(5).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -269,7 +255,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'On track for $targetExam',
+                        readiness > 0 ? 'Readiness for $targetExam' : 'Practise a few topics to build this',
                         style: TextStyle(
                           color: c.ink2,
                           fontSize: 12.5,
@@ -286,9 +272,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
-                  _buildOverviewSubStat('$avgScore', 'Avg score'),
+                  _buildOverviewSubStat(avgScorePct != null ? '$avgScorePct%' : '—', 'Avg mock'),
                   Container(width: 1, height: 28, color: c.line),
-                  _buildOverviewSubStat('$accuracy%', 'Accuracy'),
+                  _buildOverviewSubStat(accuracy, 'Accuracy'),
                   Container(width: 1, height: 28, color: c.line),
                   _buildOverviewSubStat(pacePerQuestion, 'Per question'),
                 ],
@@ -327,17 +313,14 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
         const SizedBox(height: 12),
 
         // Focus rows
+        if (weakTopics.isEmpty)
+          _buildEmptyState(Icons.track_changes_rounded, 'No weak areas yet. Practise a few topics and the ones that need work will show up here.'),
         ...weakTopics.map((wt) {
           final String name = wt['name'] ?? 'Topic';
-          final num accVal = wt['accuracy'] ?? 50;
+          // Stored as a 0–1 fraction
+          final int accVal = (((wt['accuracy'] as num?) ?? 0) * 100).round();
           final String topicId = wt['id'] ?? '';
-          
-          String subtext = '$accVal% accuracy · needs revision';
-          if (name.contains('Time')) {
-            subtext = '51% accuracy · costs you ~6 marks per mock';
-          } else if (name.contains('Data')) {
-            subtext = '48% accuracy · slowest section by 14s/Q';
-          }
+          final String subtext = '$accVal% accuracy · needs revision';
 
           return Container(
             margin: const EdgeInsets.only(bottom: 12),
@@ -415,6 +398,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
         const SizedBox(height: 12),
 
         // Recent Mocks Card Stack
+        if (recentMocks.isEmpty)
+          _buildEmptyState(Icons.assignment_outlined, 'No mocks taken yet. Your scores will appear here after your first test.')
+        else
         GlassCard(
           padding: EdgeInsets.zero,
           child: Column(
@@ -423,7 +409,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
               final title = mock['title'] ?? 'Mock Test';
               final score = (mock['score'] as num).toInt();
               final total = (mock['total_questions'] as num).toInt();
-              final String? timeLeft = mock['time_left'];
               
               // Formatting time
               String timeAgo = 'Recently';
@@ -441,9 +426,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
                 } catch (_) {}
               }
 
-              final subtitle = timeLeft != null 
-                  ? '$timeAgo · $timeLeft' 
-                  : timeAgo;
+              final subtitle = timeAgo;
 
               return Column(
                 children: [
@@ -550,15 +533,37 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
     );
   }
 
-  int _calculateAvgScore() {
-    final List<dynamic>? recentMocks = _analyticsData?['recentMocks'];
-    if (recentMocks == null || recentMocks.isEmpty) return 138;
-    
-    double total = 0;
-    for (var m in recentMocks) {
-      total += (m['score'] as num).toDouble();
-    }
-    return (total / recentMocks.length).round();
+  /// Average mock score as a percentage (mocks differ in length, so raw
+  /// scores aren't comparable). Null when no mocks have been completed.
+  int? _calculateAvgScorePct() {
+    final List<dynamic> recentMocks = _analyticsData?['recentMocks'] ?? [];
+    final pcts = recentMocks
+        .where((m) => ((m['total_questions'] as num?) ?? 0) > 0)
+        .map((m) => (m['score'] as num) / (m['total_questions'] as num))
+        .toList();
+    if (pcts.isEmpty) return null;
+    return (pcts.reduce((a, b) => a + b) / pcts.length * 100).round();
+  }
+
+  Widget _buildEmptyState(IconData icon, String message) {
+    final c = context.prep;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: prepCard(context),
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          Icon(icon, color: c.ink3, size: 22),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(color: c.ink2, fontSize: 13, fontWeight: FontWeight.w600, height: 1.4),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   // ==========================================
@@ -568,28 +573,20 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
     final c = context.prep;
     final Map<String, dynamic> rawMastery = _analyticsData?['subjectMastery'] ?? {};
     
-    // Fallback subject list
     final List<Map<String, dynamic>> subjectList = [];
-    if (rawMastery.isNotEmpty) {
-      rawMastery.forEach((key, val) {
-        subjectList.add({
-          'name': key,
-          'mastery': (val as num).toDouble(),
-        });
+    rawMastery.forEach((key, val) {
+      subjectList.add({
+        'name': key,
+        'mastery': (val as num).toDouble(),
       });
-    } else {
-      subjectList.addAll([
-        {'name': 'Quantitative Aptitude', 'mastery': 0.78},
-        {'name': 'Reasoning', 'mastery': 0.81},
-        {'name': 'English', 'mastery': 0.63},
-        {'name': 'General Awareness', 'mastery': 0.58},
-      ]);
-    }
+    });
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 4),
+        if (subjectList.isEmpty)
+          _buildEmptyState(Icons.menu_book_rounded, 'Subject mastery appears once you start practising topics.'),
         ...subjectList.map((subj) {
           final String name = subj['name'];
           final double mastery = subj['mastery'];
@@ -664,10 +661,30 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
   Widget _buildPacePanel() {
     final c = context.prep;
     
-    // Bar heights scaled matching the prototype percentages:
-    // 48%, 54%, 50%, 62%, 58%, 70%, 66%, 78%
-    final List<double> defaultHeights = [0.48, 0.54, 0.50, 0.62, 0.58, 0.70, 0.66, 0.78];
-    
+    // Score % per completed mock, oldest → newest (service returns newest first)
+    final List<dynamic> mocks = _analyticsData?['recentMocks'] ?? [];
+    final List<double> scorePcts = mocks.reversed
+        .where((m) => ((m['total_questions'] as num?) ?? 0) > 0)
+        .map((m) => ((m['score'] as num) / (m['total_questions'] as num)).toDouble().clamp(0.0, 1.0))
+        .toList();
+
+    if (scorePcts.isEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 4),
+          _buildEmptyState(Icons.show_chart_rounded, 'Take a mock test to start tracking your score over time.'),
+        ],
+      );
+    }
+
+    final int changePts = ((scorePcts.last - scorePcts.first) * 100).round();
+    final String trendText = scorePcts.length < 2
+        ? 'Take another mock to see your trend'
+        : changePts == 0
+            ? 'No change since your first mock here'
+            : '${changePts > 0 ? '+' : ''}$changePts points since ${scorePcts.length} mocks ago';
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -677,7 +694,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Score over last 8 mocks',
+                scorePcts.length == 1 ? 'Score on your first mock' : 'Score over last ${scorePcts.length} mocks',
                 style: TextStyle(
                   color: c.ink3,
                   fontSize: 11.5,
@@ -690,16 +707,12 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
                 height: 140,
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
-                  children: List.generate(defaultHeights.length, (index) {
-                    final heightFactor = defaultHeights[index];
-                    
-                    // Deciding color based on progress tier matching the mockup
-                    Color barColor = c.bg2;
-                    if (index == 5 || index == 6) {
-                      barColor = c.accentWeak;
-                    } else if (index == 7) {
-                      barColor = c.accent;
-                    }
+                  children: List.generate(scorePcts.length, (index) {
+                    // Keep a sliver visible for 0% scores
+                    final heightFactor = scorePcts[index].clamp(0.03, 1.0);
+
+                    // Highlight the latest mock
+                    final Color barColor = index == scorePcts.length - 1 ? c.accent : c.accentWeak;
 
                     return Expanded(
                       child: Padding(
@@ -733,7 +746,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
               const SizedBox(height: 16),
               Center(
                 child: Text(
-                  '+18 marks improvement this month',
+                  trendText,
                   style: TextStyle(
                     color: c.ink2,
                     fontSize: 13,

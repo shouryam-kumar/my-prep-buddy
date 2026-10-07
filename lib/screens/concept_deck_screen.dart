@@ -150,93 +150,12 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
       }
     }
 
-    // High-speed fallback to ensure 100% offline operational capacity
-    final name = widget.topic?.name ?? widget.deckTitle ?? 'Universal Foundations';
-    
+    // No cards for this topic (or the fetch failed): show the empty state
+    // rather than unrelated placeholder content.
     if (mounted) {
       setState(() {
-        if (name.contains('Geometry')) {
-          _deckCards = _buildDeckWithQuizzes([
-            {
-              'title': 'The Pythagoras Foundation',
-              'subtitle': 'In any right-angled triangle, the area of the square whose side is the hypotenuse equals the sum of the areas of the squares on the other two sides.',
-              'formula': 'a² + b² = c²',
-              'tip': 'Verify integer multipliers (e.g., 3-4-5, 5-12-13) before executing manual roots.',
-              'figureCaption': 'Fig 1.1: Right-angled bounds mapping segment c.',
-              'glossaryTerm': 'hypotenuse',
-              'glossaryDef': 'The longest side of a right-angled triangle, opposite the right angle.',
-              'drillTopicName': 'Pythagoras Triplets',
-            },
-            {
-              'title': 'Apollonius Median Bounds',
-              'subtitle': 'Maps absolute median lengths to the surrounding triangle boundaries, enabling direct calculation of internal dividing nodes.',
-              'formula': 'AB² + AC² = 2(AD² + BD²)',
-              'tip': 'AD represents the internal median bisecting base BC.',
-              'figureCaption': 'Fig 1.2: Median segment AD bisecting base BC.',
-              'glossaryTerm': 'median',
-              'glossaryDef': 'A line segment joining a vertex to the midpoint of the opposing side.',
-              'drillTopicName': 'Median Vector Proportions',
-            },
-            {
-              'title': 'Cyclic Chord Intersections',
-              'subtitle': 'Intersecting internal chords split segments such that their individual sub-products balance symmetrically.',
-              'formula': 'AE × EB = CE × ED',
-              'tip': 'Ensures instant verification of circle secants without trigonometric functions.',
-              'figureCaption': 'Fig 1.3: Chords intersecting cleanly at interior node E.',
-              'glossaryTerm': 'secants',
-              'glossaryDef': 'A straight line cutting a curve or bounding circle at two distinct points.',
-              'drillTopicName': 'Intersecting Chords Theorem',
-            },
-          ]);
-        } else if (name.contains('Syllogism')) {
-          _deckCards = _buildDeckWithQuizzes([
-            {
-              'title': 'Universal Identity Premise',
-              'subtitle': 'A true statement of "All A are B" mandates unidirectional inclusion. The reverse container mapping remains undefined.',
-              'formula': 'A ⊆ B does NOT imply B ⊆ A',
-              'tip': 'Never mark reverse constraints true unless supported by symmetric Venn exclusions.',
-              'figureCaption': 'Fig 2.1: Concentric layout mapping outer boundary set B.',
-              'glossaryTerm': 'unidirectional',
-              'glossaryDef': 'Operating or moving in a single designated direction of deduction.',
-              'drillTopicName': 'Unidirectional Deductions',
-            },
-            {
-              'title': 'Symmetric Overlap Condition',
-              'subtitle': 'A premise declaring "Some A are B" guarantees continuous bidirectional intersection zones.',
-              'formula': 'A ∩ B ≠ ∅',
-              'tip': 'Validates intermediate cross-chain deduction chains immediately.',
-              'figureCaption': 'Fig 2.2: Venn regions isolating shared target set properties.',
-              'glossaryTerm': 'intersection',
-              'glossaryDef': 'The set containing all elements common to both input parameters.',
-              'drillTopicName': 'Symmetric Venn Overlaps',
-            },
-          ]);
-        } else {
-          _deckCards = _buildDeckWithQuizzes([
-            {
-              'title': 'Totient Theorem',
-              'subtitle': 'Euler\'s totient function counts the positive integers up to a given integer n that are relatively prime to n.',
-              'formula': 'φ(n) = n ∏ (1 - 1/p)',
-              'tip': 'Accelerates modular division processing nodes without manual remainder iterations.',
-              'figureCaption': 'Fig 3.1: Prime modulo distribution map across integer parameters.',
-              'glossaryTerm': 'totient',
-              'glossaryDef': 'The count of integers smaller than n that are coprime to n.',
-              'drillTopicName': 'Modular Division Totients',
-            },
-            {
-              'title': 'Divisibility Conformance',
-              'subtitle': 'Alternating numerical position subtractions isolate factors of 11 accurately.',
-              'formula': '|(∑ Even) - (∑ Odd)| mod 11 = 0',
-              'tip': 'Resolves multi-digit banking cipher keys instantly.',
-              'figureCaption': 'Fig 3.2: Alternating digit index graph tracking parity signs.',
-              'glossaryTerm': 'parity',
-              'glossaryDef': 'The property of an integer indicating whether it is even or odd.',
-              'drillTopicName': 'Cipher Parity Division',
-            },
-          ]);
-        }
+        _deckCards = [];
         _isLoading = false;
-        _resetCardInteractions();
       });
     }
   }
@@ -481,11 +400,11 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
             children: [
               Icon(Icons.layers_clear_rounded, color: c.ink3, size: 48),
               const SizedBox(height: 12),
-              Text('No concepts found in this deck', style: TextStyle(color: c.ink2, fontSize: 14)),
+              Text('No concept cards for this topic yet', style: TextStyle(color: c.ink2, fontSize: 14)),
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: () => context.canPop() ? context.pop() : context.go('/home'),
-                child: const Text('Return Home'),
+                child: const Text('Go back'),
               ),
             ],
           ),

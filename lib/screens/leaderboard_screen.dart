@@ -43,25 +43,6 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
         };
       }).toList();
 
-      // Backfill with high-quality mock candidates if database is small
-      final List<Map<String, dynamic>> mockBackfills = [
-        {'userId': null, 'name': 'Rahul S.', 'pts': 1420, 'ptsText': '1420 pts', 'streak': '15 day streak', 'isMe': false, 'avatarInitials': 'R'},
-        {'userId': null, 'name': 'Anjali K.', 'pts': 1390, 'ptsText': '1390 pts', 'streak': '10 day streak', 'isMe': false, 'avatarInitials': 'A'},
-        {'userId': null, 'name': 'Amit P.', 'pts': 1250, 'ptsText': '1250 pts', 'streak': '15 day streak', 'isMe': false, 'avatarInitials': 'A'},
-        {'userId': null, 'name': 'Sriya M.', 'pts': 1180, 'ptsText': '1180 pts', 'streak': '8 day streak', 'isMe': false, 'avatarInitials': 'S'},
-        {'userId': null, 'name': 'Vikram R.', 'pts': 1100, 'ptsText': '1100 pts', 'streak': '12 day streak', 'isMe': false, 'avatarInitials': 'V'},
-        {'userId': null, 'name': 'Neha G.', 'pts': 1050, 'ptsText': '1050 pts', 'streak': '5 day streak', 'isMe': false, 'avatarInitials': 'N'},
-        {'userId': null, 'name': 'Karan J.', 'pts': 980, 'ptsText': '980 pts', 'streak': '20 day streak', 'isMe': false, 'avatarInitials': 'K'},
-      ];
-
-      for (var mock in mockBackfills) {
-        // Only append mock data if not already matching a real profile name
-        final alreadyExists = dynamicList.any((p) => p['name'].toString().toLowerCase() == mock['name'].toString().toLowerCase());
-        if (!alreadyExists) {
-          dynamicList.add(mock);
-        }
-      }
-
       // Sort by points descending
       dynamicList.sort((a, b) => (b['pts'] as num).compareTo(a['pts'] as num));
 
@@ -143,6 +124,11 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                       style: TextStyle(color: c.ink2, fontWeight: FontWeight.bold, fontSize: 12, letterSpacing: 1.2),
                     ),
                     const SizedBox(height: 16),
+                    if (_leaderboardData.length <= 3)
+                      Text(
+                        'More rankings will appear here as more learners earn XP.',
+                        style: TextStyle(color: c.ink3, fontSize: 13),
+                      ),
                     Expanded(
                       child: ListView.builder(
                         itemCount: _leaderboardData.length > 3 ? _leaderboardData.length - 3 : 0,

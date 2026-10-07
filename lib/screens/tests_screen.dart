@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
+import 'package:exam_prep_os/services/supabase_service.dart';
+import 'package:provider/provider.dart';
 
 class TestsScreen extends StatefulWidget {
   const TestsScreen({super.key});
@@ -15,6 +17,36 @@ class _TestsScreenState extends State<TestsScreen> {
   int _customTime = 20;
 
   final List<String> _subjects = ['Quantitative Aptitude', 'Reasoning', 'English', 'GA/GS'];
+
+  // Readiness strip data; null until loaded
+  double? _readiness;
+  Map<String, dynamic>? _lastMock;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadReadiness();
+  }
+
+  Future<void> _loadReadiness() async {
+    final data = await context.read<SupabaseService>().getDetailedAnalytics();
+    if (!mounted) return;
+    final List<dynamic> mocks = data['recentMocks'] ?? [];
+    setState(() {
+      _readiness = (data['readinessIndex'] as num?)?.toDouble() ?? 0.0;
+      _lastMock = mocks.isNotEmpty ? Map<String, dynamic>.from(mocks.first) : null;
+    });
+  }
+
+  String _readinessSubtitle() {
+    if (_readiness == null) return 'Loading your progress…';
+    final parts = <String>[];
+    if (_readiness! > 0) parts.add('Readiness ${(_readiness! * 100).round()}%');
+    if (_lastMock != null) {
+      parts.add('last mock scored ${(_lastMock!['score'] as num).round()}/${_lastMock!['total_questions']}');
+    }
+    return parts.isEmpty ? 'Take a quick quiz to see where you stand' : parts.join(' · ');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +88,7 @@ class _TestsScreenState extends State<TestsScreen> {
                           color: c.goodWeak,
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(Icons.verified_rounded, color: c.good, size: 24),
+                        child: Icon(Icons.insights_rounded, color: c.good, size: 24),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -64,12 +96,12 @@ class _TestsScreenState extends State<TestsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'You\'re test-ready',
+                              'Your test readiness',
                               style: TextStyle(color: c.ink, fontWeight: FontWeight.w800, fontSize: 16),
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'Readiness 72% · last mock scored 138/200',
+                              _readinessSubtitle(),
                               style: TextStyle(color: c.ink3, fontSize: 12.5, fontWeight: FontWeight.w600),
                             ),
                           ],

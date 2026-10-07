@@ -372,7 +372,8 @@ class SupabaseService {
         final testsRes = await _client
             .from('tests')
             .select('id')
-            .eq('user_id', userId);
+            .eq('user_id', userId)
+            .gt('time_taken_seconds', 0);
         mockTestsCount = (testsRes as List).length;
       } catch (_) {}
 
@@ -436,7 +437,7 @@ class SupabaseService {
 
       int mockCount = 0;
       try {
-        final testsRes = await _client.from('tests').select('id').eq('user_id', targetUserId);
+        final testsRes = await _client.from('tests').select('id').eq('user_id', targetUserId).gt('time_taken_seconds', 0);
         mockCount = (testsRes as List).length;
       } catch (_) {}
 
@@ -484,10 +485,10 @@ class SupabaseService {
     }
   }
 
-  /// Fetch activity intensity map for the last 30 days
-  Future<Map<String, double>> getActivityHeatmap(String targetUserId) async {
+  /// Fetch activity intensity map for the last [days] days
+  Future<Map<String, double>> getActivityHeatmap(String targetUserId, {int days = 30}) async {
     try {
-      final thirtyDaysAgo = DateTime.now().subtract(const Duration(days: 30)).toIso8601String();
+      final thirtyDaysAgo = DateTime.now().subtract(Duration(days: days)).toIso8601String();
       final response = await _client
           .from('user_activity')
           .select('created_at, activity_type')
@@ -514,6 +515,28 @@ class SupabaseService {
     } catch (e) {
       debugPrint('ERROR in getActivityHeatmap: $e');
       return {};
+    }
+  }
+
+  /// Best completed-mock score as a 0–1 fraction, or null if none are visible.
+  /// RLS only exposes the caller's own tests, so this is null for other users.
+  Future<double?> getBestMockScore(String targetUserId) async {
+    try {
+      final res = await _client
+          .from('tests')
+          .select('score, total_questions')
+          .eq('user_id', targetUserId)
+          .gt('time_taken_seconds', 0)
+          .gt('total_questions', 0);
+      double? best;
+      for (final t in (res as List)) {
+        final pct = (t['score'] as num) / (t['total_questions'] as num);
+        if (best == null || pct > best) best = pct.toDouble();
+      }
+      return best;
+    } catch (e) {
+      debugPrint('ERROR in getBestMockScore: $e');
+      return null;
     }
   }
 
@@ -555,6 +578,21 @@ class SupabaseService {
   Future<Map<String, dynamic>> getDetailedAnalytics() async {
     final userId = effectiveUserId;
     try {
+      // Completed mocks only (sessions are created with time_taken_seconds = 0
+      // and updated on submit), newest first. Fetched up front so users who've
+      // only taken mocks still see them.
+      List<Map<String, dynamic>> recentMocks = [];
+      try {
+        final mocksResponse = await _client
+            .from('tests')
+            .select('title, score, total_questions, time_taken_seconds, updated_at')
+            .eq('user_id', userId)
+            .gt('time_taken_seconds', 0)
+            .order('updated_at', ascending: false)
+            .limit(8);
+        recentMocks = List<Map<String, dynamic>>.from(mocksResponse as List);
+      } catch (_) {}
+
       // 1. Get all performance records with speed data
       final response = await _client
           .from('user_topic_performance')
@@ -567,7 +605,9 @@ class SupabaseService {
           'subjectMastery': {},
           'weakTopics': [],
           'recentProgress': [],
+          'recentMocks': recentMocks,
           'efficiencyIndex': 0.0,
+          'avgSecondsPerQuestion': null,
         };
       }
 
@@ -578,6 +618,7 @@ class SupabaseService {
       int rootCount = 0;
       double cumulativeEfficiency = 0;
       int efficiencyCount = 0;
+      double totalAvgTime = 0;
       
       final Map<String, List<double>> subjectScores = {};
       final List<Map<String, dynamic>> weakTopics = [];
@@ -598,6 +639,7 @@ class SupabaseService {
           final efficiency = (45.0 / avgTime).clamp(0.0, 2.0) * accuracy;
           cumulativeEfficiency += efficiency;
           efficiencyCount++;
+          totalAvgTime += avgTime;
         }
 
         // Weighted Weakness Score = (1 - Accuracy) * 50 + (Progress penalty) * 20
@@ -663,17 +705,6 @@ class SupabaseService {
         }
       }
 
-      List<Map<String, dynamic>> recentMocks = [];
-      try {
-        final mocksResponse = await _client
-            .from('tests')
-            .select('title, score, total_questions, time_taken_seconds, updated_at')
-            .eq('user_id', userId)
-            .order('updated_at', ascending: false)
-            .limit(5);
-        recentMocks = List<Map<String, dynamic>>.from(mocksResponse as List);
-      } catch (_) {}
-
       return {
         'readinessIndex': readinessIndex,
         'subjectMastery': subjectMastery,
@@ -682,6 +713,7 @@ class SupabaseService {
         'velocityCurve': velocityCurve,
         'recentMocks': recentMocks,
         'efficiencyIndex': avgEfficiency,
+        'avgSecondsPerQuestion': efficiencyCount > 0 ? totalAvgTime / efficiencyCount : null,
       };
     } catch (e) {
       debugPrint('Error in getDetailedAnalytics: $e');
@@ -1542,6 +1574,23 @@ class SupabaseService {
   }
 
   // --- Forum Operations ---
+
+  /// Fetch a user's most recent forum posts, plus their total post count
+  Future<({List<Map<String, dynamic>> posts, int total})> getUserForumPosts(String targetUserId, {int limit = 3}) async {
+    try {
+      final res = await _client
+          .from('forum_posts')
+          .select('id, title, content, tag, upvote_count, comment_count, created_at')
+          .eq('user_id', targetUserId)
+          .order('created_at', ascending: false)
+          .limit(limit)
+          .count(CountOption.exact);
+      return (posts: List<Map<String, dynamic>>.from(res.data), total: res.count);
+    } catch (e) {
+      debugPrint('ERROR in getUserForumPosts: $e');
+      return (posts: <Map<String, dynamic>>[], total: 0);
+    }
+  }
 
   /// Fetch forum posts, optionally filtered by tag
   Future<List<Map<String, dynamic>>> getForumPosts({String? tag}) async {

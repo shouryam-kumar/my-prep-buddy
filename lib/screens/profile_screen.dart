@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:intl/intl.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:exam_prep_os/models/profile.dart';
@@ -16,10 +17,17 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   bool _isLoading = true;
   bool _isOwnProfile = true;
-  bool _isFollowing = false;
-  
   Profile? _profile;
   Map<String, dynamic>? _stats;
+  Map<String, dynamic>? _topStrength;
+  Map<String, dynamic>? _topWeakness;
+  double? _bestMock; // 0–1, own profile only (RLS)
+  Map<String, double> _heatmap = {};
+  List<Map<String, dynamic>> _posts = [];
+  int _postCount = 0;
+  DateTime? _joinedAt;
+
+  static const int _heatmapWeeks = 17;
 
   @override
   void initState() {
@@ -34,30 +42,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final currentUser = service.effectiveUserId;
       _isOwnProfile = widget.targetUserId == null || widget.targetUserId == currentUser;
 
-      if (_isOwnProfile) {
-        final profile = await service.getProfile();
-        final stats = await service.getDashboardStats();
-        
-        if (mounted) {
-          setState(() {
-            _profile = profile;
-            _stats = stats;
-            _isLoading = false;
-          });
-        }
-      } else {
-        final pubData = await service.getPublicProfileData(widget.targetUserId!);
-        
-        if (mounted) {
-          setState(() {
-            _profile = pubData['profile'] as Profile?;
-            _stats = {
-              'streak': pubData['streak'],
-              'mockTestsCount': pubData['mockCount'],
-            };
-            _isLoading = false;
-          });
-        }
+      final userId = widget.targetUserId ?? currentUser;
+      final results = await Future.wait([
+        service.getPublicProfileData(userId),
+        service.getActivityHeatmap(userId, days: _heatmapWeeks * 7),
+        service.getUserForumPosts(userId),
+        service.getBestMockScore(userId),
+      ]);
+      final pubData = results[0] as Map<String, dynamic>;
+      final posts = results[2] as ({List<Map<String, dynamic>> posts, int total});
+
+      if (mounted) {
+        setState(() {
+          _profile = pubData['profile'] as Profile?;
+          _stats = {
+            'streak': pubData['streak'],
+            'mockTestsCount': pubData['mockCount'],
+          };
+          _topStrength = pubData['topStrength'];
+          _topWeakness = pubData['topWeakness'];
+          _joinedAt = DateTime.tryParse(pubData['created_at']?.toString() ?? '');
+          _heatmap = results[1] as Map<String, double>;
+          _posts = posts.posts;
+          _postCount = posts.total;
+          _bestMock = results[3] as double?;
+          _isLoading = false;
+        });
       }
     } catch (e) {
       debugPrint('Error loading profile: $e');
@@ -211,7 +221,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.prep;
-    
+
     if (_isLoading) {
       return Scaffold(
         backgroundColor: c.bg,
@@ -219,9 +229,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       );
     }
 
-    final displayName = _isOwnProfile 
-        ? (_profile?.fullName ?? 'Aspirant') 
-        : (_profile?.fullName ?? 'Priya Nair');
+    final displayName = _profile?.fullName ?? 'Aspirant';
+    // 1,000 XP per level
+    final int xp = _profile?.totalXp ?? 0;
+    final int level = 1 + xp ~/ 1000;
+    final double levelProgress = (xp % 1000) / 1000;
 
     return Scaffold(
       backgroundColor: c.bg,
@@ -263,51 +275,42 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Avatar, Name, Bio Header
-                  Center(child: _buildAvatarHeader(displayName, 9, 0.85, c)),
+                  Center(child: _buildAvatarHeader(displayName, level, levelProgress, c)),
                   const SizedBox(height: 24),
-    
-                  // Followers / Following / Posts Social Stats Card
+
+                  // Posts / Mocks / Joined
                   _buildSocialStats(c),
-                  const SizedBox(height: 18),
-    
-                  // Follow / Message CTAs
-                  _buildCTARow(c),
                   const SizedBox(height: 24),
-    
+
                   // XP, Day streak, Best mock stats box
                   _buildKeyStatsCard(c),
                   const SizedBox(height: 28),
-    
+
                   // Best Subjects Section
-                  _buildSectionHeader('BEST SUBJECTS'),
+                  _buildSectionHeader('STRENGTHS & GAPS'),
                   const SizedBox(height: 12),
                   _buildBestSubjectsRow(c),
                   const SizedBox(height: 28),
-    
+
                   // Consistency (Activity Grid) Section
-                  _buildSectionHeader(
-                    'CONSISTENCY', 
-                    actionText: '17-week view',
-                    onAction: () {},
-                  ),
+                  _buildSectionHeader('CONSISTENCY · LAST $_heatmapWeeks WEEKS'),
                   const SizedBox(height: 12),
                   _buildConsistencyCard(c),
                   const SizedBox(height: 28),
-    
+
                   // Achievements Section
                   _buildSectionHeader(
                     'ACHIEVEMENTS',
-                    actionText: '11 of 12',
-                    onAction: () {},
+                    actionText: '${_achievements().where((a) => a['earned'] == true).length} of ${_achievements().length}',
                   ),
                   const SizedBox(height: 12),
                   _buildAchievementsList(c),
                   const SizedBox(height: 28),
-    
+
                   // Recent Posts Section
                   _buildSectionHeader(
                     'RECENT POSTS',
-                    actionText: 'See all',
+                    actionText: 'Forum',
                     onAction: () => context.push('/forum'),
                   ),
                   const SizedBox(height: 12),
@@ -404,8 +407,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 letterSpacing: -0.4,
               ),
             ),
-            const SizedBox(width: 6),
-            const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 20),
             if (_isOwnProfile) ...[
               const SizedBox(width: 4),
               IconButton(
@@ -418,56 +419,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ]
           ],
         ),
-        const SizedBox(height: 4),
-        // Badge
-        const Text(
-          '★  TOPPER · TOP 1%',
-          style: TextStyle(
-            color: Color(0xFF10B981),
-            fontSize: 11.5,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.1,
-          ),
-        ),
-        const SizedBox(height: 12),
-        // Bio Text
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Text(
-            'Cleared SSC CGL Tier 1 twice. Sharing Quant shortcuts & daily targets. Ask me anything about Time & Work.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: c.ink2,
-              fontSize: 13.5,
-              fontWeight: FontWeight.w500,
-              height: 1.4,
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-        // Details Row (Exam and Location)
+        const SizedBox(height: 10),
+        // Details Row (Exam)
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(Icons.assignment_turned_in_outlined, color: c.ink3, size: 15),
             const SizedBox(width: 4),
             Text(
-              _profile?.targetExam ?? 'SSC CGL 2026',
+              _profile?.targetExam ?? 'No target exam set',
               style: TextStyle(
                 color: c.ink3,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text('•', style: TextStyle(color: c.ink3, fontSize: 12)),
-            const SizedBox(width: 8),
-            Icon(Icons.location_on_outlined, color: c.ink3, size: 15),
-            const SizedBox(width: 4),
-            const Text(
-              'Kochi',
-              style: TextStyle(
-                color: Color(0xFF8A8077),
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
               ),
@@ -485,11 +447,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          _buildSocialItem('1,284', 'Followers', c),
+          _buildSocialItem('$_postCount', 'Posts', c),
           Container(width: 1, height: 28, color: c.line),
-          _buildSocialItem('312', 'Following', c),
+          // Others' tests are hidden by RLS, so only show the count on your own profile
+          _buildSocialItem(_isOwnProfile ? '${_stats?['mockTestsCount'] ?? 0}' : '—', 'Mocks', c),
           Container(width: 1, height: 28, color: c.line),
-          _buildSocialItem('96', 'Posts', c),
+          _buildSocialItem(_joinedAt != null ? DateFormat('MMM yyyy').format(_joinedAt!) : '—', 'Joined', c),
         ],
       ),
     );
@@ -519,81 +482,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildCTARow(PrepColors c) {
-    if (_isOwnProfile) return const SizedBox.shrink();
-    return Row(
-      children: [
-        Expanded(
-          child: SizedBox(
-            height: 48,
-            child: FilledButton(
-              onPressed: () {
-                setState(() {
-                  _isFollowing = !_isFollowing;
-                });
-              },
-              style: FilledButton.styleFrom(
-                backgroundColor: _isFollowing ? c.good : c.accent,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    _isFollowing ? Icons.done_rounded : Icons.person_add_alt_1_rounded,
-                    size: 18,
-                    color: Colors.white,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(_isFollowing ? 'Following' : 'Follow'),
-                ],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: SizedBox(
-            height: 48,
-            child: OutlinedButton(
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Chat started successfully'),
-                    backgroundColor: c.accent,
-                    duration: const Duration(seconds: 1),
-                  ),
-                );
-              },
-              style: OutlinedButton.styleFrom(
-                foregroundColor: c.ink,
-                backgroundColor: c.surface,
-                side: BorderSide(color: c.lineStrong, width: 1.5),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.chat_bubble_outline_rounded, size: 18, color: c.ink),
-                  const SizedBox(width: 8),
-                  const Text('Message'),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _buildKeyStatsCard(PrepColors c) {
-    final streak = _isOwnProfile ? (_stats?['streak'] ?? 128) : 128;
-    final totalXp = _isOwnProfile ? (_profile?.totalXp ?? 14200) : 14200;
-    
+    final streak = _stats?['streak'] ?? 0;
+    final totalXp = _profile?.totalXp ?? 0;
+
     String xpStr = '${(totalXp / 1000).toStringAsFixed(1)}k';
     if (totalXp < 1000) xpStr = '$totalXp';
 
@@ -622,7 +514,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           Container(width: 1, height: 36, color: c.line),
           _buildKeyStatItem(
-            '94%',
+            _bestMock != null ? '${(_bestMock! * 100).round()}%' : '—',
             'Best mock',
             Icons.check_box_outlined,
             const Color(0xFF10B981),
@@ -677,27 +569,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildBestSubjectsRow(PrepColors c) {
+    // Needs a topic with more than 5 attempts (see getPublicProfileData)
+    if (_topStrength == null) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: prepCard(context, radius: R.card),
+        child: Text(
+          _isOwnProfile
+              ? 'Practise a topic a few times to see your strongest and weakest areas here.'
+              : 'Not enough practice yet to show strengths.',
+          style: TextStyle(color: c.ink2, fontSize: 13, fontWeight: FontWeight.w600, height: 1.4),
+        ),
+      );
+    }
+    final strongAcc = ((_topStrength!['accuracy'] as num?) ?? 0).toDouble();
+    final weakAcc = ((_topWeakness?['accuracy'] as num?) ?? 0).toDouble();
+    final sameTopic = _topWeakness == null || _topWeakness!['topic'] == _topStrength!['topic'];
     return Row(
       children: [
         Expanded(
           child: _buildSubjectCard(
             '↑ STRONGEST',
-            'Quant Aptitude',
-            '93% accuracy • 2,100 solved',
-            0.93,
+            _topStrength!['topic'] ?? 'Unknown',
+            '${(strongAcc * 100).round()}% accuracy • ${_topStrength!['subject']}',
+            strongAcc,
             c,
           ),
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _buildSubjectCard(
-            '↑ STRONG',
-            'Reasoning',
-            '88% accuracy • 1,640 solved',
-            0.88,
-            c,
+        if (!sameTopic) ...[
+          const SizedBox(width: 12),
+          Expanded(
+            child: _buildSubjectCard(
+              '↓ NEEDS WORK',
+              _topWeakness!['topic'] ?? 'Unknown',
+              '${(weakAcc * 100).round()}% accuracy • ${_topWeakness!['subject']}',
+              weakAcc,
+              c,
+            ),
           ),
-        ),
+        ],
       ],
     );
   }
@@ -782,9 +693,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   color: c.goodWeak,
                   borderRadius: BorderRadius.circular(R.pill),
                 ),
-                child: const Text(
-                  '128-day streak',
-                  style: TextStyle(
+                child: Text(
+                  '${_stats?['streak'] ?? 0}-day streak',
+                  style: const TextStyle(
                     color: Color(0xFF1F9D57),
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
@@ -798,7 +709,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
-              children: List.generate(17, (colIndex) {
+              children: List.generate(_heatmapWeeks, (colIndex) {
                 return Padding(
                   padding: const EdgeInsets.only(right: 3.5),
                   child: Column(
@@ -865,43 +776,63 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  /// 0–4 intensity for a grid cell; columns are weeks (oldest first) and the
+  /// last cell is today.
   int _getGridIntensity(int col, int row) {
-    final index = col * 7 + row;
-    if (index % 11 == 0) return 4;
-    if (index % 7 == 0) return 3;
-    if (index % 5 == 0) return 2;
-    if (index % 3 == 0) return 1;
-    if (index % 2 == 0) return 0;
-    return 2;
+    final daysAgo = (_heatmapWeeks * 7 - 1) - (col * 7 + row);
+    final day = DateTime.now().subtract(Duration(days: daysAgo));
+    final v = _heatmap[DateFormat('yyyy-MM-dd').format(day)] ?? 0.0;
+    if (v <= 0) return 0;
+    if (v < 0.25) return 1;
+    if (v < 0.5) return 2;
+    if (v < 0.9) return 3;
+    return 4;
   }
 
-  Widget _buildAchievementsList(PrepColors c) {
-    final achievements = [
+  List<Map<String, dynamic>> _achievements() {
+    final int streak = (_stats?['streak'] as num?)?.toInt() ?? 0;
+    final int xp = _profile?.totalXp ?? 0;
+    return [
       {
-        'title': 'Top 1%',
-        'icon': Icons.star_rounded,
-        'color': const Color(0xFF7C3AED),
-        'bg': const Color(0xFFF3E8FF),
-      },
-      {
-        'title': '100-day streak',
+        'title': '7-day streak',
+        'earned': streak >= 7,
         'icon': Icons.local_fire_department_rounded,
         'color': const Color(0xFFF97316),
         'bg': const Color(0xFFFFEDD5),
       },
       {
+        'title': '30-day streak',
+        'earned': streak >= 30,
+        'icon': Icons.whatshot_rounded,
+        'color': const Color(0xFFEA580C),
+        'bg': const Color(0xFFFFEDD5),
+      },
+      {
+        'title': '1k XP',
+        'earned': xp >= 1000,
+        'icon': Icons.star_rounded,
+        'color': const Color(0xFF7C3AED),
+        'bg': const Color(0xFFF3E8FF),
+      },
+      {
         'title': '90% mock',
+        'earned': (_bestMock ?? 0) >= 0.9,
         'icon': Icons.check_rounded,
         'color': const Color(0xFF10B981),
         'bg': const Color(0xFFD1FAE5),
       },
       {
-        'title': '2k cards',
-        'icon': Icons.bookmark_rounded,
+        'title': 'First post',
+        'earned': _postCount > 0,
+        'icon': Icons.forum_rounded,
         'color': const Color(0xFFEF4444),
         'bg': const Color(0xFFFEE2E2),
       },
     ];
+  }
+
+  Widget _buildAchievementsList(PrepColors c) {
+    final achievements = _achievements();
 
     return SizedBox(
       height: 84,
@@ -910,7 +841,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         itemCount: achievements.length,
         itemBuilder: (context, index) {
           final item = achievements[index];
-          return Padding(
+          // Unearned badges are dimmed
+          return Opacity(
+            opacity: item['earned'] == true ? 1.0 : 0.3,
+            child: Padding(
             padding: const EdgeInsets.only(right: 20),
             child: Column(
               children: [
@@ -939,31 +873,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ],
             ),
+          ),
           );
         },
       ),
     );
   }
 
+  String _timeAgo(String? iso) {
+    final dt = DateTime.tryParse(iso ?? '');
+    if (dt == null) return '';
+    final diff = DateTime.now().difference(dt);
+    if (diff.inDays >= 1) return '${diff.inDays}d ago';
+    if (diff.inHours >= 1) return '${diff.inHours}h ago';
+    return '${diff.inMinutes.clamp(1, 59)}m ago';
+  }
+
   Widget _buildRecentPosts(PrepColors c) {
-    final posts = [
-      {
-        'tag': 'QUANT',
-        'title': 'My 3-step trick for Time & Work',
-        'body': 'Convert everything to "units of work per day" first — it makes the rest trivial. Worked example inside.',
-        'likes': '142',
-        'replies': '36',
-        'time': '1d ago',
-      },
-      {
-        'tag': 'STRATEGY',
-        'title': 'How I plan a 7-day revision sprint',
-        'body': 'Two subjects a day, one full mock on Sunday. Here\'s the exact timetable I followed before Tier 1.',
-        'likes': '89',
-        'replies': '21',
-        'time': '4d ago',
-      },
-    ];
+    if (_posts.isEmpty) {
+      return Text(
+        _isOwnProfile ? 'You haven\'t posted in the forum yet.' : 'No posts yet.',
+        style: TextStyle(color: c.ink3, fontSize: 13, fontWeight: FontWeight.w600),
+      );
+    }
+
+    final posts = _posts.map((p) => {
+      'tag': (p['tag'] ?? '').toString().toUpperCase(),
+      'title': (p['title'] ?? '').toString(),
+      'body': (p['content'] ?? '').toString(),
+      'likes': '${p['upvote_count'] ?? 0}',
+      'replies': '${p['comment_count'] ?? 0}',
+      'time': _timeAgo(p['created_at']?.toString()),
+    }).toList();
 
     return Column(
       children: posts.map((post) {
@@ -1002,6 +943,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 6),
               Text(
                 post['body']!,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: c.ink2,
                   fontSize: 13,
