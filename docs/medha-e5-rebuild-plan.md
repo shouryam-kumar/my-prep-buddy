@@ -1,0 +1,166 @@
+# Medha: rebuild plan for Direction E5
+
+Date: 19 Oct 2026. Status: draft for review. No code has been changed yet.
+
+Design reference: `docs/design/medha-direction-e5.html` (approved).
+Audit reference: `docs/audit/medha-ux-audit.html`.
+
+**Workflow:** one branch per milestone (`feat/m0-stabilise`, `feat/m1-design-system`, …). There is a commit after each completed step and a pull request into `main` per milestone. The checkboxes below are updated as each step lands.
+
+> `docs/` is in `.gitignore`. These files are force-added (`git add -f`). Use `git add -f` for any new file here.
+
+---
+
+## 1. What we are building
+
+There are two daily habits in one app:
+
+1. **The daily lesson (Duolingo layer).** A Learn path of units and lessons. A 5-minute lesson mixes several exercise types. Wrong answers come back at the end of the lesson. Then a completion screen, the streak, XP, a streak freeze and a weekly league.
+2. **Spare minutes (Instagram layer).** A Home feed with fixed regions. Today's lesson is pinned on top. Below it are revision stories, a 90-sec dash, Explore and Profile.
+
+Everything is drawn in the E5 colour system:
+- Indigo means "act".
+- Warm colours mean "reward".
+- Green and rose mean "feedback".
+- Ice blue means "freeze".
+
+---
+
+## 2. What the content allows today
+
+| | Count | Notes |
+|---|---|---|
+| GA & GS topic tree | 4 subjects → 52 units → 140 leaf topics | This maps cleanly to **course → unit → lesson set** |
+| Knowledge capsules | 2,745 | **Every card has a title, a glossary term and definition, and a tip. 2,732 have an image.** |
+| Leaf topics with at least 5 active questions | ~104 of 168 | Quant's 962 questions are attached to the root topic, not to the leaf topics. Leaf-level questions are missing for most of Quant. |
+| Quant, Reasoning, English | 3 / 1 / 1 leaves | Too thin for a Learn path today |
+
+**Decision: launch the Learn path with GA & GS only.** Quant, Reasoning and English stay in Practice and Tests until their content is broken into topics.
+
+### How lessons are made from existing content (no new writing needed for v1)
+
+A leaf topic has about 16 cards. That splits into **3 lessons of 5–6 cards**. Each lesson is built automatically from those cards:
+
+| Exercise | Source | v1? |
+|---|---|---|
+| Concept card | capsule title, subtitle, image | yes |
+| Picture question / MCQ | `questions` for that topic (else built from the card) | yes |
+| Match the pairs | 4 capsules' `glossary_term` ↔ `glossary_definition` | yes |
+| Fill the blank | blank out `glossary_term` inside its definition or title | yes |
+| True / false | a real definition vs. one swapped from a sibling card | yes |
+| Put in order | needs an ordered list per topic | **v2 (authoring)** |
+| Tap the map | needs hotspot coordinates per image | **v2 (authoring)** |
+
+A content check gets built along the way: a script that flags any lesson its automatic exercises would make ambiguous (for example, two cards with near-identical terms).
+
+---
+
+## 3. Milestones
+
+Each milestone ships on its own and leaves the app in a working state.
+
+### M0 · Make the current app honest and stable (≈1 week)
+Fix the audit blockers first, because every new screen sits on top of this code. Branch: `feat/m0-stabilise`.
+
+- [ ] **M0.1 Fix the crash** on Home "Start warm-up" and the daily goals. `getDailyMissions` puts the raw topic map where the router expects a `Topic` (`supabase_service.dart` ~748, `app_router.dart` ~249–252).
+- [ ] **M0.2 Remove the `MockQuestions` fallback** (`lib/data/mock_questions.dart`). Show an empty state instead.
+- [ ] **M0.3 Move Quant's questions onto leaf topics** (a reviewed data migration).
+- [ ] **M0.4 Make the app open offline.** `main.dart` must not await the network before `runApp`. The router should read the profile from a cache instead of querying `profiles` on every navigation.
+- [ ] **M0.5 Remove fake data:** the fake notifications, groups and Home numbers.
+- [ ] **M0.6 Search** queries `topics` and `knowledge_capsules` instead of a hardcoded list.
+- [ ] **M0.7 Sign out.**
+- [ ] **M0.8 Android back button** in Practice.
+- [ ] **M0.9 Planner** `execution_order` constraint.
+- [ ] **M0.10 AI coach** 502 error message.
+- [ ] **M0.11 App name and splash screen.**
+- [ ] **M0.12 Check on the phone** (offline, 1.3× font, dark mode), then open a pull request.
+
+### M1 · Design system (≈1 week)
+- Replace `lib/theme/app_theme.dart` and `design_system.dart` with **E5 tokens** as a `ThemeExtension`:
+  - **Surfaces:** `bg`, `bg2`, `ink`/`ink2`/`ink3`, `line`
+  - **Brand:** `brand`, `brandTint`, `onBrand`
+  - **Rewards:** `flame`, `flameTint`, `xp`, `xpInk`
+  - **Feedback:** `ok`, `okTint`, `bad`, `badTint`
+  - **Freeze:** `ice`
+  - **Subjects:** `geo`, `pol`, `his`, `eco`, `ca`
+  - Light and dark versions of each.
+- Font: **Figtree** (replacing Plus Jakarta Sans).
+- Shared widgets:
+  - `PressableButton` (with the 3px "lip" that sinks on press)
+  - `SoftCard`
+  - `Pill`
+  - `ProgressSegments`
+  - `FeedbackSheet`
+  - `StreakFlame`
+  - `XpPill`
+  - `Confetti`
+  - `TrophyLand`
+- Respect the system's reduced-motion setting, and test at 1.3× font size so the tab bar no longer breaks.
+- New 5-tab shell: **Home · Explore · Learn (centre) · Tests · Profile**. Forum, Focus, Planner and Analytics move under Profile or Tests, not deleted.
+
+### M2 · Learn path + lesson engine (≈2–3 weeks) ← the core
+**Backend:**
+- New tables `lessons` (topic_id, index, capsule_ids[]) and `lesson_progress` (user_id, lesson_id, stars, accuracy, completed_at).
+- A migration fills `lessons` for GA & GS.
+- Mistakes go into the existing SRS so they show up in tomorrow's stories.
+
+**App:**
+- `LearnScreen`: the course header, finished units collapsed, the current unit as a timeline (done / current, which pulses / locked), a Quick revise checkpoint, and the unit test.
+- `LessonScreen`: a `LessonEngine` (a pure Dart class with unit tests) that builds the 5 v1 exercise types. A queue puts wrong answers back at the end, with "Mistake · try again". There are segmented progress bars and a combo counter.
+- `LessonCompleteScreen`: the trophy, XP, accuracy, time, streak +1, and "N cards added to revision".
+- It works offline. Lessons and their images are cached before a commute.
+
+### M3 · Habit loop (≈1–2 weeks)
+- Streak rules: one lesson or 10 feed actions counts as a day.
+- Streak freeze: buy it for 200 XP, and it is used automatically when a day is missed.
+- **Streak-at-risk notification** at the student's usual study time (`flutter_local_notifications` is already a dependency).
+- Weekly league: groups of about 30 students sorted by XP, and a "you were passed" nudge. This needs a small `league_weeks` table and a scheduled function.
+- Fold `profiles.streak_count`/`total_xp` and `user_streaks` into **one** source of truth (the audit found inconsistent numbers).
+
+### M4 · Home feed, Instagram layer (≈2 weeks)
+- Fixed regions: the app bar (wordmark, streak, XP, goal ring), the stories rail, the feed and the tab bar.
+- **Today's lesson** pinned at the top of the feed.
+- Exactly 3 post templates: card (double-tap = "Got it", carousel), quiz poll, and league/continue. Then "You're all caught up" at the end.
+- Stories = cards due for revision, from SRS. Swipe right = knew it, left = again.
+- 90-sec dash: true/false built from glossary pairs, with a combo meter.
+- Explore: a 3-column grid by subject, with search.
+- Profile: the streak freeze card, badges, and Saved / Mistakes / Mastered tabs.
+
+### M5 · Polish and v2 content (ongoing)
+- Authoring for **Put in order** and **Tap the map** (a small admin script and hotspot JSON per image).
+- Quant, Reasoning and English broken into topics, so they can join the Learn path.
+- Sounds, haptics, and onboarding that drops the student into a first lesson within 60 seconds.
+
+---
+
+## 4. Order of work and rough effort
+
+| Milestone | Effort | Can start |
+|---|---|---|
+| M0 Stabilise | ~1 wk | now |
+| M1 Design system + shell | ~1 wk | after M0 (or in parallel) |
+| M2 Learn path + lessons | 2–3 wk | after M1 |
+| M3 Habit loop | 1–2 wk | after M2 |
+| M4 Home feed | ~2 wk | after M1 (parallel with M2/M3) |
+| M5 Polish / v2 content | ongoing | after M2 |
+
+**Total: about 7–9 weeks for one developer, M0–M4.** M2 alone already proves the Duolingo loop and could go to test users first.
+
+---
+
+## 5. Risks
+
+- **Auto-built exercises can be ambiguous.** The content check script and a manual review of the first 2 units come before launch.
+- **Database changes** (`lessons`, `lesson_progress`, `league_weeks`) go through migrations in `supabase/migrations/`, and are tried locally first. Quant's questions move with a reviewed migration.
+- **The scope of removing old screens.** Nothing is deleted in M1. Old screens are moved behind Profile or Tests, so nothing is lost.
+- **Testing:**
+  - Unit tests for `LessonEngine`, the streak and freeze rules, and the SRS.
+  - Widget tests for the lesson flow.
+  - A run on the CPH2423 phone for each milestone: offline, 1.3× font and dark mode.
+
+---
+
+## 6. Decisions
+
+- [x] Start with M0 alone, one branch per milestone, a commit after each step (19 Oct 2026).
+- [ ] Launch the Learn path with GA & GS only? Still open; needed before M2.

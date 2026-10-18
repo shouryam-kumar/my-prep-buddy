@@ -1,0 +1,1135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Medha Direction E5</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<style>
+/* Direction E — structured feed. Fixed regions (top bar, stories rail, feed, tab bar), an 8px grid,
+   and exactly three repeating post templates so the eye learns the layout once and then just scrolls. */
+:root{--wall:#e8e9ec;--wall-ink:#141519;--wall-ink2:#5d606b;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--wall:#0b0c0e;--wall-ink:#eceef2;--wall-ink2:#9a9eaa;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--wall);color:var(--wall-ink);font:15px/1.5 "Figtree",system-ui,sans-serif}
+.shell{max-width:1560px;margin:0 auto;padding:32px max(16px,env(safe-area-inset-left)) 60px}
+.head{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between;margin-bottom:24px}
+.head h1{font:800 2rem/1.1 "Figtree",sans-serif;margin:0 0 6px;letter-spacing:-.02em}
+.head p{margin:0;color:var(--wall-ink2);max-width:74ch}
+.mode{display:inline-flex;background:rgba(127,127,127,.15);border-radius:999px;padding:4px}
+.mode button{all:unset;cursor:pointer;padding:7px 16px;border-radius:999px;font:600 14px "Figtree",sans-serif;color:var(--wall-ink2)}
+.mode button[aria-pressed="true"]{background:var(--wall-ink);color:var(--wall)}
+.stage{display:flex;gap:28px;overflow-x:auto;padding:4px 4px 18px}
+.col{flex:0 0 auto}
+.cap{font-size:.84rem;color:var(--wall-ink2);margin:12px 0 0 8px;max-width:330px}
+.cap b{color:var(--wall-ink)}
+
+/* ---------- App tokens ---------- */
+.app{
+  --bg:#ffffff; --bg2:#f3f4f6; --ink:#121317; --ink2:#5b5f6b; --ink3:#9296a2; --line:#e8e9ed;
+  --brand:#f26b1d; --brand-tint:#fff1e8; --on-brand:#fff;
+  --geo:#2f6fde; --pol:#7a4fd6; --his:#0f9d8a; --eco:#d69400; --ca:#e5484d;
+  --ok:#1f9d55; --ok-tint:#e7f6ed; --bad:#e5484d; --bad-tint:#fdecec;
+  --img:#26221f;
+}
+.app.dark{
+  --bg:#0d0e11; --bg2:#1a1c21; --ink:#eef0f4; --ink2:#a4a8b4; --ink3:#6f7380; --line:#22252b;
+  --brand:#ff7a2e; --brand-tint:#2d1b10; --on-brand:#1a0f08;
+  --geo:#6c9cf0; --pol:#a687ee; --his:#3cc3ae; --eco:#f0b94a; --ca:#ff6b70;
+  --ok:#4cc77f; --ok-tint:#132a1d; --bad:#ff6b70; --bad-tint:#33171a;
+}
+.phone{width:350px;height:740px;border-radius:40px;overflow:hidden;position:relative;border:8px solid #0a0a0c;box-shadow:0 30px 60px -30px rgba(0,0,0,.5);
+  background:var(--bg);color:var(--ink);display:flex;flex-direction:column;font-family:"Figtree",system-ui,sans-serif}
+.status{height:28px;flex:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:0 24px;font:600 12px "Figtree";color:var(--ink)}
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+svg.i{width:24px;height:24px;flex:0 0 auto}
+button{font-family:inherit}
+
+/* Region 1: top bar — fixed 48px */
+.appbar{height:48px;flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid var(--line);background:var(--bg)}
+.wordmark{font:800 24px "Figtree";letter-spacing:-.04em}
+.wordmark span{color:var(--brand)}
+.appbar .r{display:flex;align-items:center;gap:16px}
+.streak{display:flex;align-items:center;gap:4px;font:800 15px "Figtree";color:var(--ink)}
+.streak svg{width:20px;height:20px;color:var(--brand)}
+.dotbadge{position:relative}
+.dotbadge::after{content:"";position:absolute;top:1px;right:1px;width:8px;height:8px;border-radius:50%;background:var(--bad);box-shadow:0 0 0 2px var(--bg)}
+
+/* Region 2: stories rail — fixed 104px */
+.stories{display:flex;gap:14px;padding:12px 16px;overflow-x:auto;border-bottom:1px solid var(--line);scrollbar-width:none}
+.stories::-webkit-scrollbar{display:none}
+.story{flex:0 0 64px;display:grid;justify-items:center;gap:6px;font:500 11.5px "Figtree";color:var(--ink);cursor:pointer;background:none;border:0;padding:0}
+.ring{width:64px;height:64px;border-radius:50%;padding:3px;background:conic-gradient(var(--c) 0 100%)}
+.story.seen .ring{background:var(--line)}
+.ring div{width:100%;height:100%;border-radius:50%;border:3px solid var(--bg);background:var(--img) center/cover;display:grid;place-items:center;color:#fff;font:800 15px "Figtree"}
+.story.due .ring div{background:var(--brand-tint);color:var(--brand)}
+.story span{max-width:68px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Region 3: feed — three post templates sharing one header + action-row skeleton */
+.post{border-bottom:1px solid var(--line);padding-bottom:12px}
+.ph{height:56px;display:flex;align-items:center;gap:10px;padding:0 16px}
+.av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font:800 13px "Figtree";background:var(--c)}
+.ph .t{flex:1;min-width:0;display:grid}
+.ph b{font:700 14px "Figtree";white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph small{font:500 12px "Figtree";color:var(--ink3)}
+.tagpyq{font:700 10.5px "Figtree";letter-spacing:.04em;color:var(--brand);background:var(--brand-tint);padding:3px 7px;border-radius:6px}
+.media{position:relative;background:var(--img)}
+.media img{display:block;width:100%;aspect-ratio:2/1;object-fit:cover}
+.media .count{position:absolute;top:10px;right:10px;font:700 11.5px "Figtree";color:#fff;background:rgba(0,0,0,.55);padding:3px 8px;border-radius:999px}
+.pager{display:flex;justify-content:center;gap:4px;padding-top:8px}
+.pager i{width:6px;height:6px;border-radius:50%;background:var(--line)}
+.pager i.on{background:var(--brand)}
+.actions{height:44px;display:flex;align-items:center;gap:18px;padding:0 16px}
+.act{all:unset;cursor:pointer;display:flex;align-items:center;gap:6px;font:600 13px "Figtree";color:var(--ink)}
+.act:focus-visible{outline:2px solid var(--brand);outline-offset:3px;border-radius:6px}
+.act.on{color:var(--ok)}
+.act.saved svg{fill:var(--ink)}
+.spacer{flex:1}
+.cap2{padding:0 16px;display:grid;gap:6px}
+.cap2 h3{margin:0;font:800 17px/1.25 "Figtree";letter-spacing:-.01em}
+.cap2 p{margin:0;font:400 14px/1.45 "Figtree";color:var(--ink2)}
+.trap{display:flex;gap:8px;align-items:flex-start;font:500 13px/1.4 "Figtree";color:var(--ink);background:var(--bg2);border-radius:10px;padding:8px 10px}
+.trap b{color:var(--bad);font-weight:700;white-space:nowrap}
+.more{font:600 13px "Figtree";color:var(--ink3)}
+
+/* Quiz post */
+.qbody{padding:0 16px;display:grid;gap:8px}
+.qbody h3{margin:0 0 4px;font:700 17px/1.3 "Figtree"}
+.poll{all:unset;cursor:pointer;position:relative;overflow:hidden;display:flex;justify-content:space-between;align-items:center;padding:11px 12px;border-radius:12px;background:var(--bg2);font:600 14.5px "Figtree";color:var(--ink)}
+.poll .fill{position:absolute;inset:0 auto 0 0;width:0;background:var(--line);transition:width .6s cubic-bezier(.3,.8,.2,1)}
+.poll span{position:relative}
+.poll em{position:relative;font-style:normal;font:700 13px "Figtree";color:var(--ink2);opacity:0;transition:opacity .3s .3s}
+.revealed .poll{cursor:default}
+.revealed .poll em{opacity:1}
+.revealed .poll.right .fill{background:var(--ok-tint)}
+.revealed .poll.right{box-shadow:inset 0 0 0 1.5px var(--ok)}
+.revealed .poll.right span{color:var(--ok)}
+.revealed .poll.picked:not(.right){box-shadow:inset 0 0 0 1.5px var(--bad)}
+.revealed .poll.picked:not(.right) .fill{background:var(--bad-tint)}
+.qnote{font:500 13px/1.45 "Figtree";color:var(--ink2);display:none}
+.revealed .qnote{display:block}
+.qmeta{font:500 12px "Figtree";color:var(--ink3)}
+
+/* Continue post */
+.cont{margin:12px 16px 0;display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;align-items:center;background:var(--bg2);border-radius:14px;padding:10px}
+.cont img{width:96px;height:64px;border-radius:10px;object-fit:cover;background:var(--img)}
+.cont b{display:block;font:700 14.5px "Figtree"}
+.cont small{font:500 12px "Figtree";color:var(--ink2)}
+.bar{height:5px;border-radius:999px;background:var(--line);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--brand);border-radius:999px}
+.btn{all:unset;cursor:pointer;display:flex;justify-content:center;align-items:center;gap:6px;box-sizing:border-box;padding:10px 14px;border-radius:10px;font:700 14px "Figtree";background:var(--brand);color:var(--on-brand)}
+.btn.wide{width:100%;padding:13px}
+.btn.ghost{background:var(--bg2);color:var(--ink)}
+.btn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.sect{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 0}
+.sect b{font:800 15px "Figtree"}
+.sect small{font:600 12.5px "Figtree";color:var(--ink3)}
+
+/* Region 4: tab bar — fixed 56px */
+.tabbar{height:58px;flex:0 0 auto;display:grid;grid-template-columns:repeat(5,1fr);align-items:center;border-top:1px solid var(--line);background:var(--bg);padding-bottom:4px}
+.tabbar span{display:grid;justify-items:center;gap:2px;font:600 10.5px "Figtree";color:var(--ink3)}
+.tabbar span.on{color:var(--ink)}
+.tabbar .learn{width:44px;height:32px;border-radius:10px;background:var(--brand);color:var(--on-brand);display:grid;place-items:center}
+
+/* ---------- Story viewer ---------- */
+.storyv{background:#0b0b0d;color:#fff}
+.sv-top{padding:6px 12px 0;display:grid;gap:10px}
+.segs{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.segs i{height:3px;border-radius:2px;background:rgba(255,255,255,.3);overflow:hidden}
+.segs i b{display:block;height:100%;width:0;background:#fff}
+.segs i.d b{width:100%}
+.segs i.c b{width:45%}
+.sv-h{display:flex;align-items:center;gap:10px}
+.sv-h .av{width:30px;height:30px;font-size:12px}
+.sv-h div{flex:1;display:grid;font:700 13.5px "Figtree"}
+.sv-h small{font:500 11.5px "Figtree";opacity:.7}
+.sv-body{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:0 16px;cursor:pointer;user-select:none}
+.sv-body img{width:100%;border-radius:16px;display:block}
+.sv-body h3{margin:0;font:800 23px/1.2 "Figtree";letter-spacing:-.01em}
+.sv-body p{margin:0;font:400 15px/1.5 "Figtree";color:rgba(255,255,255,.78)}
+.sv-hint{font:500 12px "Figtree";color:rgba(255,255,255,.5)}
+.sv-foot{padding:12px 16px 18px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sv-foot button{all:unset;cursor:pointer;text-align:center;padding:13px;border-radius:12px;font:700 14.5px "Figtree"}
+.sv-foot .sv-no{background:rgba(255,255,255,.12);color:#fff}
+.sv-foot .sv-yes{background:#fff;color:#0b0b0d}
+.sv-foot button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+
+/* ---------- Explore ---------- */
+.search{margin:10px 16px 0;height:40px;border-radius:10px;background:var(--bg2);display:flex;align-items:center;gap:8px;padding:0 12px;color:var(--ink3);font:500 14.5px "Figtree"}
+.search svg{width:18px;height:18px}
+.chips{display:flex;gap:8px;padding:12px 16px;overflow-x:auto;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;padding:7px 13px;border-radius:999px;font:600 13px "Figtree";background:var(--bg2);color:var(--ink)}
+.chip.on{background:var(--ink);color:var(--bg)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
+.tile{position:relative;aspect-ratio:1;background:var(--img) center/cover;overflow:hidden}
+.tile.big{grid-column:span 2;grid-row:span 2}
+.tile::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 35%,rgba(0,0,0,.88))}
+.tile span{position:absolute;left:8px;right:8px;bottom:7px;z-index:1;color:#fff;font:700 12px/1.2 "Figtree"}
+.tile.big span{font-size:15px}
+.tile small{display:block;font:600 10px "Figtree";opacity:.8;margin-bottom:1px}
+
+/* ---------- Profile ---------- */
+.pf{padding:14px 16px 0;display:grid;grid-template-columns:84px minmax(0,1fr);gap:16px;align-items:center}
+.pf .ava{width:84px;height:84px;border-radius:50%;padding:3px;background:var(--brand)}
+.pf .ava div{width:100%;height:100%;border-radius:50%;border:3px solid var(--bg);background:var(--brand-tint);color:var(--brand);display:grid;place-items:center;font:800 30px "Figtree"}
+.pstats{display:grid;grid-template-columns:repeat(3,1fr);text-align:center}
+.pstats b{display:block;font:800 18px "Figtree";font-variant-numeric:tabular-nums}
+.pstats small{font:500 12px "Figtree";color:var(--ink2)}
+.pname{padding:10px 16px 0;display:grid;gap:2px}
+.pname b{font:700 15px "Figtree"}
+.pname small{font:500 13px "Figtree";color:var(--ink2)}
+.pbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 16px 0}
+.highs{display:flex;gap:14px;padding:16px 16px 12px;overflow-x:auto;scrollbar-width:none}
+.highs::-webkit-scrollbar{display:none}
+.hl{flex:0 0 62px;display:grid;justify-items:center;gap:6px;font:500 11.5px "Figtree"}
+.hl svg{width:62px;height:62px;transform:rotate(-90deg)}
+.hl .w{position:relative;width:62px;height:62px}
+.hl .w b{position:absolute;inset:0;display:grid;place-items:center;font:800 13px "Figtree"}
+.ptabs{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line)}
+.ptab{all:unset;cursor:pointer;display:flex;justify-content:center;align-items:center;gap:6px;height:44px;font:600 13px "Figtree";color:var(--ink3);border-bottom:2px solid transparent}
+.ptab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink)}
+.ptab:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
+.ptab svg{width:18px;height:18px}
+.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
+.pgrid .tile::after{display:none}
+.pgrid .tile em{position:absolute;right:6px;top:6px;z-index:1;font:700 10px "Figtree";font-style:normal;color:#fff;background:rgba(0,0,0,.55);padding:2px 6px;border-radius:999px}
+@media (prefers-reduced-motion:reduce){.poll .fill{transition:none}}
+
+/* ===== E2 playful layer ===== */
+.feed{background:var(--bg2)}
+.feed .stories{background:var(--bg);border-bottom:0;border-radius:0 0 22px 22px;box-shadow:0 6px 16px -12px rgba(0,0,0,.25)}
+.feed .post{background:var(--bg);margin:10px 10px 0;border-radius:22px;border:0;padding-bottom:14px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 22px -14px rgba(0,0,0,.22);overflow:hidden;position:relative}
+.feed .post:last-child{margin-bottom:12px}
+.feed .sect{padding:16px 16px 0}
+.feed .media{margin:0 12px;border-radius:16px;overflow:hidden}
+.feed .ph{height:54px}
+.av{border-radius:12px;background:linear-gradient(135deg,var(--c),color-mix(in oklab,var(--c) 60%,#fff))}
+.post .ph{position:relative}
+.post::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:var(--pc,transparent)}
+.actions{gap:8px;flex-wrap:nowrap}
+.act{padding:7px 10px;border-radius:999px;background:var(--bg2);font-size:12.5px;position:relative;transition:transform .15s;white-space:nowrap}
+.act svg.i{width:18px;height:18px}
+.act:active{transform:scale(.92)}
+.act.on{background:var(--ok-tint);color:var(--ok)}
+.act.saved{background:var(--brand-tint);color:var(--brand)}
+.act.saved svg{fill:currentColor}
+.act.pop{animation:pop .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.18)}100%{transform:scale(1)}}
+.float{position:absolute;left:50%;top:-6px;transform:translateX(-50%);font:800 12px Figtree;color:var(--eco);pointer-events:none;animation:rise .9s ease-out forwards;white-space:nowrap}
+@keyframes rise{to{transform:translate(-50%,-26px);opacity:0}}
+.trap{background:var(--bad-tint)}
+.cont{background:linear-gradient(120deg,var(--brand-tint),var(--bg2))}
+.btn{box-shadow:0 3px 0 color-mix(in oklab,var(--brand) 65%,#000);transition:transform .08s,box-shadow .08s}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 color-mix(in oklab,var(--brand) 65%,#000)}
+.btn.ghost{box-shadow:0 3px 0 var(--line)}
+/* top bar */
+.xp{display:flex;align-items:center;gap:4px;font:800 14px Figtree;color:var(--eco);background:color-mix(in oklab,var(--eco) 14%,transparent);padding:4px 9px;border-radius:999px;transition:transform .2s}
+.xp.bump{transform:scale(1.15)}
+.xp svg{width:15px;height:15px}
+.streak svg{animation:flick 1.8s ease-in-out infinite;transform-origin:50% 90%}
+@keyframes flick{0%,100%{transform:scale(1) rotate(0)}30%{transform:scale(1.08,.95) rotate(-4deg)}60%{transform:scale(.96,1.06) rotate(3deg)}}
+.goal{width:32px;height:32px;position:relative;display:grid;place-items:center}
+.goal svg{position:absolute;inset:0;width:32px;height:32px;transform:rotate(-90deg)}
+.goal b{width:24px;height:24px;border-radius:50%;background:var(--brand-tint);color:var(--brand);display:grid;place-items:center;font:800 11px Figtree}
+/* stories */
+.story.chal .ring{background:conic-gradient(from 0deg,var(--brand),var(--eco),var(--ca),var(--pol),var(--brand))}
+.story.chal .ring div{background:var(--ink);color:var(--eco)}
+.story .ring{transition:transform .15s}
+.story:active .ring{transform:scale(.94)}
+/* quiz */
+.poll{background:var(--bg);box-shadow:inset 0 0 0 1.5px var(--line);border-radius:14px;transition:transform .12s}
+.poll:active{transform:scale(.98)}
+.qres{display:none;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;font:700 13.5px Figtree}
+.revealed .qres{display:flex}
+.qres.ok{background:var(--ok-tint);color:var(--ok)} .qres.bad{background:var(--bad-tint);color:var(--bad)}
+.combo{margin-left:auto;font:800 12px Figtree;color:#fff;background:linear-gradient(90deg,var(--brand),var(--ca));padding:3px 9px;border-radius:999px}
+.shake{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
+.confetti{position:absolute;width:7px;height:11px;border-radius:2px;pointer-events:none;animation:conf 1.1s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes conf{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--r))}}
+/* league post */
+.league{padding:2px 16px 0;display:grid;gap:10px}
+.lrow{display:grid;grid-template-columns:22px 30px minmax(0,1fr) auto;align-items:center;gap:8px;font:600 13.5px Figtree}
+.lrow i{font-style:normal;font:800 13px Figtree;color:var(--ink3);text-align:center}
+.lrow .pa{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font:800 12px Figtree}
+.lrow b{font:800 13px Figtree;font-variant-numeric:tabular-nums}
+.lrow.me{background:var(--brand-tint);border-radius:12px;padding:6px 8px;margin:0 -8px}
+.lrow.me i,.lrow.me b{color:var(--brand)}
+.gap{font:600 12.5px Figtree;color:var(--ink2)}
+/* story viewer tint */
+.storyv{background:radial-gradient(120% 70% at 50% 0%,#3a2a6b,#0b0b0d 70%)}
+.sv-body img{box-shadow:0 20px 40px -20px rgba(0,0,0,.8)}
+/* explore */
+.grid{gap:6px;padding:0 10px 10px}
+.tile{border-radius:14px}
+.tile small{display:table;background:rgba(255,255,255,.22);backdrop-filter:blur(4px);padding:1px 7px;border-radius:999px;margin-bottom:4px}
+.chip{transition:transform .12s}
+/* profile badges */
+.badges{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:4px 16px 14px}
+.bdg{display:grid;justify-items:center;gap:5px;font:600 10.5px/1.2 Figtree;color:var(--ink2);text-align:center}
+.bdg span{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;color:#fff;transform:rotate(-4deg)}
+.bdg:nth-child(even) span{transform:rotate(4deg)}
+.bdg.off span{background:var(--bg2)!important;color:var(--ink3)}
+.bdg svg{width:22px;height:22px}
+.tabbar .learn{box-shadow:0 3px 0 color-mix(in oklab,var(--brand) 65%,#000)}
+@media (prefers-reduced-motion:reduce){.streak svg,.act.pop,.float,.confetti,.shake{animation:none}}
+
+/* ===== E3: soothing palettes ===== */
+.app.pal-lav{--bg:#ffffff;--bg2:#f1effa;--ink:#221d3a;--ink2:#625c7d;--ink3:#9a94b3;--line:#e6e2f3;--brand:#ff7f5c;--brand-tint:#ffece6;--on-brand:#fff;
+  --geo:#4a8ef0;--pol:#8b6cf0;--his:#26b39b;--eco:#eea92f;--ca:#f06a8a;--ok:#22a26b;--ok-tint:#e2f5eb;--bad:#ec5b6e;--bad-tint:#fdebee}
+.app.pal-lav.dark{--bg:#1b1830;--bg2:#121022;--ink:#efedf8;--ink2:#aaa4c4;--ink3:#77708f;--line:#2b2644;--brand:#ff9174;--brand-tint:#3a2420;--on-brand:#1d0f0b;
+  --geo:#79aaf5;--pol:#ab93f5;--his:#4fcdb5;--eco:#f4bf55;--ca:#f68ca6;--ok:#4ccb8c;--ok-tint:#14301f;--bad:#ff7f8e;--bad-tint:#3a1a20}
+.app.pal-sage{--bg:#ffffff;--bg2:#edf2ee;--ink:#1b2a24;--ink2:#57685f;--ink3:#8fa096;--line:#dde7e0;--brand:#ee8746;--brand-tint:#fdeee3;--on-brand:#fff;
+  --geo:#3f86d8;--pol:#8a73d6;--his:#2e9e83;--eco:#d9a23a;--ca:#e2667a;--ok:#2b9a5f;--ok-tint:#e2f3e8;--bad:#e05a5a;--bad-tint:#fbeaea}
+.app.pal-sage.dark{--bg:#17201c;--bg2:#0f1613;--ink:#e9f0eb;--ink2:#a3b3aa;--ink3:#6f7f76;--line:#25322c;--brand:#f59a62;--brand-tint:#33241a;--on-brand:#1e1007;
+  --geo:#6fa6ea;--pol:#a693e6;--his:#4dc2a5;--eco:#ebbb5a;--ca:#f08596;--ok:#55c486;--ok-tint:#15301f;--bad:#f47b7b;--bad-tint:#381b1b}
+.pal-lav .storyv,.storyv.pal-lav{background:radial-gradient(120% 70% at 50% 0%,#4b3a8a,#100d1f 70%)}
+.storyv.pal-sage{background:radial-gradient(120% 70% at 50% 0%,#2f5a4b,#0b120f 70%)}
+.storyv.pal-saff{background:radial-gradient(120% 70% at 50% 0%,#6b3a1f,#0f0b09 70%)}
+.mode button{font-size:13px}
+
+/* double-tap burst */
+.media{cursor:pointer;touch-action:pan-y;user-select:none}
+.burst{position:absolute;left:50%;top:50%;width:92px;height:92px;margin:-46px 0 0 -46px;border-radius:50%;background:var(--ok);color:#fff;display:grid;place-items:center;pointer-events:none;animation:burst .8s cubic-bezier(.3,1.5,.5,1) forwards;box-shadow:0 10px 30px -8px rgba(0,0,0,.5)}
+.burst svg{width:48px;height:48px}
+@keyframes burst{0%{transform:scale(0);opacity:0}25%{transform:scale(1.15);opacity:1}60%{transform:scale(1)}100%{transform:scale(1.1);opacity:0}}
+.ring2{position:absolute;left:50%;top:50%;width:92px;height:92px;margin:-46px 0 0 -46px;border-radius:50%;border:3px solid var(--ok);pointer-events:none;animation:ring2 .7s ease-out forwards}
+@keyframes ring2{from{transform:scale(.6);opacity:1}to{transform:scale(2.2);opacity:0}}
+/* carousel */
+.media .track{display:flex;transition:transform .35s cubic-bezier(.25,.9,.3,1)}
+.media .track img{flex:0 0 100%}
+.media.dragging .track{transition:none}
+.hint-swipe{position:absolute;right:10px;bottom:10px;font:700 11px Figtree;color:#fff;background:rgba(0,0,0,.5);padding:3px 8px;border-radius:999px;display:flex;gap:4px;align-items:center;animation:nudge 1.6s ease-in-out 3}
+@keyframes nudge{50%{transform:translateX(-6px)}}
+.cap2 .swap{transition:opacity .2s}
+
+/* toast */
+.toast{position:absolute;left:12px;right:12px;top:84px;z-index:20;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:18px;background:var(--ink);color:var(--bg);box-shadow:0 14px 30px -10px rgba(0,0,0,.45);transform:translateY(-140%);opacity:0;transition:transform .45s cubic-bezier(.2,1.4,.4,1),opacity .3s}
+.toast.show{transform:none;opacity:1}
+.toast .tr{width:38px;height:38px;border-radius:50%;background:var(--brand);color:var(--on-brand);display:grid;place-items:center;flex:0 0 auto}
+.toast b{display:block;font:800 14.5px Figtree}
+.toast small{font:500 12px Figtree;opacity:.75}
+
+/* end of feed */
+.caughtup{margin:14px 10px 14px;padding:20px 16px;border-radius:22px;text-align:center;display:grid;gap:8px;justify-items:center;background:linear-gradient(160deg,color-mix(in oklab,var(--pol) 18%,var(--bg)),color-mix(in oklab,var(--his) 14%,var(--bg)))}
+.caughtup .seal{width:54px;height:54px;border-radius:50%;background:var(--bg);display:grid;place-items:center;color:var(--his);box-shadow:0 6px 16px -8px rgba(0,0,0,.3)}
+.caughtup h3{margin:0;font:800 18px Figtree}
+.caughtup p{margin:0;font:500 13.5px/1.45 Figtree;color:var(--ink2);max-width:28ch}
+.caughtup .row2{display:flex;gap:8px;margin-top:4px}
+
+/* story swipe card */
+.sv-body{cursor:grab;touch-action:pan-y}
+.sv-card{display:grid;gap:16px;position:relative;transition:transform .35s cubic-bezier(.25,.9,.3,1),opacity .3s;will-change:transform}
+.sv-card.drag{transition:none;cursor:grabbing}
+.stamp2{position:absolute;top:14px;padding:4px 10px;border-radius:8px;font:800 15px Figtree;letter-spacing:.06em;border:3px solid;opacity:0;pointer-events:none;transform:rotate(-10deg)}
+.stamp2.yes{left:14px;color:#4ccb8c;border-color:#4ccb8c}
+.stamp2.no{right:14px;color:#ff8f8f;border-color:#ff8f8f;transform:rotate(10deg)}
+.sv-tally{display:flex;gap:10px;font:700 12px Figtree}
+.sv-tally span{padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.12)}
+
+/* 90-sec dash */
+.dash{background:linear-gradient(170deg,color-mix(in oklab,var(--pol) 22%,var(--bg)) 0%,var(--bg) 55%)}
+.dtop{display:flex;align-items:center;justify-content:space-between;padding:6px 16px}
+.dtimer{position:relative;width:58px;height:58px}
+.dtimer svg{width:58px;height:58px;transform:rotate(-90deg)}
+.dtimer b{position:absolute;inset:0;display:grid;place-items:center;font:800 17px Figtree;font-variant-numeric:tabular-nums}
+.dscore{text-align:right;display:grid}
+.dscore b{font:800 26px Figtree;font-variant-numeric:tabular-nums;line-height:1}
+.dscore small{font:600 12px Figtree;color:var(--ink2)}
+.combobar{margin:6px 16px 0;display:flex;align-items:center;gap:8px;font:800 13px Figtree;color:var(--brand)}
+.combobar .pips{display:flex;gap:4px;flex:1}
+.combobar .pips i{flex:1;height:8px;border-radius:999px;background:var(--line);transition:background .2s}
+.combobar .pips i.on{background:linear-gradient(90deg,var(--brand),var(--ca))}
+.dcard{margin:18px 16px 0;min-height:230px;border-radius:26px;background:var(--bg);box-shadow:0 16px 36px -18px rgba(0,0,0,.35);display:grid;align-content:center;gap:12px;padding:22px 20px;text-align:center;transition:transform .2s,box-shadow .2s,background .2s}
+.dcard small{font:700 11.5px Figtree;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}
+.dcard p{margin:0;font:800 22px/1.25 Figtree;letter-spacing:-.01em}
+.dcard.good{background:var(--ok-tint);transform:scale(1.02)}
+.dcard.badc{background:var(--bad-tint);animation:shake .4s}
+.dbtns{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:20px 16px 0}
+.dbtns button{all:unset;cursor:pointer;text-align:center;padding:20px 0;border-radius:20px;font:800 19px Figtree;color:#fff;transition:transform .08s,box-shadow .08s}
+.dbtns .f{background:var(--bad);box-shadow:0 5px 0 color-mix(in oklab,var(--bad) 65%,#000)}
+.dbtns .t{background:var(--ok);box-shadow:0 5px 0 color-mix(in oklab,var(--ok) 65%,#000)}
+.dbtns button:active{transform:translateY(3px);box-shadow:none}
+.dbtns button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.dbtns button[disabled]{opacity:.4;cursor:default}
+.dfoot{padding:16px;text-align:center;font:600 12.5px Figtree;color:var(--ink3)}
+.dover{position:absolute;inset:0;background:var(--bg);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;z-index:5}
+.dover.show{display:flex}
+.dover h2{margin:0;font:800 30px/1.1 Figtree}
+.dover p{margin:0;color:var(--ink2);max-width:26ch}
+.dover .kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%}
+.dover .kp div{background:var(--bg2);border-radius:16px;padding:10px 4px;display:grid}
+.dover .kp b{font:800 22px Figtree}
+.dover .kp small{font:600 11px Figtree;color:var(--ink3)}
+.float2{position:absolute;font:800 18px Figtree;pointer-events:none;animation:rise2 .8s ease-out forwards}
+@keyframes rise2{to{transform:translateY(-40px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.burst,.ring2,.hint-swipe,.float2{animation:none}.toast,.sv-card,.media .track{transition:none}}
+
+/* ===== E4: rows, learn path, lesson engine ===== */
+.rowhead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:26px 0 12px}
+.rowhead h2{margin:0;font:800 1.35rem Figtree;letter-spacing:-.01em}
+.rowhead span{color:var(--wall-ink2);font-size:.92rem}
+/* Today's lesson pinned card */
+.today{margin:10px 10px 0;border-radius:22px;overflow:hidden;background:var(--bg);box-shadow:0 1px 2px rgba(0,0,0,.04),0 10px 26px -14px rgba(0,0,0,.28)}
+.today .ban{position:relative;background:var(--img)}
+.today .ban img{display:block;width:100%;height:112px;object-fit:cover;opacity:.92}
+.today .ban span{position:absolute;left:12px;top:10px;font:800 11px Figtree;letter-spacing:.06em;text-transform:uppercase;color:#fff;background:var(--geo);padding:4px 9px;border-radius:999px}
+.today .bd{padding:12px 14px 14px;display:grid;gap:8px}
+.today h3{margin:0;font:800 18px Figtree}
+.today .mt{display:flex;justify-content:space-between;font:600 12.5px Figtree;color:var(--ink2)}
+.today .risk{display:flex;align-items:center;gap:6px;font:700 12px Figtree;color:var(--bad)}
+/* Learn path */
+.lp-head{margin:10px 12px 0;border-radius:22px;padding:14px 16px;color:#fff;background:linear-gradient(135deg,var(--geo),color-mix(in oklab,var(--geo) 55%,var(--pol)));display:grid;gap:6px;box-shadow:0 10px 24px -14px color-mix(in oklab,var(--geo) 80%,#000)}
+.lp-head small{font:700 11.5px Figtree;letter-spacing:.06em;text-transform:uppercase;opacity:.85}
+.lp-head b{font:800 21px Figtree}
+.lp-head .bar{background:rgba(255,255,255,.3);margin-top:2px}.lp-head .bar i{background:#fff}
+.lp-head .row3{display:flex;justify-content:space-between;font:600 12.5px Figtree;opacity:.9}
+.urow{margin:10px 12px 0;padding:12px 14px;border-radius:18px;background:var(--bg);display:flex;align-items:center;gap:12px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.urow .ub{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;flex:0 0 auto}
+.urow b{display:block;font:700 14.5px Figtree}.urow small{font:500 12px Figtree;color:var(--ink2)}
+.urow.lockd{opacity:.6}
+.unit2{margin:10px 12px 0;padding:14px 14px 6px;border-radius:22px;background:var(--bg);box-shadow:0 1px 2px rgba(0,0,0,.04),0 10px 26px -16px rgba(0,0,0,.25)}
+.unit2 .uh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.unit2 .uh b{font:800 16px Figtree}.unit2 .uh small{font:600 12px Figtree;color:var(--ink3)}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;position:relative;padding-bottom:14px}
+.tl li::before{content:"";position:absolute;left:19px;top:40px;bottom:2px;width:2px;background:var(--line)}
+.tl li:last-child::before{display:none}
+.tl li.done::before{background:var(--geo)}
+.nd{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;font:800 14px Figtree;background:var(--bg2);color:var(--ink3);position:relative;z-index:1}
+.done .nd{background:var(--geo);color:#fff;box-shadow:0 3px 0 color-mix(in oklab,var(--geo) 65%,#000)}
+.cur .nd{background:var(--brand);color:var(--on-brand);box-shadow:0 3px 0 color-mix(in oklab,var(--brand) 65%,#000),0 0 0 6px var(--brand-tint);animation:breathe 2.2s ease-in-out infinite}
+@keyframes breathe{50%{box-shadow:0 3px 0 color-mix(in oklab,var(--brand) 65%,#000),0 0 0 10px var(--brand-tint)}}
+.chk .nd{background:color-mix(in oklab,var(--eco) 18%,var(--bg));color:var(--eco)}
+.tst .nd{background:color-mix(in oklab,var(--pol) 16%,var(--bg));color:var(--pol)}
+.nd svg{width:20px;height:20px}
+.lt{padding-top:3px;display:grid;gap:1px}
+.lt b{font:700 14.5px Figtree}.lt small{font:500 12px Figtree;color:var(--ink2)}
+.lock .lt b{color:var(--ink2)}
+.star{color:var(--eco);font-weight:800}
+.curc{margin-top:8px;border-radius:16px;background:var(--bg2);padding:10px;display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;align-items:center}
+.curc img{width:72px;height:52px;border-radius:10px;object-fit:cover;background:var(--img)}
+.curc .btn{grid-column:1/-1}
+.frz{display:flex;align-items:center;gap:4px;font:800 14px Figtree;color:#4aa8e0}
+.frz svg{width:18px;height:18px}
+/* Lesson engine */
+.lx-top{display:flex;align-items:center;gap:10px;padding:8px 16px 6px}
+.lx-top .x{width:24px;height:24px;color:var(--ink3);cursor:pointer}
+.lx-segs{flex:1;display:flex;gap:4px}
+.lx-segs i{flex:1;height:8px;border-radius:999px;background:var(--bg2);transition:background .3s}
+.lx-segs i.f{background:var(--ok)} .lx-segs i.n{background:var(--brand)}
+.lx-combo{font:800 12px Figtree;color:var(--brand);min-width:46px;text-align:right}
+.lx-body{flex:1;overflow-y:auto;padding:8px 16px 12px;display:grid;align-content:start;gap:12px;scrollbar-width:none}
+.lx-body::-webkit-scrollbar{display:none}
+.lx-kind{font:800 12px Figtree;letter-spacing:.06em;text-transform:uppercase;color:var(--pol);display:flex;align-items:center;gap:6px}
+.lx-kind.retry{color:var(--bad)}
+.lx-q{margin:0;font:800 20px/1.28 Figtree;letter-spacing:-.01em}
+.lx-img{width:100%;border-radius:16px;display:block;background:var(--img)}
+.lx-p{margin:0;font:500 15px/1.55 Figtree;color:var(--ink2)}
+.o{all:unset;cursor:pointer;display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:16px;background:var(--bg);box-shadow:inset 0 0 0 2px var(--line),0 3px 0 var(--line);font:700 15.5px Figtree;color:var(--ink);transition:transform .08s}
+.o:active{transform:translateY(2px)}
+.o kbd{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--bg2);font:800 12px Figtree;color:var(--ink2)}
+.o.sel{box-shadow:inset 0 0 0 2px var(--pol),0 3px 0 color-mix(in oklab,var(--pol) 50%,var(--line));background:color-mix(in oklab,var(--pol) 10%,var(--bg))}
+.o.sel kbd{background:var(--pol);color:#fff}
+.o.right{box-shadow:inset 0 0 0 2px var(--ok),0 3px 0 color-mix(in oklab,var(--ok) 50%,var(--line));background:var(--ok-tint);color:var(--ok)}
+.o.wrong{box-shadow:inset 0 0 0 2px var(--bad),0 3px 0 color-mix(in oklab,var(--bad) 50%,var(--line));background:var(--bad-tint);color:var(--bad)}
+.o:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mgrid .o{justify-content:center;text-align:center;padding:15px 8px;font-size:15px}
+.mgrid .o.gone{opacity:.35;pointer-events:none}
+.mapw{position:relative;border-radius:16px;overflow:hidden;background:var(--img)}
+.mapw img{display:block;width:100%}
+.hot{all:unset;cursor:pointer;position:absolute;width:15%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);box-shadow:inset 0 0 0 2px rgba(255,255,255,.55);background:rgba(255,255,255,.08);animation:pulse 1.8s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:inset 0 0 0 2px rgba(255,255,255,.9),0 0 0 6px rgba(255,255,255,.15)}}
+.hot.sel{background:color-mix(in oklab,var(--pol) 55%,transparent);box-shadow:inset 0 0 0 3px #fff;animation:none}
+.hot.right{background:color-mix(in oklab,var(--ok) 70%,transparent);animation:none}
+.hot.wrong{background:color-mix(in oklab,var(--bad) 70%,transparent);animation:none}
+.slots{display:grid;gap:8px}
+.slot{min-height:46px;border-radius:14px;border:2px dashed var(--line);display:flex;align-items:center;gap:10px;padding:0 12px;font:700 15px Figtree;color:var(--ink3)}
+.slot.fill{border-style:solid;border-color:var(--pol);color:var(--ink);background:color-mix(in oklab,var(--pol) 8%,var(--bg));cursor:pointer}
+.slot i{font-style:normal;font:800 12px Figtree;width:22px;height:22px;border-radius:7px;background:var(--bg2);display:grid;place-items:center;color:var(--ink3)}
+.bank{display:flex;flex-wrap:wrap;gap:8px}
+.bank .o{padding:10px 14px;font-size:14.5px}
+.bank .o.used{visibility:hidden}
+.sent{font:700 19px/1.6 Figtree;margin:0}
+.blank{display:inline-block;min-width:120px;border-bottom:3px solid var(--pol);color:var(--pol);padding:0 4px;text-align:center}
+.tfw{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tfw .o{justify-content:center;padding:22px 0;font-size:18px}
+.lx-foot{flex:0 0 auto;padding:10px 16px 18px}
+.lx-sheet{position:absolute;left:0;right:0;bottom:0;z-index:6;padding:18px 16px 18px;border-radius:24px 24px 0 0;display:grid;gap:8px;transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.9,.25,1.12)}
+.lx-sheet.show{transform:none}
+.lx-sheet.ok{background:var(--ok-tint)} .lx-sheet.bad{background:var(--bad-tint)}
+.lx-sheet h4{margin:0;font:800 20px Figtree;display:flex;align-items:center;gap:8px}
+.lx-sheet.ok h4{color:var(--ok)} .lx-sheet.bad h4{color:var(--bad)}
+.lx-sheet p{margin:0;font:500 14px/1.5 Figtree;color:var(--ink)}
+.lx-sheet .btn{margin-top:6px}
+.lx-sheet.ok .btn{background:var(--ok);color:#fff;box-shadow:0 3px 0 color-mix(in oklab,var(--ok) 65%,#000)}
+.lx-sheet.bad .btn{background:var(--bad);color:#fff;box-shadow:0 3px 0 color-mix(in oklab,var(--bad) 65%,#000)}
+.shk{animation:shake .4s}
+/* Lesson complete */
+.cw{flex:1;display:flex;flex-direction:column;align-items:center;padding:18px 18px 0;gap:14px;text-align:center;background:radial-gradient(90% 45% at 50% 0%,color-mix(in oklab,var(--eco) 22%,transparent),transparent)}
+.trophy{position:relative;width:132px;height:132px;display:grid;place-items:center}
+.trophy .disc{width:112px;height:112px;border-radius:34px;background:linear-gradient(140deg,var(--eco),var(--brand));display:grid;place-items:center;color:#fff;transform:rotate(-8deg);box-shadow:0 6px 0 color-mix(in oklab,var(--brand) 60%,#000),0 20px 40px -16px color-mix(in oklab,var(--brand) 80%,#000);animation:land .7s cubic-bezier(.3,1.6,.5,1)}
+@keyframes land{from{transform:rotate(-30deg) scale(.3);opacity:0}}
+.trophy .disc svg{width:56px;height:56px;transform:rotate(8deg)}
+.trophy .sp{position:absolute;width:10px;height:10px;border-radius:3px;animation:conf 1.4s .3s ease-out both}
+.cw h2{margin:0;font:800 27px/1.1 Figtree;letter-spacing:-.02em}
+.cw .ld{margin:0;font:500 14.5px Figtree;color:var(--ink2);max-width:28ch}
+.ck{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%}
+.ck div{border-radius:16px;padding:10px 4px;display:grid;gap:1px;background:var(--bg);box-shadow:inset 0 0 0 2px var(--line)}
+.ck small{font:800 10.5px Figtree;letter-spacing:.06em;text-transform:uppercase}
+.ck b{font:800 21px Figtree;font-variant-numeric:tabular-nums}
+.ck .a small,.ck .a b{color:var(--eco)} .ck .b small,.ck .b b{color:var(--ok)} .ck .c small,.ck .c b{color:var(--geo)}
+.streakup{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:16px;background:var(--brand-tint);width:100%;text-align:left}
+.streakup .fl{width:36px;height:36px;border-radius:12px;background:var(--brand);color:var(--on-brand);display:grid;place-items:center}
+.streakup b{display:block;font:800 15px Figtree}.streakup small{font:500 12px Figtree;color:var(--ink2)}
+.cfoot{padding:12px 16px 18px;display:grid;gap:10px;width:100%}
+/* Lock screen */
+.lock-s{background:linear-gradient(170deg,color-mix(in oklab,var(--pol) 70%,#120f22),color-mix(in oklab,var(--geo) 40%,#0b0a14) 60%,#08070d)!important;color:#fff}
+.lock-s .clock{text-align:center;padding-top:40px}
+.lock-s .clock b{display:block;font:300 74px/1 Figtree;letter-spacing:-.03em}
+.lock-s .clock small{font:600 15px Figtree;opacity:.85}
+.notif{margin:12px 12px 0;padding:12px 14px;border-radius:22px;background:rgba(255,255,255,.16);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:grid;gap:4px}
+.notif .nh{display:flex;align-items:center;gap:8px;font:600 12px Figtree;opacity:.85}
+.notif .nh i{width:20px;height:20px;border-radius:6px;background:var(--brand);display:grid;place-items:center;font:900 12px Figtree;font-style:normal;color:#fff}
+.notif .nh span{margin-left:auto}
+.notif b{font:700 14.5px Figtree}
+.notif p{margin:0;font:500 13.5px/1.4 Figtree;opacity:.9}
+.notif .na{display:flex;gap:8px;margin-top:6px}
+.notif .na span{flex:1;text-align:center;padding:8px;border-radius:12px;background:rgba(255,255,255,.18);font:700 13px Figtree}
+/* Profile freeze */
+.freeze{margin:0 16px 12px;padding:12px 14px;border-radius:18px;display:flex;align-items:center;gap:12px;background:color-mix(in oklab,#4aa8e0 14%,var(--bg));box-shadow:inset 0 0 0 1.5px color-mix(in oklab,#4aa8e0 40%,transparent)}
+.freeze .fi{width:40px;height:40px;border-radius:12px;background:#4aa8e0;color:#fff;display:grid;place-items:center;flex:0 0 auto}
+.freeze b{display:block;font:800 14.5px Figtree}.freeze small{font:500 12px Figtree;color:var(--ink2)}
+.freeze .btn{padding:8px 10px;font-size:12.5px;margin-left:auto;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.cur .nd,.hot,.trophy .disc,.trophy .sp{animation:none}.lx-sheet{transition:none}}
+
+/* ===== E5: one colour system. Indigo = act, warm = reward, green/rose = feedback, ice = freeze ===== */
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font:600 13px Figtree;color:var(--wall-ink2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:14px;height:14px;border-radius:5px}
+.app.pal-m{--bg:#ffffff;--bg2:#f3f2f9;--ink:#1c1a2e;--ink2:#5f5b78;--ink3:#9a97b0;--line:#e7e5f0;
+  --brand:#5b4ee6;--brand-tint:#edebfd;--on-brand:#fff;
+  --geo:#2f8ad8;--pol:#cf5590;--his:#149e88;--eco:#c98a14;--ca:#e0603f;
+  --ok:#1fa36a;--ok-tint:#e3f5ec;--bad:#e5546b;--bad-tint:#fdecef;
+  --flame:#ff7a2e;--flame-tint:#fff0e6;--xp:#e8a50e;--xp-ink:#b07a00;--ice:#3b9ee0}
+.app.pal-m.dark{--bg:#1a1828;--bg2:#121120;--ink:#eeedf7;--ink2:#a9a6c2;--ink3:#75718f;--line:#2a2740;
+  --brand:#8f86ff;--brand-tint:#28244d;--on-brand:#12102a;
+  --geo:#6aaef0;--pol:#ec86b5;--his:#45c9b0;--eco:#e7b14a;--ca:#f38a6e;
+  --ok:#4fce8f;--ok-tint:#13301f;--bad:#ff7d90;--bad-tint:#3a1a22;
+  --flame:#ff8f4a;--flame-tint:#3a2216;--xp:#f5c04a;--xp-ink:#f5c04a;--ice:#6dbcf0}
+.storyv.pal-m{background:radial-gradient(120% 70% at 50% 0%,#3d3590,#0e0c1c 70%)}
+.app.pal-m.lock-s{background:linear-gradient(170deg,color-mix(in oklab,var(--brand) 62%,#120f22),#141030 55%,#08070d)!important}
+.pal-m .lp-head{background:linear-gradient(135deg,var(--geo),color-mix(in oklab,var(--geo) 45%,var(--brand)))}
+.app.pal-m.dash{background:linear-gradient(170deg,color-mix(in oklab,var(--brand) 14%,var(--bg)) 0%,var(--bg) 55%)}
+.pal-m .lx-kind{color:var(--brand)} .pal-m .lx-kind.retry{color:var(--bad)}
+.pal-m .risk{color:var(--flame)}
+/* streak & combo = flame */
+.pal-m .streak svg{color:var(--flame)}
+.pal-m .combo,.pal-m .combobar .pips i.on{background:linear-gradient(90deg,var(--flame),color-mix(in oklab,var(--flame) 55%,var(--bad)))}
+.pal-m .combobar,.pal-m .lx-combo{color:var(--flame)}
+.pal-m .streakup{background:var(--flame-tint)}
+.pal-m .streakup .fl{background:var(--flame);color:#fff}
+/* XP, stars, chests, trophy = gold */
+.pal-m .xp{color:var(--xp-ink);background:color-mix(in oklab,var(--xp) 16%,transparent)}
+.pal-m .float,.pal-m .star,.pal-m .ck .a small,.pal-m .ck .a b,.pal-m .story.chal .ring div{color:var(--xp-ink)}
+.pal-m .chk .nd{background:color-mix(in oklab,var(--xp) 20%,var(--bg));color:var(--xp-ink)}
+.pal-m .cw{background:radial-gradient(90% 45% at 50% 0%,color-mix(in oklab,var(--xp) 22%,transparent),transparent)}
+.pal-m .trophy .disc{background:linear-gradient(140deg,var(--xp),var(--flame));box-shadow:0 6px 0 color-mix(in oklab,var(--flame) 60%,#000),0 20px 40px -16px color-mix(in oklab,var(--flame) 80%,#000)}
+/* freeze = ice */
+.pal-m .frz{color:var(--ice)}
+.pal-m .freeze{background:color-mix(in oklab,var(--ice) 14%,var(--bg));box-shadow:inset 0 0 0 1.5px color-mix(in oklab,var(--ice) 40%,transparent)}
+.pal-m .freeze .fi{background:var(--ice)}
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="head">
+    <div>
+      <h1>Medha · Direction E5</h1>
+      <p>E3 plus a Duolingo-style lesson layer. <b>Row 1</b> is the daily-lesson habit: the Learn path, a playable lesson with 7 exercise types (wrong answers come back at the end), lesson complete, and the streak-at-risk nudge. <b>Row 2</b> is the spare-minutes habit: the feed (now with today's lesson pinned on top), revision stories, the 90-sec dash, Explore and Profile. Same screens as E4 in a new colour system: <b>Indigo for actions on a calm lilac-grey canvas</b>, and warm colours kept only for rewards. Each colour means one thing. All numbers are sample data.</p>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+    <div class="legend" aria-label="Colour roles">
+      <span><i style="background:#5b4ee6"></i>Actions</span>
+      <span><i style="background:#ff7a2e"></i>Streak</span>
+      <span><i style="background:#e8a50e"></i>XP</span>
+      <span><i style="background:#1fa36a"></i>Correct</span>
+      <span><i style="background:#e5546b"></i>Wrong</span>
+      <span><i style="background:#3b9ee0"></i>Freeze</span>
+    </div>
+    <div class="mode" role="group" aria-label="Theme">
+      <button type="button" id="m-light" aria-pressed="true">Light</button>
+      <button type="button" id="m-dark" aria-pressed="false">Dark</button>
+    </div>
+    </div>
+  </div>
+
+  <div class="rowhead"><h2>Row 1 · The daily lesson</h2><span>Duolingo layer: a clear path, one focused lesson, a reward, and a reason to come back tomorrow.</span></div>
+  <div class="stage">
+
+  <!-- ===== L1. Learn path ===== -->
+  <div class="col">
+    <div class="phone app">
+      <div class="status"><span>8:40</span><span></span></div>
+      <header class="appbar">
+        <span class="chip" style="display:flex;align-items:center;gap:6px;font:800 15px Figtree">Geography <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m6 9 6 6 6-6"/></svg></span>
+        <div class="r"><span class="frz"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v20M4 7l16 10M4 17 20 7M9 4l3 3 3-3M9 20l3-3 3 3"/></svg>1</span><span class="streak"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1 4 5 5.5 5 11a5 5 0 0 1-10 0c0-2.6 1.2-4 2.4-5.2.2 1.7 1 2.7 2.1 3.2C11 8.5 11.3 5 12 2Z"/></svg>13</span><span class="xp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/></svg>340</span></div>
+      </header>
+      <div class="scroll feed">
+        <div class="lp-head"><small>Course · SSC CGL Geography</small><b>Unit 4 of 9</b><div class="bar"><i style="width:38%"></i></div><div class="row3"><span>38% complete</span><span>~6 h left</span></div></div>
+        <div class="urow"><span class="ub" style="background:var(--ok-tint);color:var(--ok)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-10"/></svg></span><div><b>Unit 3 · Climate of India</b><small>Completed · 92% · 6 lessons</small></div></div>
+        <div class="unit2">
+          <div class="uh"><b>Unit 4 · Rivers and dams</b><small>2 of 6 done</small></div>
+          <ol class="tl">
+            <li class="done"><span class="nd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-10"/></svg></span><div class="lt"><b>Himalayan rivers</b><small><span class="star">★★★</span> Perfect</small></div></li>
+            <li class="done"><span class="nd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-10"/></svg></span><div class="lt"><b>Peninsular rivers</b><small><span class="star">★★</span>☆ · 86%</small></div></li>
+            <li class="cur"><span class="nd">3</span><div class="lt"><b>Dams on eastern rivers</b><small>7 exercises · 5 min</small>
+              <div class="curc"><img src="img/dams_eastern_rivers.jpg" alt=""><small style="font:500 12.5px/1.4 Figtree;color:var(--ink2)">Farakka, Damodar, Hirakud, Rihand: which river, and why.</small><button class="btn wide" onclick="document.getElementById('lx').scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'})">Start lesson</button></div></div></li>
+            <li class="chk"><span class="nd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="9" width="18" height="11" rx="2"/><path d="M3 13h18M10 13v3h4v-3M5 9l2-4h10l2 4"/></svg></span><div class="lt"><b>Quick revise</b><small>Mixes lessons 1–3 · bonus XP</small></div></li>
+            <li class="lock"><span class="nd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><div class="lt"><b>Dams on Himalayan rivers</b><small>6 min</small></div></li>
+            <li class="tst lock"><span class="nd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 21V4h12l-2 4 2 4H5"/></svg></span><div class="lt"><b>Unit test</b><small>15 questions · pass at 70% to unlock Unit 5</small></div></li>
+          </ol>
+        </div>
+        <div class="urow lockd" style="margin-bottom:14px"><span class="ub" style="background:var(--bg2);color:var(--ink3)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><div><b>Unit 5 · Soils and vegetation</b><small>Unlocks after the unit test</small></div></div>
+      </div>
+      <nav class="tabbar" aria-label="Main">
+        <span><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4v-9Z"/></svg>Home</span>
+        <span><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Explore</span>
+        <span class="on"><span class="learn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M8 5v14l11-7L8 5Z"/></svg></span>Learn</span>
+        <span><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Tests</span>
+        <span><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profile</span>
+      </nav>
+    </div>
+    <p class="cap"><b>Learn path.</b> Units as clear blocks, lessons as a timeline. The current lesson breathes and shows what you'll learn. Revise checkpoints and a unit test gate the next unit.</p>
+  </div>
+
+  <!-- ===== L2. Lesson (playable) ===== -->
+  <div class="col">
+    <div class="phone app" id="lx">
+      <div class="status"><span>8:41</span><span></span></div>
+      <div class="lx-top"><svg class="x" id="lx-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6 6 18"/></svg><div class="lx-segs" id="lx-segs"></div><span class="lx-combo" id="lx-combo"></span></div>
+      <div class="lx-body" id="lx-body"></div>
+      <div class="lx-foot" id="lx-foot"><button class="btn wide" id="lx-btn">Continue</button></div>
+      <div class="lx-sheet" id="lx-sheet" aria-live="polite"><h4 id="lx-sh"></h4><p id="lx-sp"></p><button class="btn wide" id="lx-next">Continue</button></div>
+    </div>
+    <p class="cap"><b>Lesson (play it).</b> Seven exercise types: concept card, picture question, match pairs, tap the map, put in order, fill the blank, true/false. A wrong answer comes back at the end.</p>
+  </div>
+
+  <!-- ===== L3. Lesson complete ===== -->
+  <div class="col">
+    <div class="phone app">
+      <div class="status"><span>8:46</span><span></span></div>
+      <div class="cw">
+        <div class="trophy"><div class="disc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4ZM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg></div>
+          <span class="sp" style="left:6px;top:20px;background:var(--geo);--dx:-30px;--dy:-30px;--r:200deg"></span><span class="sp" style="right:4px;top:14px;background:var(--his);--dx:34px;--dy:-26px;--r:-160deg"></span><span class="sp" style="left:0;bottom:24px;background:var(--pol);--dx:-34px;--dy:20px;--r:120deg"></span><span class="sp" style="right:0;bottom:30px;background:var(--ca);--dx:34px;--dy:18px;--r:-200deg"></span></div>
+        <h2>Lesson complete!</h2>
+        <p class="ld">Dams on eastern rivers is done. You're 3 lessons from the unit test.</p>
+        <div class="ck"><div class="a"><small>Total XP</small><b>24</b></div><div class="b"><small>Accuracy</small><b>86%</b></div><div class="c"><small>Time</small><b>4:12</b></div></div>
+        <div class="streakup"><span class="fl"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1 4 5 5.5 5 11a5 5 0 0 1-10 0c0-2.6 1.2-4 2.4-5.2.2 1.7 1 2.7 2.1 3.2C11 8.5 11.3 5 12 2Z"/></svg></span><div><b>14-day streak!</b><small>Daily goal done. 1 freeze still saved.</small></div></div>
+        <div class="streakup" style="background:var(--bg2)"><span class="fl" style="background:var(--pol)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg></span><div><b>1 card added to your revision</b><small>Bhakra Nangal comes back in tomorrow's story</small></div></div>
+      </div>
+      <div class="cfoot"><button class="btn wide">Next lesson</button><button class="btn wide ghost">Revise in the feed</button></div>
+    </div>
+    <p class="cap"><b>Lesson complete.</b> A trophy that lands with a bounce, XP, accuracy and time, the streak going up, and what's coming back for revision. Two clear next steps.</p>
+  </div>
+
+  <!-- ===== L4. Streak at risk ===== -->
+  <div class="col">
+    <div class="phone app lock-s">
+      <div class="status" style="color:#fff"><span></span><span>Wi-Fi · 64%</span></div>
+      <div class="clock"><b>20:30</b><small>Thursday, 22 October</small></div>
+      <div class="notif"><div class="nh"><i>m</i>medha<span>now</span></div><b>Your 13-day streak ends at midnight</b><p>One 5-minute lesson keeps it alive. You have a freeze, but save it for a busier day.</p><div class="na"><span>Start lesson</span><span>Remind me at 10</span></div></div>
+      <div class="notif"><div class="nh"><i>m</i>medha<span>18 min ago</span></div><b>Riya just passed you in Gold league</b><p>She's 70 XP ahead. Today's lesson is worth 24.</p></div>
+    </div>
+    <p class="cap"><b>Streak at risk.</b> One evening reminder at the time the student usually studies, with the freeze as a safety net, not a reason to skip.</p>
+  </div>
+
+  </div>
+
+  <div class="rowhead"><h2>Row 2 · Spare minutes</h2><span>Instagram layer: open, scroll, revise, play. Every surface points back to today's lesson.</span></div>
+  <div class="stage">
+
+  <!-- ===================== 1. HOME FEED ===================== -->
+  <div class="col">
+    <div class="phone app">
+      <div class="status"><span>8:41</span><span>Offline · 40 cards saved</span></div>
+      <div class="toast" id="toast" role="status"><span class="tr"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1 4 5 5.5 5 11a5 5 0 0 1-10 0c0-2.6 1.2-4 2.4-5.2.2 1.7 1 2.7 2.1 3.2C11 8.5 11.3 5 12 2Z"/></svg></span><div><b>Daily goal done. Streak safe!</b><small>Day 14 starts tomorrow. Anything more is bonus XP.</small></div></div>
+      <header class="appbar">
+        <span class="wordmark">medha<span>.</span></span>
+        <div class="r">
+          <span class="streak"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1 4 5 5.5 5 11a5 5 0 0 1-10 0c0-2.6 1.2-4 2.4-5.2.2 1.7 1 2.7 2.1 3.2C11 8.5 11.3 5 12 2Z"/></svg>13</span>
+          <span class="xp" id="xp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/></svg><span id="xpn">340</span></span>
+          <span class="goal" title="Daily goal 6 of 10 min"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="none" stroke="var(--line)" stroke-width="3"/><circle id="goalc" cx="16" cy="16" r="14" fill="none" stroke="var(--brand)" stroke-width="3" stroke-linecap="round" stroke-dasharray="88" stroke-dashoffset="35" style="transition:stroke-dashoffset .5s"/></svg><b>S</b></span>
+          <span class="dotbadge" style="display:none"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4"/></svg></span>
+        </div>
+      </header>
+      <div class="scroll feed">
+        <div class="stories" aria-label="Today's revision stories">
+          <button class="story due" style="--c:var(--brand)"><div class="ring"><div>6</div></div><span>Due today</span></button>
+          <button class="story chal"><div class="ring"><div><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/></svg></div></div><span>90-sec dash</span></button>
+          <button class="story" style="--c:var(--geo)"><div class="ring"><div style="background-image:url(img/earth_orbit_tilt.jpg)"></div></div><span>Geography</span></button>
+          <button class="story" style="--c:var(--pol)"><div class="ring"><div style="background-image:url(img/fundamental_rights_six_groups_diagram.jpg)"></div></div><span>Polity</span></button>
+          <button class="story" style="--c:var(--his)"><div class="ring"><div style="background-image:url(img/gupta_golden_age_diagram.jpg)"></div></div><span>History</span></button>
+          <button class="story seen" style="--c:var(--eco)"><div class="ring"><div style="background-image:url(img/demand_pull_cost_push_built_in_inflation_diagram.jpg)"></div></div><span>Economy</span></button>
+        </div>
+
+        <!-- Pinned: Today's lesson -->
+        <div class="today">
+          <div class="ban"><img src="img/dams_eastern_rivers.jpg" alt=""><span>Today's lesson</span></div>
+          <div class="bd">
+            <div class="mt"><span>Geography · Unit 4 · Lesson 3</span><span>5 min</span></div>
+            <h3>Dams on eastern rivers</h3>
+            <button class="btn wide" onclick="document.getElementById('lx').scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'})">Start lesson</button>
+            <span class="risk"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1 4 5 5.5 5 11a5 5 0 0 1-10 0c0-2.6 1.2-4 2.4-5.2.2 1.7 1 2.7 2.1 3.2C11 8.5 11.3 5 12 2Z"/></svg>Keeps your 13-day streak going</span>
+          </div>
+        </div>
+
+        <!-- Template: Card post -->
+        <article class="post" style="--pc:var(--his)">
+          <div class="ph">
+            <span class="av" style="--c:var(--his)">H</span>
+            <div class="t"><b>Modern History · Advent of Europeans</b><small>Double-tap if you know it</small></div>
+            <span class="tagpyq">PYQ 2023</span>
+          </div>
+          <div class="media"><img src="img/dutch_voc_settlements_india_map.jpg" alt="Map of Dutch settlements in India"></div>
+          <div class="actions">
+            <button class="act" data-toggle="on"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>Got it</button>
+            <button class="act"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>Quiz me</button>
+            <button class="act"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 12a8 8 0 1 1 3 6.2L4 20l1-3.5A8 8 0 0 1 4 12Z"/></svg>Ask</button>
+            <span class="spacer"></span>
+            <button class="act" data-toggle="saved" aria-label="Save"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 3h12v18l-6-4-6 4V3Z"/></svg></button>
+          </div>
+          <div class="cap2">
+            <h3>Dutch East India Company (VOC), 1602</h3>
+            <p>The Dutch set up their main base at Pulicat, later Nagapattinam, and traded mostly in textiles and spices.</p>
+            <div class="trap"><b>Exam trap</b><span>The Dutch headquarters moved from Pulicat to Nagapattinam in 1690. Don't confuse either with the English base at Surat.</span></div>
+            <span class="more">Swipe for 5 more cards</span>
+          </div>
+        </article>
+
+        <!-- Template: Quiz post -->
+        <article class="post" id="quiz" style="--pc:var(--geo)">
+          <div class="ph">
+            <span class="av" style="--c:var(--geo)">G</span>
+            <div class="t"><b>Geography · Rivers and dams</b><small>Quick question · 2,184 answered</small></div>
+            <span class="tagpyq">PYQ 2022</span>
+          </div>
+          <div class="qbody">
+            <h3>Dams on which river were built to tame the "Sorrow of Bengal"?</h3>
+            <button class="poll" data-p="21"><i class="fill"></i><span>Mahanadi</span><em>21%</em></button>
+            <button class="poll right" data-p="58"><i class="fill"></i><span>Damodar</span><em>58%</em></button>
+            <button class="poll" data-p="6"><i class="fill"></i><span>Son</span><em>6%</em></button>
+            <button class="poll" data-p="15"><i class="fill"></i><span>Kosi</span><em>15%</em></button>
+            <div class="qres" id="qres"></div>
+            <p class="qnote">Damodar. The Kosi is the "Sorrow of Bihar", which is why 15% picked it.</p>
+            <span class="qmeta">Tap an answer to see how everyone else did</span>
+          </div>
+        </article>
+
+        <!-- Template: League nudge -->
+        <article class="post" style="--pc:var(--xp)">
+          <div class="ph">
+            <span class="av" style="--c:var(--xp)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/></svg></span>
+            <div class="t"><b>Gold league · ends Sunday</b><small>Top 7 move up to Sapphire</small></div>
+          </div>
+          <div class="league">
+            <div class="lrow"><i>3</i><span class="pa" style="background:var(--his)">R</span><span>Riya</span><b>410 XP</b></div>
+            <div class="lrow me"><i>4</i><span class="pa" style="background:var(--brand)">S</span><span>You</span><b id="lxp">340 XP</b></div>
+            <div class="lrow"><i>5</i><span class="pa" style="background:var(--pol)">A</span><span>Arjun</span><b>322 XP</b></div>
+            <span class="gap" id="lgap">70 XP behind Riya. One lesson gets you most of the way.</span>
+            <button class="btn wide">Catch up · 5 min</button>
+          </div>
+        </article>
+
+        <!-- Template: Card post (second instance) -->
+        <article class="post" style="--pc:var(--pol)">
+          <div class="ph">
+            <span class="av" style="--c:var(--pol)">P</span>
+            <div class="t"><b>Polity · Constitution basics</b><small id="pc-n">Card 1 of 2</small></div>
+          </div>
+          <div class="media" id="carousel"><div class="track"><img src="img/fundamental_rights_six_groups_diagram.jpg" alt="Six groups of Fundamental Rights" draggable="false"><img src="img/preamble_ideals_diagram.jpg" alt="Ideals in the Preamble" draggable="false"></div>
+            <span class="hint-swipe">Swipe <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></div>
+          <div class="pager" id="pc-dots"><i class="on"></i><i></i></div>
+          <div class="actions">
+            <button class="act" data-toggle="on"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>Got it</button>
+            <button class="act"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>Quiz me</button>
+            <span class="spacer"></span>
+            <button class="act" data-toggle="saved" aria-label="Save"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 3h12v18l-6-4-6 4V3Z"/></svg></button>
+          </div>
+          <div class="cap2 swap" id="pc-cap"><h3>Six groups of Fundamental Rights</h3><p>Equality, freedom, against exploitation, religion, culture and education, and constitutional remedies.</p></div>
+        </article>
+
+        <!-- Soft stop at the end of the feed -->
+        <div class="caughtup">
+          <div class="seal"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12 5 5 9-10"/></svg></div>
+          <h3>You're all caught up</h3>
+          <p>24 cards revised today. New cards and your review land at 6 pm.</p>
+          <div class="row2"><button class="btn">Play 90-sec dash</button><button class="btn ghost">Done for now</button></div>
+        </div>
+      </div>
+      <nav class="tabbar" aria-label="Main">
+        <span class="on"><svg class="i" viewBox="0 0 24 24" fill="currentColor"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4v-9Z"/></svg>Home</span>
+        <span><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Explore</span>
+        <span><span class="learn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M8 5v14l11-7L8 5Z"/></svg></span>Learn</span>
+        <span><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Tests</span>
+        <span><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profile</span>
+      </nav>
+    </div>
+    <p class="cap"><b>Home.</b> Top bar, stories rail, then the feed: Continue, card posts and quiz posts in a fixed rhythm. Every post has the same header and action row.</p>
+  </div>
+
+  <!-- ===================== 2. STORY VIEWER ===================== -->
+  <div class="col">
+    <div class="phone storyv" id="story">
+      <div class="status" style="color:#fff"><span>8:42</span><span></span></div>
+      <div class="sv-top">
+        <div class="segs" id="segs"><i class="d"><b></b></i><i class="c"><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div>
+        <div class="sv-h"><span class="av" style="--c:var(--pol)">P</span><div>Polity review<small id="sv-n">Card 2 of 6 · due today</small></div>
+          <svg class="i" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></div>
+      </div>
+      <div class="sv-body" id="sv-body">
+        <div class="sv-card" id="sv-card" tabindex="0" aria-label="Revision card. Use the buttons or drag right if you knew it, left to review again.">
+          <span class="stamp2 yes" id="st-yes">KNEW IT</span><span class="stamp2 no" id="st-no">AGAIN</span>
+          <img id="sv-img" src="img/fundamental_rights_six_groups_diagram.jpg" alt="" draggable="false">
+          <h3 id="sv-h">Right to Constitutional Remedies is Article 32</h3>
+          <p id="sv-p">Ambedkar called it the "heart and soul" of the Constitution. It lets you go straight to the Supreme Court when a Fundamental Right is violated.</p>
+        </div>
+        <div class="sv-tally"><span id="t-yes">Knew 1</span><span id="t-no">Again 0</span></div>
+        <span class="sv-hint">Drag right if you knew it, left to see it again</span>
+      </div>
+      <div class="sv-foot"><button class="sv-no">Didn't know</button><button class="sv-yes">Knew it</button></div>
+    </div>
+    <p class="cap"><b>Revision story.</b> Drag the card right if you knew it, left to see it again, or use the buttons. A stamp shows which way you're going. Each choice decides when the card comes back.</p>
+  </div>
+
+  <!-- ===================== 2b. 90-SEC DASH ===================== -->
+  <div class="col">
+    <div class="phone app dash" id="dash">
+      <div class="status"><span>8:43</span><span></span></div>
+      <div class="dtop">
+        <div class="dtimer"><svg viewBox="0 0 58 58"><circle cx="29" cy="29" r="25" fill="none" stroke="var(--line)" stroke-width="6"/><circle id="dt-c" cx="29" cy="29" r="25" fill="none" stroke="var(--brand)" stroke-width="6" stroke-linecap="round" stroke-dasharray="157" stroke-dashoffset="0"/></svg><b id="dt">90</b></div>
+        <div style="text-align:center;display:grid"><b style="font:800 16px Figtree">90-sec dash</b><small style="font:600 12px Figtree;color:var(--ink2)">True or false</small></div>
+        <div class="dscore"><b id="ds">0</b><small>points</small></div>
+      </div>
+      <div class="combobar"><span id="dcx">Combo ×1</span><div class="pips" id="pips"><i></i><i></i><i></i><i></i><i></i></div></div>
+      <div class="dcard" id="dcard"><small id="dsub">Ready when you are</small><p id="dq">Ten quick facts from your recent cards. Tap Start.</p></div>
+      <div class="dbtns" id="dbtns" style="position:relative"><button class="f" id="dF" disabled>False</button><button class="t" id="dT" disabled>True</button></div>
+      <div style="padding:14px 16px 0"><button class="btn wide" id="dstart">Start</button></div>
+      <p class="dfoot">Right answers in a row build your combo. Five in a row doubles your points.</p>
+      <div class="dover" id="dover">
+        <svg width="64" height="64" viewBox="0 0 24 24" fill="var(--xp)"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/></svg>
+        <h2 id="do-h">Dash complete</h2>
+        <p id="do-p"></p>
+        <div class="kp"><div><b id="do-s">0</b><small>Points</small></div><div><b id="do-r">0</b><small>Right</small></div><div><b id="do-c">×1</b><small>Best combo</small></div></div>
+        <button class="btn wide" id="dagain">Play again</button>
+      </div>
+    </div>
+    <p class="cap"><b>90-sec dash.</b> A daily mini game from your own recent cards. Fast true/false, a combo meter, and points that feed your league. Press Start to play.</p>
+  </div>
+
+  <!-- ===================== 3. EXPLORE ===================== -->
+  <div class="col">
+    <div class="phone app">
+      <div class="status"><span>8:43</span><span></span></div>
+      <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search topics, rivers, articles…</div>
+      <div class="chips"><span class="chip on">For you</span><span class="chip">Geography</span><span class="chip">Polity</span><span class="chip">History</span><span class="chip">Economy</span></div>
+      <div class="scroll">
+        <div class="grid">
+          <div class="tile big" style="background-image:url(img/himalaya_parallel_ranges.jpg)"><span><small>Geography · 12 cards</small>Himalayan ranges</span></div>
+          <div class="tile" style="background-image:url(img/preamble_ideals_diagram.jpg)"><span><small>Polity</small>Preamble</span></div>
+          <div class="tile" style="background-image:url(img/gdp_ndp_gnp_nnp_square_diagram.jpg)"><span><small>Economy</small>GDP vs GNP</span></div>
+          <div class="tile" style="background-image:url(img/early_later_vedic_comparison_diagram.jpg)"><span><small>History</small>Vedic age</span></div>
+          <div class="tile" style="background-image:url(img/bhakti_sufi_features_comparison_diagram.jpg)"><span><small>History</small>Bhakti &amp; Sufi</span></div>
+          <div class="tile" style="background-image:url(img/inc_1885_bombay_objectives_diagram.jpg)"><span><small>History</small>INC 1885</span></div>
+          <div class="tile" style="background-image:url(img/harappan_citadel_drainage_diagram.jpg)"><span><small>History</small>Harappan towns</span></div>
+          <div class="tile" style="background-image:url(img/demand_pull_cost_push_built_in_inflation_diagram.jpg)"><span><small>Economy</small>Inflation types</span></div>
+          <div class="tile" style="background-image:url(img/earth_orbit_tilt.jpg)"><span><small>Geography</small>Earth's tilt</span></div>
+          <div class="tile" style="background-image:url(img/dams_himalayan.jpg)"><span><small>Geography</small>Himalayan dams</span></div>
+          <div class="tile big" style="background-image:url(img/gupta_golden_age_diagram.jpg)"><span><small>History · 9 cards</small>Gupta golden age</span></div>
+          <div class="tile" style="background-image:url(img/fundamental_rights_six_groups_diagram.jpg)"><span><small>Polity</small>Fund. Rights</span></div>
+          <div class="tile" style="background-image:url(img/dams_eastern_rivers.jpg)"><span><small>Geography</small>Eastern dams</span></div>
+        </div>
+      </div>
+      <nav class="tabbar" aria-label="Main">
+        <span><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4v-9Z"/></svg>Home</span>
+        <span class="on"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Explore</span>
+        <span><span class="learn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M8 5v14l11-7L8 5Z"/></svg></span>Learn</span>
+        <span><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Tests</span>
+        <span><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profile</span>
+      </nav>
+    </div>
+    <p class="cap"><b>Explore.</b> Search on top, subject chips, then a strict 3-column grid of topics. Your illustrations do the selling.</p>
+  </div>
+
+  <!-- ===================== 4. PROFILE ===================== -->
+  <div class="col">
+    <div class="phone app">
+      <div class="status"><span>8:44</span><span></span></div>
+      <header class="appbar"><span style="font:800 17px Figtree">shouryam.k</span>
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 6h16M4 12h16M4 18h16"/></svg></header>
+      <div class="scroll">
+        <div class="pf">
+          <div class="ava"><div>S</div></div>
+          <div class="pstats"><div><b>13</b><small>Streak</small></div><div><b>412</b><small>Cards</small></div><div><b>78%</b><small>Accuracy</small></div></div>
+        </div>
+        <div class="pname"><b>Shouryam Kumar</b><small>SSC CGL 2026 · Gold league · 47 days to go</small></div>
+        <div class="pbtns"><button class="btn ghost">Edit goal</button><button class="btn ghost">Share progress</button></div>
+        <div class="highs" aria-label="Subject mastery">
+          <div class="hl"><div class="w"><svg viewBox="0 0 62 62"><circle cx="31" cy="31" r="27" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="31" cy="31" r="27" fill="none" stroke="var(--geo)" stroke-width="5" stroke-linecap="round" stroke-dasharray="170" stroke-dashoffset="105"/></svg><b>38%</b></div>Geography</div>
+          <div class="hl"><div class="w"><svg viewBox="0 0 62 62"><circle cx="31" cy="31" r="27" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="31" cy="31" r="27" fill="none" stroke="var(--his)" stroke-width="5" stroke-linecap="round" stroke-dasharray="170" stroke-dashoffset="75"/></svg><b>56%</b></div>History</div>
+          <div class="hl"><div class="w"><svg viewBox="0 0 62 62"><circle cx="31" cy="31" r="27" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="31" cy="31" r="27" fill="none" stroke="var(--pol)" stroke-width="5" stroke-linecap="round" stroke-dasharray="170" stroke-dashoffset="150"/></svg><b>12%</b></div>Polity</div>
+          <div class="hl"><div class="w"><svg viewBox="0 0 62 62"><circle cx="31" cy="31" r="27" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="31" cy="31" r="27" fill="none" stroke="var(--eco)" stroke-width="5" stroke-linecap="round" stroke-dasharray="170" stroke-dashoffset="160"/></svg><b>6%</b></div>Economy</div>
+        </div>
+        <div class="freeze"><span class="fi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v20M4 7l16 10M4 17 20 7M9 4l3 3 3-3M9 20l3-3 3 3"/></svg></span><div><b>Streak freeze · 1 saved</b><small>Covers one missed day automatically</small></div><button class="btn">+1 · 200 XP</button></div>
+        <div class="badges" aria-label="Badges">
+          <div class="bdg"><span style="background:linear-gradient(135deg,var(--flame),var(--bad))"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1 4 5 5.5 5 11a5 5 0 0 1-10 0c0-2.6 1.2-4 2.4-5.2.2 1.7 1 2.7 2.1 3.2C11 8.5 11.3 5 12 2Z"/></svg></span>7-day fire</div>
+          <div class="bdg"><span style="background:linear-gradient(135deg,var(--geo),var(--his))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12c3-6 6-6 9 0s6 6 9 0"/></svg></span>River master</div>
+          <div class="bdg"><span style="background:linear-gradient(135deg,var(--xp),var(--flame))"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/></svg></span>10 combo</div>
+          <div class="bdg off"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>30-day fire</div>
+        </div>
+        <div class="ptabs" role="tablist">
+          <button class="ptab" role="tab" id="pt-saved" aria-selected="true" data-g="saved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18l-6-4-6 4V3Z"/></svg>Saved</button>
+          <button class="ptab" role="tab" id="pt-mist" aria-selected="false" data-g="mist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/></svg>Mistakes</button>
+          <button class="ptab" role="tab" id="pt-mast" aria-selected="false" data-g="mast"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 5 5 9-10"/></svg>Mastered</button>
+        </div>
+        <div class="pgrid" id="pgrid"></div>
+      </div>
+      <nav class="tabbar" aria-label="Main">
+        <span><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4v-9Z"/></svg>Home</span>
+        <span><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Explore</span>
+        <span><span class="learn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M8 5v14l11-7L8 5Z"/></svg></span>Learn</span>
+        <span><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Tests</span>
+        <span class="on"><svg class="i" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0Z"/></svg>Profile</span>
+      </nav>
+    </div>
+    <p class="cap"><b>Profile.</b> Stats header, subject-mastery rings, then tabs for Saved, Mistakes and Mastered cards in the same 3-column grid.</p>
+  </div>
+
+  </div>
+</div>
+
+<script>
+(function(){
+  var apps=[].slice.call(document.querySelectorAll('.app')),ml=document.getElementById('m-light'),md=document.getElementById('m-dark');
+  function mode(d){apps.forEach(function(a){a.classList.toggle('dark',d)});ml.setAttribute('aria-pressed',String(!d));md.setAttribute('aria-pressed',String(d));}
+  ml.onclick=function(){mode(false)};md.onclick=function(){mode(true)};
+  var allPh=[].slice.call(document.querySelectorAll('.app,.storyv')),pbs=[].slice.call(document.querySelectorAll('[data-pal]'));
+  function pal(n){allPh.forEach(function(a){a.classList.remove('pal-lav','pal-sage','pal-saff','pal-m');a.classList.add('pal-'+n)});pbs.forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.pal===n))});}
+  pbs.forEach(function(b){b.onclick=function(){pal(b.dataset.pal)}});
+  var hs=location.hash.slice(1).split('-');pal('m');if(hs.indexOf('dark')>-1)mode(true);
+
+  // Toggle actions (Got it / Save)
+  var xp=340,xpEl=document.getElementById('xpn'),xpPill=document.getElementById('xp'),goal=document.getElementById('goalc'),goalOff=35;
+  function addXP(n,from){xp+=n;xpEl.textContent=xp;xpPill.classList.add('bump');setTimeout(function(){xpPill.classList.remove('bump')},200);
+    document.getElementById('lxp').textContent=xp+' XP';var g=410-xp;document.getElementById('lgap').textContent=g>0?g+' XP behind Riya. One lesson gets you most of the way.':'You just passed Riya. Keep it up.';
+    var was=goalOff;goalOff=Math.max(0,goalOff-12);goal.style.strokeDashoffset=goalOff;
+    if(was>0&&goalOff===0){var t=document.getElementById('toast');t.classList.add('show');setTimeout(function(){t.classList.remove('show')},3200);}
+    if(from){var f=document.createElement('span');f.className='float';f.textContent='+'+n+' XP';from.appendChild(f);setTimeout(function(){f.remove()},900);}}
+  [].slice.call(document.querySelectorAll('[data-toggle]')).forEach(function(b){b.onclick=function(){
+    var on=b.classList.toggle(b.dataset.toggle);b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');
+    if(on&&b.dataset.toggle==='on')addXP(2,b);}});
+
+  // Quiz poll
+  var quiz=document.getElementById('quiz'),polls=[].slice.call(quiz.querySelectorAll('.poll'));
+  polls.forEach(function(p){p.onclick=function(){
+    if(quiz.classList.contains('revealed'))return;
+    p.classList.add('picked');quiz.classList.add('revealed');
+    polls.forEach(function(x){x.querySelector('.fill').style.width=x.dataset.p+'%'});
+    var ok=p.classList.contains('right'),r=document.getElementById('qres');
+    if(ok){r.className='qres ok';r.innerHTML='Nailed it! +5 XP <span class="combo">Combo ×3</span>';addXP(5);
+      var cols=['var(--brand)','var(--geo)','var(--his)','var(--eco)','var(--pol)','var(--ca)'],rb=p.getBoundingClientRect(),qb=quiz.getBoundingClientRect();
+      for(var i=0;i<18;i++){var c=document.createElement('i');c.className='confetti';c.style.background=cols[i%6];
+        c.style.left=(rb.left-qb.left+rb.width/2)+'px';c.style.top=(rb.top-qb.top+rb.height/2)+'px';
+        c.style.setProperty('--dx',(Math.random()*240-120)+'px');c.style.setProperty('--dy',(Math.random()*-160-20)+'px');c.style.setProperty('--r',(Math.random()*540-270)+'deg');
+        quiz.appendChild(c);setTimeout(function(el){return function(){el.remove()}}(c),1200);}
+      quiz.querySelector('.qmeta').textContent='You beat 42% of people on this one';
+    }else{r.className='qres bad';r.textContent='So close. 15% of people fall for this one too.';p.classList.add('shake');
+      quiz.querySelector('.qmeta').textContent="It'll come back in tomorrow's review";}
+  }});
+
+  // Story viewer: drag right = knew it, left = again
+  var cards=[
+    ['img/fundamental_rights_six_groups_diagram.jpg','Right to Constitutional Remedies is Article 32','Ambedkar called it the "heart and soul" of the Constitution. It lets you go straight to the Supreme Court when a Fundamental Right is violated.'],
+    ['img/preamble_ideals_diagram.jpg','"Socialist" and "Secular" came in 1976','The 42nd Amendment added both words to the Preamble, along with "Integrity". It is the only time the Preamble has been amended.'],
+    ['img/fundamental_rights_six_groups_diagram.jpg','Right to Property is no longer a Fundamental Right','The 44th Amendment (1978) moved it to Article 300A. It is now a legal right, not a fundamental one.']
+  ],k=0,segs=[].slice.call(document.querySelectorAll('#segs i')),yes=1,no=0;
+  var card=document.getElementById('sv-card'),sy=document.getElementById('st-yes'),sn=document.getElementById('st-no');
+  function showCard(){var c=cards[k%cards.length];document.getElementById('sv-img').src=c[0];document.getElementById('sv-h').textContent=c[1];document.getElementById('sv-p').textContent=c[2];
+    var n=(k%5)+2;document.getElementById('sv-n').textContent='Card '+n+' of 6 · due today';
+    segs.forEach(function(s,i){s.className=i<n-1?'d':(i===n-1?'c':'')});}
+  function fly(dir){
+    if(dir>0){yes++;}else{no++;}
+    document.getElementById('t-yes').textContent='Knew '+yes;document.getElementById('t-no').textContent='Again '+no;
+    card.style.transform='translateX('+(dir*420)+'px) rotate('+(dir*18)+'deg)';card.style.opacity='0';
+    setTimeout(function(){k++;showCard();card.style.transition='none';card.style.transform='translateY(30px) scale(.94)';sy.style.opacity=0;sn.style.opacity=0;
+      requestAnimationFrame(function(){requestAnimationFrame(function(){card.style.transition='';card.style.transform='';card.style.opacity='1';});});},300);
+  }
+  var sx=null,dx=0;
+  card.addEventListener('pointerdown',function(e){sx=e.clientX;dx=0;card.classList.add('drag');card.setPointerCapture(e.pointerId);});
+  card.addEventListener('pointermove',function(e){if(sx===null)return;dx=e.clientX-sx;card.style.transform='translateX('+dx+'px) rotate('+(dx/18)+'deg)';
+    sy.style.opacity=Math.max(0,Math.min(1,dx/90));sn.style.opacity=Math.max(0,Math.min(1,-dx/90));});
+  function end(){if(sx===null)return;card.classList.remove('drag');sx=null;
+    if(Math.abs(dx)>90){fly(dx>0?1:-1);}else{card.style.transform='';sy.style.opacity=0;sn.style.opacity=0;}}
+  card.addEventListener('pointerup',end);card.addEventListener('pointercancel',end);
+  card.addEventListener('keydown',function(e){if(e.key==='ArrowRight')fly(1);if(e.key==='ArrowLeft')fly(-1);});
+  document.querySelector('.sv-foot .sv-yes').onclick=function(){fly(1)};
+  document.querySelector('.sv-foot .sv-no').onclick=function(){fly(-1)};
+
+  // Double-tap any feed image = Got it
+  [].slice.call(document.querySelectorAll('.feed .media')).forEach(function(m){
+    m.addEventListener('dblclick',function(){
+      var b=document.createElement('span');b.className='burst';b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-10"/></svg>';
+      var r=document.createElement('span');r.className='ring2';m.appendChild(r);m.appendChild(b);setTimeout(function(){b.remove();r.remove()},850);
+      var post=m.closest('.post'),got=post&&post.querySelector('[data-toggle="on"]');
+      if(got&&!got.classList.contains('on')){got.click();}
+    });
+  });
+
+  // Polity carousel: swipe or drag
+  (function(){
+    var c=document.getElementById('carousel'),t=c.querySelector('.track'),dots=[].slice.call(document.querySelectorAll('#pc-dots i')),cap=document.getElementById('pc-cap'),
+      caps=[['Six groups of Fundamental Rights','Equality, freedom, against exploitation, religion, culture and education, and constitutional remedies.'],
+            ['The Preamble\'s four ideals','Justice, liberty, equality and fraternity. The Preamble calls India a sovereign, socialist, secular, democratic republic.']],idx=0,x0=null,d=0;
+    function go(n){idx=Math.max(0,Math.min(1,n));t.style.transform='translateX('+(-idx*100)+'%)';dots.forEach(function(o,i){o.className=i===idx?'on':''});
+      document.getElementById('pc-n').textContent='Card '+(idx+1)+' of 2';cap.style.opacity=0;setTimeout(function(){cap.querySelector('h3').textContent=caps[idx][0];cap.querySelector('p').textContent=caps[idx][1];cap.style.opacity=1},180);
+      var h=c.querySelector('.hint-swipe');if(h)h.remove();}
+    c.addEventListener('pointerdown',function(e){x0=e.clientX;d=0;c.classList.add('dragging');});
+    c.addEventListener('pointermove',function(e){if(x0===null)return;d=e.clientX-x0;t.style.transform='translateX(calc('+(-idx*100)+'% + '+d+'px))';});
+    function up(){if(x0===null)return;c.classList.remove('dragging');x0=null;if(d<-40)go(idx+1);else if(d>40)go(idx-1);else go(idx);}
+    c.addEventListener('pointerup',up);c.addEventListener('pointerleave',up);
+  })();
+
+  // 90-sec dash
+  (function(){
+    var Q=[['The Kosi is called the "Sorrow of Bihar".',1],['Article 32 is the Right to Equality.',0],['Hirakud Dam is on the Mahanadi.',1],
+      ['The 42nd Amendment added "Secular" to the Preamble.',1],['Bhakra Nangal Dam is on the Beas.',0],['Farakka Barrage is on the Ganga.',1],
+      ['Right to Property is still a Fundamental Right.',0],['The Dutch moved their base from Pulicat to Nagapattinam.',1],
+      ['Rihand Dam is on a tributary of the Son.',1],['The Damodar is called the "Sorrow of Bihar".',0]];
+    var why=['','It\'s Constitutional Remedies.','','','It\'s on the Sutlej.','','Now a legal right, Article 300A.','','','That\'s the Sorrow of Bengal.'];
+    var qi,score,right,combo,best,timeLeft,timer,busy;
+    var el=function(id){return document.getElementById(id)},F=el('dF'),T=el('dT'),dc=el('dcard'),pips=[].slice.call(document.querySelectorAll('#pips i'));
+    function setCombo(){var m=combo>=5?2:1;el('dcx').textContent='Combo ×'+(combo>=5?'2':'1')+(combo?' · '+combo+' in a row':'');pips.forEach(function(p,i){p.className=i<Math.min(combo,5)?'on':''});return m;}
+    function showQ(){if(qi>=Q.length){finish();return;}el('dsub').textContent='Fact '+(qi+1)+' of '+Q.length;el('dq').textContent=Q[qi][0];dc.className='dcard';busy=false;}
+    function answer(v){if(busy)return;busy=true;var ok=(v===Q[qi][1]);
+      if(ok){combo++;right++;var m=setCombo();var pts=10*m;score+=pts;el('ds').textContent=score;dc.className='dcard good';el('dsub').textContent='Right! +'+pts;
+        var f=document.createElement('span');f.className='float2';f.style.color='var(--ok)';f.style.right='24px';f.style.top='70px';f.textContent='+'+pts;el('dash').appendChild(f);setTimeout(function(){f.remove()},800);}
+      else{combo=0;setCombo();dc.className='dcard badc';el('dsub').textContent='Not quite. '+(why[qi]||'');}
+      best=Math.max(best,combo);qi++;setTimeout(showQ,ok?550:1100);}
+    function tick(){timeLeft--;el('dt').textContent=timeLeft;el('dt-c').style.strokeDashoffset=157*(1-timeLeft/90);if(timeLeft<=0)finish();}
+    function start(){qi=0;score=0;right=0;combo=0;best=0;timeLeft=90;el('ds').textContent=0;el('dt').textContent=90;el('dt-c').style.strokeDashoffset=0;setCombo();
+      F.disabled=false;T.disabled=false;el('dstart').style.visibility='hidden';el('dover').className='dover';clearInterval(timer);timer=setInterval(tick,1000);showQ();}
+    function finish(){clearInterval(timer);F.disabled=true;T.disabled=true;el('do-s').textContent=score;el('do-r').textContent=right+'/'+Q.length;el('do-c').textContent='×'+Math.max(best,1);
+      el('do-h').textContent=right>=8?'On fire!':right>=5?'Nice run':'Good warm-up';
+      el('do-p').textContent='+'+score+' XP to your league. The ones you missed come back in tomorrow\'s review.';el('dover').className='dover show';el('dstart').style.visibility='visible';}
+    F.onclick=function(){answer(0)};T.onclick=function(){answer(1)};el('dstart').onclick=start;el('dagain').onclick=start;
+  })();
+
+
+  // ===== Lesson engine =====
+  (function(){
+    var I='img/dams_eastern_rivers.jpg';
+    var STEPS=[
+      {t:'concept',kind:'New card',img:I,q:'The "Sorrow" rivers',p:'Rivers that flood often and change course were called "sorrows". The Damodar was the Sorrow of Bengal and the Kosi is the Sorrow of Bihar. Dams were built to tame them.'},
+      {t:'mcq',kind:'Picture question',img:I,q:'Dams on which river were built to tame the "Sorrow of Bengal"?',opts:['Mahanadi','Damodar','Son','Kosi'],a:1,
+        ok:'The Damodar Valley dams were built to control its floods.',bad:'It\'s the Damodar. The Kosi is the Sorrow of Bihar, an easy pair to mix up.'},
+      {t:'match',kind:'Match the pairs',q:'Match each dam to its river',L:['Hirakud','Farakka','Tehri','Bhakra Nangal'],R:['Sutlej','Mahanadi','Bhagirathi','Ganga'],pairs:{0:1,1:3,2:2,3:0},
+        ok:'All four matched. Hirakud on the Mahanadi is one of the longest earthen dams in the world.'},
+      {t:'map',kind:'Tap the map',img:I,q:'Tap the Hirakud Dam',spots:[['hirakud',19,71],['damodar',42,40],['farakka',49,25],['rihand',17,34]],a:'hirakud',
+        ok:'Hirakud sits on the Mahanadi in Odisha.',bad:'Hirakud is the one at the bottom left, on the Mahanadi in Odisha.'},
+      {t:'order',kind:'Put in order',q:'Arrange these east-flowing rivers from north to south',items:['Kaveri','Mahanadi','Krishna','Godavari'],a:['Mahanadi','Godavari','Krishna','Kaveri'],
+        ok:'Mahanadi, Godavari, Krishna, Kaveri. A handy order for map questions.',bad:'North to south it goes Mahanadi, Godavari, Krishna, Kaveri.'},
+      {t:'blank',kind:'Fill the blank',pre:'The Damodar Valley Corporation was modelled on the',post:'of the USA.',opts:['Hoover Dam','Tennessee Valley Authority','Panama Canal'],a:1,
+        ok:'The DVC (1948) followed the Tennessee Valley Authority model.',bad:'It was the Tennessee Valley Authority.'},
+      {t:'tf',kind:'True or false',q:'Bhakra Nangal Dam is on the Beas.',a:0,ok:'False. It\'s on the Sutlej.',bad:'False. Bhakra Nangal is on the Sutlej, not the Beas.'}
+    ];
+    var el=function(id){return document.getElementById(id)},body=el('lx-body'),btn=el('lx-btn'),sheet=el('lx-sheet'),segsEl=el('lx-segs'),combo=0,queue,done,firstTry,cur,sel,t0,retried;
+    function segs(){segsEl.innerHTML='';for(var i=0;i<STEPS.length;i++){var x=document.createElement('i');if(i<done)x.className='f';else if(i===done)x.className='n';segsEl.appendChild(x);}}
+    function setCombo(){el('lx-combo').textContent=combo>=2?combo+' in a row':'';}
+    function head(st){return '<div class="lx-kind'+(st.retry?' retry':'')+'">'+(st.retry?'Mistake · try again':st.kind)+'</div>';}
+    function render(){
+      if(!queue.length){finish();return;}
+      cur=queue[0];sel=null;sheet.className='lx-sheet';btn.disabled=true;btn.textContent='Check';el('lx-foot').style.display='';
+      var h=head(cur);
+      if(cur.t==='concept'){h+='<img class="lx-img" src="'+cur.img+'" alt=""><p class="lx-q">'+cur.q+'</p><p class="lx-p">'+cur.p+'</p>';btn.disabled=false;btn.textContent='Got it';}
+      if(cur.t==='mcq'){h+='<img class="lx-img" src="'+cur.img+'" alt=""><p class="lx-q">'+cur.q+'</p><div class="slots">'+cur.opts.map(function(o,i){return '<button class="o" data-i="'+i+'"><kbd>'+'ABCD'[i]+'</kbd>'+o+'</button>'}).join('')+'</div>';}
+      if(cur.t==='match'){h+='<p class="lx-q">'+cur.q+'</p><div class="mgrid">';for(var i=0;i<4;i++){h+='<button class="o" data-s="L" data-i="'+i+'">'+cur.L[i]+'</button><button class="o" data-s="R" data-i="'+i+'">'+cur.R[i]+'</button>';}h+='</div>';el('lx-foot').style.display='none';cur.left=null;cur.matched=0;cur.miss=0;}
+      if(cur.t==='map'){h+='<p class="lx-q">'+cur.q+'</p><div class="mapw"><img src="'+cur.img+'" alt="Map of eastern river dams with four marked sites">'+cur.spots.map(function(s){return '<button class="hot" aria-label="Site" data-k="'+s[0]+'" style="left:'+s[1]+'%;top:'+s[2]+'%"></button>'}).join('')+'</div>';}
+      if(cur.t==='order'){cur.picked=[];h+='<p class="lx-q">'+cur.q+'</p><div class="slots" id="slots">'+[1,2,3,4].map(function(n){return '<div class="slot"><i>'+n+'</i><span></span></div>'}).join('')+'</div><div class="bank">'+cur.items.map(function(o,i){return '<button class="o" data-i="'+i+'">'+o+'</button>'}).join('')+'</div>';}
+      if(cur.t==='blank'){h+='<p class="sent">'+cur.pre+' <span class="blank" id="blank">&nbsp;</span> '+cur.post+'</p><div class="bank">'+cur.opts.map(function(o,i){return '<button class="o" data-i="'+i+'">'+o+'</button>'}).join('')+'</div>';}
+      if(cur.t==='tf'){h+='<p class="lx-q" style="margin-top:40px;text-align:center">'+cur.q+'</p><div class="tfw"><button class="o" data-i="0">False</button><button class="o" data-i="1">True</button></div>';}
+      body.innerHTML=h;body.scrollTop=0;wire();segs();
+    }
+    function pick(b,group){[].slice.call(body.querySelectorAll(group)).forEach(function(x){x.classList.remove('sel')});b.classList.add('sel');btn.disabled=false;}
+    function wire(){
+      if(cur.t==='mcq'||cur.t==='tf'){[].slice.call(body.querySelectorAll('.o')).forEach(function(b){b.onclick=function(){if(sheet.classList.contains('show'))return;pick(b,'.o');sel=+b.dataset.i;}});}
+      if(cur.t==='blank'){[].slice.call(body.querySelectorAll('.o')).forEach(function(b){b.onclick=function(){if(sheet.classList.contains('show'))return;pick(b,'.o');sel=+b.dataset.i;el('blank').textContent=cur.opts[sel];}});}
+      if(cur.t==='map'){[].slice.call(body.querySelectorAll('.hot')).forEach(function(b){b.onclick=function(){if(sheet.classList.contains('show'))return;pick(b,'.hot');sel=b.dataset.k;}});}
+      if(cur.t==='order'){var slots=[].slice.call(body.querySelectorAll('.slot')),bank=[].slice.call(body.querySelectorAll('.bank .o'));
+        function draw(){slots.forEach(function(s,i){var v=cur.picked[i];s.className='slot'+(v!=null?' fill':'');s.querySelector('span').textContent=v!=null?cur.items[v]:'';});
+          bank.forEach(function(b){b.classList.toggle('used',cur.picked.indexOf(+b.dataset.i)>-1)});btn.disabled=cur.picked.length<4;}
+        bank.forEach(function(b){b.onclick=function(){if(cur.picked.length<4){cur.picked.push(+b.dataset.i);draw();}}});
+        slots.forEach(function(s,i){s.onclick=function(){if(sheet.classList.contains('show'))return;if(cur.picked[i]!=null){cur.picked.splice(i,1);draw();}}});}
+      if(cur.t==='match'){[].slice.call(body.querySelectorAll('.o')).forEach(function(b){b.onclick=function(){
+        if(b.dataset.s==='L'){[].slice.call(body.querySelectorAll('[data-s="L"]')).forEach(function(x){x.classList.remove('sel')});b.classList.add('sel');cur.left=+b.dataset.i;return;}
+        if(cur.left===null)return;var l=body.querySelector('[data-s="L"][data-i="'+cur.left+'"]');
+        if(cur.pairs[cur.left]===+b.dataset.i){l.className='o right';b.className='o right';setTimeout(function(){l.classList.add('gone');b.classList.add('gone')},350);cur.left=null;cur.matched++;
+          if(cur.matched===4)setTimeout(function(){grade(true,true)},450);}
+        else{cur.miss++;b.classList.add('wrong','shk');l.classList.add('shk');setTimeout(function(){b.className='o';l.classList.remove('shk')},450);}
+      }});}
+    }
+    function grade(ok,isMatch){
+      var st=cur;
+      if(st.t==='mcq'||st.t==='tf'||st.t==='blank'){var bs=[].slice.call(body.querySelectorAll('.o'));bs.forEach(function(b){if(+b.dataset.i===st.a)b.classList.add('right')});if(!ok)bs[sel].classList.add('wrong');}
+      if(st.t==='map'){[].slice.call(body.querySelectorAll('.hot')).forEach(function(b){if(b.dataset.k===st.a)b.classList.add('right');else if(b.dataset.k===sel)b.classList.add('wrong');});}
+      if(st.t==='order'){[].slice.call(body.querySelectorAll('.slot')).forEach(function(s,i){s.style.borderColor=st.items[st.picked[i]]===st.a[i]?'var(--ok)':'var(--bad)'});}
+      if(ok){combo++;}else{combo=0;}setCombo();
+      if(!st.retry){firstTry.push(ok);}
+      sheet.className='lx-sheet show '+(ok?'ok':'bad');
+      el('lx-sh').innerHTML=ok?(isMatch&&st.miss?'Done! '+st.miss+' slip'+(st.miss>1?'s':''):(combo>=3?'On fire! '+combo+' in a row':'Nice!')):'Not quite';
+      el('lx-sp').textContent=ok?st.ok:st.bad;
+      queue.shift();
+      if(ok){done++;}else if(!st.retry){var c=Object.assign({},st,{retry:true});queue.push(c);retried++;}
+      else{done++;}
+    }
+    btn.onclick=function(){
+      if(cur.t==='concept'){queue.shift();done++;render();return;}
+      var ok;
+      if(cur.t==='mcq'||cur.t==='tf'||cur.t==='blank')ok=(sel===cur.a);
+      if(cur.t==='map')ok=(sel===cur.a);
+      if(cur.t==='order')ok=cur.picked.map(function(i){return cur.items[i]}).join()===cur.a.join();
+      if(!ok)body.classList.add('shk');setTimeout(function(){body.classList.remove('shk')},400);
+      grade(ok);
+    };
+    el('lx-next').onclick=render;
+    function finish(){
+      segsEl.querySelectorAll('i').forEach(function(x){x.className='f'});el('lx-foot').style.display='none';sheet.className='lx-sheet';
+      var right=firstTry.filter(Boolean).length,acc=Math.round(100*right/firstTry.length),secs=Math.round((Date.now()-t0)/1000),xp2=10+right*2;
+      body.innerHTML='<div class="cw" style="padding:6px 0 0;background:none"><div class="trophy"><div class="disc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4ZM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg></div></div>'+
+        '<h2>'+(acc===100?'Perfect lesson!':'Lesson complete!')+'</h2><p class="ld">'+(retried?retried+' mistake'+(retried>1?'s':'')+' fixed along the way, and saved for tomorrow\'s review.':'No mistakes. That\'s three stars.')+'</p>'+
+        '<div class="ck"><div class="a"><small>XP</small><b>'+xp2+'</b></div><div class="b"><small>Accuracy</small><b>'+acc+'%</b></div><div class="c"><small>Time</small><b>'+Math.floor(secs/60)+':'+('0'+secs%60).slice(-2)+'</b></div></div>'+
+        '<div class="streakup"><span class="fl"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1 4 5 5.5 5 11a5 5 0 0 1-10 0c0-2.6 1.2-4 2.4-5.2.2 1.7 1 2.7 2.1 3.2C11 8.5 11.3 5 12 2Z"/></svg></span><div><b>14-day streak!</b><small>Daily goal done</small></div></div>'+
+        '<button class="btn wide" id="lx-again">Play the lesson again</button></div>';
+      el('lx-again').onclick=start;
+    }
+    function start(){queue=STEPS.map(function(x){return Object.assign({},x)});done=0;combo=0;firstTry=[];retried=0;t0=Date.now();setCombo();render();}
+    el('lx-x').onclick=start;
+    start();
+  })();
+  // Profile grid tabs
+  var sets={
+    saved:[['dutch_voc_settlements_india_map',''],['preamble_ideals_diagram',''],['gdp_ndp_gnp_nnp_square_diagram',''],['earth_orbit_tilt',''],['gupta_golden_age_diagram',''],['himalaya_parallel_ranges',''],['bhakti_sufi_features_comparison_diagram',''],['inc_1885_bombay_objectives_diagram',''],['dams_himalayan','']],
+    mist:[['dams_eastern_rivers','×2'],['demand_pull_cost_push_built_in_inflation_diagram','×3'],['early_later_vedic_comparison_diagram','×1'],['fundamental_rights_six_groups_diagram','×2'],['harappan_citadel_drainage_diagram','×1'],['preamble_ideals_diagram','×1']],
+    mast:[['himalaya_parallel_ranges','✓'],['gupta_golden_age_diagram','✓'],['harappan_citadel_drainage_diagram','✓'],['earth_orbit_tilt','✓'],['early_later_vedic_comparison_diagram','✓'],['inc_1885_bombay_objectives_diagram','✓'],['dams_himalayan','✓'],['bhakti_sufi_features_comparison_diagram','✓'],['dutch_voc_settlements_india_map','✓'],['gdp_ndp_gnp_nnp_square_diagram','✓'],['dams_eastern_rivers','✓'],['preamble_ideals_diagram','✓']]
+  },grid=document.getElementById('pgrid'),tabs=[].slice.call(document.querySelectorAll('.ptab'));
+  function fill(g){grid.innerHTML=sets[g].map(function(t){return '<div class="tile" style="background-image:url(img/'+t[0]+'.jpg)">'+(t[1]?'<em>'+t[1]+'</em>':'')+'</div>'}).join('');
+    tabs.forEach(function(t){t.setAttribute('aria-selected',String(t.dataset.g===g))});}
+  tabs.forEach(function(t){t.onclick=function(){fill(t.dataset.g)}});fill('saved');
+})();
+</script>
+</body>
+</html>

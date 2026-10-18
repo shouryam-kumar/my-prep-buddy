@@ -1,0 +1,595 @@
+<title>Medha UX Audit</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a field report — summary and fix-first list up top, then findings grouped by app area, each a text column beside the phone screenshot it came from. */
+:root{
+  --bg:#f6f6f3; --surface:#ffffff; --ink:#1d1c1a; --ink2:#55524c; --ink3:#8a867e; --line:#e3e1db;
+  --accent:#e8650f; --accent-weak:#fde9da;
+  --blocker:#c62828; --blocker-bg:#fde7e7;
+  --major:#b45309; --major-bg:#fdf0dc;
+  --minor:#3b5bab; --minor-bg:#e6ecfa;
+  --good:#2e7d4f; --good-bg:#e2f3e8;
+  --shot-bg:#1f1d1b;
+  --f-display:"Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+  --f-body:"IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  --f-mono:"IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#161514; --surface:#201f1d; --ink:#f1efea; --ink2:#bdb9b1; --ink3:#8d8981; --line:#34322e;
+  --accent:#f5853a; --accent-weak:#3a2414;
+  --blocker:#f07a7a; --blocker-bg:#3a1c1c; --major:#f0b25c; --major-bg:#3a2a14;
+  --minor:#93acf0; --minor-bg:#1d2540; --good:#7fd1a0; --good-bg:#16301f; --shot-bg:#0e0d0c; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#161514; --surface:#201f1d; --ink:#f1efea; --ink2:#bdb9b1; --ink3:#8d8981; --line:#34322e;
+  --accent:#f5853a; --accent-weak:#3a2414;
+  --blocker:#f07a7a; --blocker-bg:#3a1c1c; --major:#f0b25c; --major-bg:#3a2a14;
+  --minor:#93acf0; --minor-bg:#1d2540; --good:#7fd1a0; --good-bg:#16301f; --shot-bg:#0e0d0c; color-scheme:dark}
+
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.55}
+.wrap{max-width:1040px;margin:0 auto;padding-block:40px 80px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;line-height:1.15;margin:0}
+h1{font-size:clamp(2rem,5vw,3rem);font-weight:800;letter-spacing:-.02em}
+h2{font-size:1.6rem;font-weight:800;letter-spacing:-.01em}
+h3{font-size:1.12rem;font-weight:600}
+p{margin:0}
+.eyebrow{font-family:var(--f-mono);font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
+code,.mono{font-family:var(--f-mono);font-size:.86em}
+code{background:var(--accent-weak);color:var(--ink);padding:.05em .35em;border-radius:4px;word-break:break-word}
+
+header.top{display:grid;gap:14px;max-width:72ch}
+.lede{font-size:1.1rem;color:var(--ink2)}
+.meta{display:flex;flex-wrap:wrap;gap:8px 20px;color:var(--ink3);font-size:.88rem}
+
+.tally{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:28px}
+.tally div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:grid;gap:2px}
+.tally b{font-family:var(--f-display);font-size:1.9rem;font-variant-numeric:tabular-nums}
+.tally span{font-size:.85rem;color:var(--ink2)}
+.t-blocker b{color:var(--blocker)} .t-major b{color:var(--major)} .t-minor b{color:var(--minor)} .t-good b{color:var(--good)}
+@media (max-width:640px){.tally{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+section{margin-top:56px;display:grid;gap:18px}
+.sec-head{display:grid;gap:6px;border-top:2px solid var(--ink);padding-top:14px}
+.sec-head p{color:var(--ink2);max-width:70ch}
+
+ol.fixfirst{margin:0;padding:0;list-style:none;display:grid;gap:10px;counter-reset:f}
+ol.fixfirst li{counter-increment:f;display:grid;grid-template-columns:2.2rem minmax(0,1fr);gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+ol.fixfirst li::before{content:counter(f);font-family:var(--f-display);font-weight:800;font-size:1.4rem;color:var(--accent);line-height:1}
+ol.fixfirst p{color:var(--ink2);font-size:.95rem}
+
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.filters button{font:500 .85rem var(--f-body);border:1px solid var(--line);background:var(--surface);color:var(--ink2);padding:6px 12px;border-radius:999px;cursor:pointer}
+.filters button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.filters button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.finding{display:grid;grid-template-columns:minmax(0,1fr) 200px;gap:22px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px}
+.finding.noshot{grid-template-columns:minmax(0,1fr)}
+.finding .body{display:grid;gap:10px;align-content:start;min-width:0}
+.finding .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.finding dl{display:grid;grid-template-columns:5.5rem minmax(0,1fr);gap:6px 12px;margin:0;font-size:.95rem}
+.finding dt{color:var(--ink3);font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;padding-top:.2em}
+.finding dd{margin:0;color:var(--ink2)}
+.finding dd strong{color:var(--ink);font-weight:600}
+.shot{margin:0;display:grid;gap:6px;align-content:start}
+.shot img{display:block;width:100%;border-radius:14px;background:var(--shot-bg);border:1px solid var(--line)}
+.shot figcaption{font-size:.78rem;color:var(--ink3)}
+@media (max-width:720px){.finding{grid-template-columns:minmax(0,1fr)}.shot{max-width:240px}}
+
+.pill{font:600 .72rem var(--f-mono);letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:999px}
+.p-blocker{background:var(--blocker-bg);color:var(--blocker)}
+.p-major{background:var(--major-bg);color:var(--major)}
+.p-minor{background:var(--minor-bg);color:var(--minor)}
+.p-good{background:var(--good-bg);color:var(--good)}
+.where{font-family:var(--f-mono);font-size:.78rem;color:var(--ink3)}
+
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:.93rem}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:600 .75rem var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}
+tr:last-child td{border-bottom:0}
+td:first-child{font-weight:600;white-space:nowrap}
+.v-keep{color:var(--good);font-weight:600}.v-change{color:var(--major);font-weight:600}.v-cut{color:var(--blocker);font-weight:600}
+
+ul.plain{margin:0;padding-left:1.1rem;display:grid;gap:6px;color:var(--ink2);max-width:75ch}
+.note{background:var(--surface);border:1px dashed var(--line);border-radius:10px;padding:14px 16px;color:var(--ink2);font-size:.93rem;max-width:80ch}
+footer{margin-top:64px;color:var(--ink3);font-size:.85rem}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+
+<div class="wrap">
+<header class="top">
+  <span class="eyebrow">Medha · exam_prep_os · UX audit</span>
+  <h1>Medha UX Audit</h1>
+  <p class="lede">A screen-by-screen walk through the current Android build, done on a real phone with a real account. It records what a student actually sees today and what to fix before the Duolingo-style redesign.</p>
+  <div class="meta">
+    <span>18 Oct 2026</span>
+    <span>CPH2423 · Android 15 · 1080×2412</span>
+    <span>Profile build of commit <span class="mono">e180763</span></span>
+    <span>Existing account (SSC CGL, 1-day streak)</span>
+  </div>
+</header>
+
+<div class="tally" aria-label="Findings by severity">
+  <div class="t-blocker"><b>7</b><span>Blockers: broken or untrue for every user</span></div>
+  <div class="t-major"><b>12</b><span>Major: hurts trust or a core flow</span></div>
+  <div class="t-minor"><b>9</b><span>Minor: copy, polish, consistency</span></div>
+  <div class="t-good"><b>7</b><span>Working well, keep these</span></div>
+</div>
+
+<section id="fix-first">
+  <div class="sec-head">
+    <span class="eyebrow">Start here</span>
+    <h2>Fix these first</h2>
+    <p>Ranked by how many students hit them and how much they damage trust. Most are small code or data fixes, not redesign work.</p>
+  </div>
+  <ol class="fixfirst">
+    <li><div><h3>Stop the Home crashes</h3><p>"Start warm-up" and every "Today's goals" item open a blank grey screen. One-line cause, one-line fix.</p></div></li>
+    <li><div><h3>Remove the developer test question</h3><p>Topics without questions show "Which core layer manages state transitions in Exam Prep OS?". That covers all of Quant and Reasoning and 59 of 164 GA&amp;GS topics.</p></div></li>
+    <li><div><h3>Remove everything invented</h3><p>Fake notifications, fake community groups, the "Aditya R." post and the made-up deck progress on Home. Show honest empty states instead.</p></div></li>
+    <li><div><h3>Let the app open offline</h3><p>With no network the app never leaves the splash screen. For a commute app this is the biggest gap.</p></div></li>
+    <li><div><h3>Make search real</h3><p>It only searches a hardcoded list, so "monsoon" finds nothing despite your monsoon cards.</p></div></li>
+    <li><div><h3>Bring back the AI coach and the planner</h3><p>The coach returns a server error and the planner cannot save a schedule because of a database rule.</p></div></li>
+  </ol>
+</section>
+
+<section id="findings">
+  <div class="sec-head">
+    <span class="eyebrow">Detail</span>
+    <h2>All findings</h2>
+    <p>Grouped by where they happen in the app. Each one says what happens, why it matters and what to do. File references point at the code for whoever fixes it.</p>
+  </div>
+  <div class="filters" role="group" aria-label="Filter by severity">
+    <button type="button" id="f-all" data-f="all" aria-pressed="true">All</button>
+    <button type="button" id="f-blocker" data-f="blocker" aria-pressed="false">Blockers</button>
+    <button type="button" id="f-major" data-f="major" aria-pressed="false">Major</button>
+    <button type="button" id="f-minor" data-f="minor" aria-pressed="false">Minor</button>
+    <button type="button" id="f-good" data-f="good" aria-pressed="false">Working well</button>
+  </div>
+
+  <!-- ===== First run ===== -->
+  <h3 class="eyebrow" style="margin-top:12px">First launch and sign-in</h3>
+
+  <article class="finding" data-sev="major">
+    <div class="body">
+      <div class="row"><span class="pill p-major">Major</span><h3>The first thing a student sees is the Flutter logo and "exam_prep_os"</h3></div>
+      <dl>
+        <dt>What</dt><dd>The launch splash shows Flutter's default icon. The notification prompt appears before anything else and names the app <strong>exam_prep_os</strong>. Inside, the app is called "Prep" on Home, "PREP BUDDY" at sign-in, "PrepBuddy" in setup and "Medha" in Focus.</dd>
+        <dt>Why</dt><dd>Five names in the first minute make the app feel unfinished. Asking for notifications before the student knows what the app does gets a lot of "Don't allow".</dd>
+        <dt>Fix</dt><dd>Set the Android label and launcher icon to Medha. Pick one name everywhere. Ask for notifications after the first finished lesson: "Want a reminder at your commute time?"</dd>
+      </dl>
+      <span class="where">android/app/src/main/AndroidManifest.xml · flutter_native_splash config · auth_screen.dart</span>
+    </div>
+    <figure class="shot"><img src="img/01_launch.jpg" alt="Launch splash with Flutter logo and a notification permission dialog naming exam_prep_os" loading="lazy"><figcaption>Fresh install, first screen</figcaption></figure>
+  </article>
+
+  <article class="finding" data-sev="major">
+    <div class="body">
+      <div class="row"><span class="pill p-major">Major</span><h3>A login wall before any learning, and onboarding asks for the wrong things</h3></div>
+      <dl>
+        <dt>What</dt><dd>A fresh install goes straight to an OTP or password form. The guest button exists in code but doesn't show on phones, and there's no Google button. After sign-up, setup offers UPSC, Bank PO, CAT and GATE, which have no content. It then asks for 1 to 12 hours a day and pushes straight into a diagnostic test. The "Generating your plan" screen is a 5-second animation that generates nothing.</dd>
+        <dt>Why</dt><dd>Every step before the first card loses people. A student who picks CAT finds no CAT content at all.</dd>
+        <dt>Fix</dt><dd>Exam, then daily goal in minutes, then the first lesson, then "Save your progress" sign-up. Use anonymous sign-in, which already works. Only list exams that have content.</dd>
+      </dl>
+      <span class="where">app_router.dart:57 · profile_setup_screen.dart:23, 238 · generating_plan_screen.dart:31 · auth_screen.dart:999</span>
+    </div>
+    <figure class="shot"><img src="img/02_after_notif.jpg" alt="Sign-in screen titled Unlock Your Potential with phone OTP form" loading="lazy"><figcaption>Sign-in, the only way in</figcaption></figure>
+  </article>
+
+  <article class="finding noshot" data-sev="minor">
+    <div class="body">
+      <div class="row"><span class="pill p-minor">Minor</span><h3>The password placeholder looks like a filled-in password</h3></div>
+      <dl>
+        <dt>What</dt><dd>The empty password field shows "••••••••" as its hint.</dd>
+        <dt>Fix</dt><dd>Use "Password" or "At least 8 characters" as the hint.</dd>
+      </dl>
+    </div>
+  </article>
+
+  <!-- ===== Home ===== -->
+  <h3 class="eyebrow" style="margin-top:12px">Home</h3>
+
+  <article class="finding" data-sev="blocker">
+    <div class="body">
+      <div class="row"><span class="pill p-blocker">Blocker</span><h3>"Start warm-up" and every daily goal crash to a grey screen</h3></div>
+      <dl>
+        <dt>What</dt><dd>The biggest button on Home and all three "Today's goals" rows open a blank grey screen. The log shows <code>type 'Null' is not a subtype of type 'Topic'</code>.</dd>
+        <dt>Why</dt><dd>It's the main action on the main screen, so every student who follows the app's own advice hits it.</dd>
+        <dt>Fix</dt><dd><code>getDailyMissions</code> puts the raw database row in <code>'topic'</code>. The router sees a Map and reads <code>map['topic']</code>, which is null. Build a <code>Topic</code> from the row before navigating.</dd>
+      </dl>
+      <span class="where">supabase_service.dart:748 · app_router.dart:249–252 · home_screen.dart:367, 463</span>
+    </div>
+    <figure class="shot"><img src="img/16_goal_tap.jpg" alt="Completely grey screen after tapping a goal" loading="lazy"><figcaption>After tapping "Improve Soil and Agriculture"</figcaption></figure>
+  </article>
+
+  <article class="finding" data-sev="blocker">
+    <div class="body">
+      <div class="row"><span class="pill p-blocker">Blocker</span><h3>Home shows progress and people that don't exist</h3></div>
+      <dl>
+        <dt>What</dt><dd>"Pick up where you left off" shows Percentages 18/40, Coding–Decoding 9/30 and Vocabulary 52/120. These are hardcoded, and Percentages opens "No concept cards for this topic yet". "+10 XP today" always shows. The first goal is always ticked. The community card is a hardcoded post by "Aditya R.". The greeting is "Good morning" at 8 pm, and "You're 1 days on your target study pace".</dd>
+        <dt>Why</dt><dd>Students notice made-up numbers within a minute, and then they stop trusting the real ones too.</dd>
+        <dt>Fix</dt><dd>Feed these from real data or hide them until there is some. Greet by time of day. Fix "1 days".</dd>
+      </dl>
+      <span class="where">home_screen.dart:155, 170, 223, 401–428, 455, 506</span>
+    </div>
+    <figure class="shot"><img src="img/19_home_mid.jpg" alt="Home with Percentages 18 of 40 cards mastered and a pulsing Review Queue card" loading="lazy"><figcaption>Hardcoded decks and the Review Queue</figcaption></figure>
+  </article>
+
+  <article class="finding" data-sev="major">
+    <div class="body">
+      <div class="row"><span class="pill p-major">Major</span><h3>Eight sections compete for the first tap</h3></div>
+      <dl>
+        <dt>What</dt><dd>Streak, Focus, Today's focus, decks, Review Queue, goals, community and AI coach take about three screens. Three main buttons ("Start" in purple, "Start warm-up", "Review") are within the first scroll.</dd>
+        <dt>Why</dt><dd>A student with ten minutes on the metro has to decide before learning anything.</dd>
+        <dt>Fix</dt><dd>This is the job of the redesigned path screen: one Continue button, Review under it, everything else in other tabs.</dd>
+      </dl>
+    </div>
+    <figure class="shot"><img src="img/10_home_top.jpg" alt="Top of Home with greeting, streak card, purple Focus card and Start warm-up button" loading="lazy"><figcaption>"Good morning" at 20:17</figcaption></figure>
+  </article>
+
+  <article class="finding noshot" data-sev="minor">
+    <div class="body">
+      <div class="row"><span class="pill p-minor">Minor</span><h3>The Review Queue card pulses forever and says concepts are "decaying"</h3></div>
+      <dl>
+        <dt>What</dt><dd>The card scales in and out without stopping. It never lets the screen go idle, which also stopped Android's accessibility tools from reading the screen during this audit.</dd>
+        <dt>Why</dt><dd>It uses battery, it's a problem for screen readers, and "decaying!" creates anxiety rather than motivation.</dd>
+        <dt>Fix</dt><dd>Animate once on arrival or not at all. Write "8 cards ready to review · about 3 min".</dd>
+      </dl>
+      <span class="where">home_screen.dart:836–862</span>
+    </div>
+  </article>
+
+  <!-- ===== Learning ===== -->
+  <h3 class="eyebrow" style="margin-top:12px">Practice, decks and review</h3>
+
+  <article class="finding" data-sev="blocker">
+    <div class="body">
+      <div class="row"><span class="pill p-blocker">Blocker</span><h3>Students get a developer test question instead of real ones</h3></div>
+      <dl>
+        <dt>What</dt><dd>When a topic has no questions, the app silently loads a placeholder: "[Percentages Training] Which core layer manages state transitions in Exam Prep OS?" with options UI Engine, Stitch Content Engine, Supabase Proxy and Native Shell. It shows up in Practice and in Review ("Cyclone Comparison"). Debug text "ID: gen_1" is visible above it.</dd>
+        <dt>How far</dt><dd>From the database: <strong>all 3 Quant leaf topics</strong> and <strong>Reasoning's only leaf</strong> have zero questions. <strong>59 of 164 GA&amp;GS topics</strong> have none either. Quant's 962 questions all sit on the top-level "Quantitative Aptitude" topic, where no student can reach them.</dd>
+        <dt>Fix</dt><dd>Delete the fallback and show "Questions for this topic are coming soon". Move the 962 Quant questions onto the leaf topics. Hide Practice on topics with no questions.</dd>
+      </dl>
+      <span class="where">active_practice_screen.dart:84–91 · data/mock_questions.dart</span>
+    </div>
+    <figure class="shot"><img src="img/71_pct_practice.jpg" alt="Practice question asking which core layer manages state transitions in Exam Prep OS" loading="lazy"><figcaption>Quant → Percentages → Practice</figcaption></figure>
+  </article>
+
+  <article class="finding" data-sev="major">
+    <div class="body">
+      <div class="row"><span class="pill p-major">Major</span><h3>Quant, Reasoning and English have no learning cards, behind four levels of single items</h3></div>
+      <dl>
+        <dt>What</dt><dd>All 2,745 cards are in GA&amp;GS. Quant goes Quantitative Aptitude → Arithmetic → Percentage Fundamentals → Percentages, and each level holds exactly one item. "Learn" then says "No concept cards for this topic yet". The Practice tab opens on Quant, the emptiest subject.</dd>
+        <dt>Fix</dt><dd>Open Practice on the last subject studied, or on GA&amp;GS. Flatten single-child levels. Mark subjects without cards as "Coming soon" instead of letting students dig four levels to find nothing.</dd>
+      </dl>
+    </div>
+    <figure class="shot"><img src="img/69_pct_fund.jpg" alt="Percentage Fundamentals screen with one topic" loading="lazy"><figcaption>Level 4 of Quant, one item again</figcaption></figure>
+  </article>
+
+  <article class="finding" data-sev="major">
+    <div class="body">
+      <div class="row"><span class="pill p-major">Major</span><h3>Decks are 50+ cards long, repeat themselves, and quizzes give the answer away</h3></div>
+      <dl>
+        <dt>What</dt><dd>"Advent of Europeans" is 50 cards, so about 15–20 minutes. Each card needs scrolling. "Remember this" and "Exam trap" often say the same thing word for word. Quiz cards show a card's text and ask which title matches, so the answer is usually obvious from the wording ("…a direct maritime route to India" → "Search for a Sea Route to India").</dd>
+        <dt>Why</dt><dd>It doesn't fit one metro ride, and easy matching feels like progress without testing memory.</dd>
+        <dt>Fix</dt><dd>Split decks into lessons of 6–8 cards. Write one real question per capsule with plausible wrong options. Make "Exam trap" a genuine common confusion or leave it out.</dd>
+      </dl>
+      <span class="where">concept_deck_screen.dart:83–100, 315–327</span>
+    </div>
+    <figure class="shot"><img src="img/81_card4.jpg" alt="Active recall card where the correct option repeats words from the question" loading="lazy"><figcaption>Card 4 of 50, quiz card</figcaption></figure>
+  </article>
+
+  <article class="finding" data-sev="major">
+    <div class="body">
+      <div class="row"><span class="pill p-major">Major</span><h3>"Listen to this concept" plays nothing</h3></div>
+      <dl>
+        <dt>What</dt><dd>Tapping play moves the progress bar to 0:25 / 0:30, but no audio player starts on the phone. The bar is a timer.</dd>
+        <dt>Why</dt><dd>A fake control is worse than none. Listening is also exactly what a standing commuter needs, so it's worth building for real.</dd>
+        <dt>Fix</dt><dd>Hide it now. Later, add text-to-speech or recorded audio as "Listen mode".</dd>
+      </dl>
+      <span class="where">concept_deck_screen.dart:59–62, 828</span>
+    </div>
+    <figure class="shot"><img src="img/78_deck1.jpg" alt="Deck card about the Dutch East India Company with an audio bar and a map illustration" loading="lazy"><figcaption>The card art itself works well</figcaption></figure>
+  </article>
+
+  <article class="finding" data-sev="major">
+    <div class="body">
+      <div class="row"><span class="pill p-major">Major</span><h3>Android's back button does nothing inside Practice</h3></div>
+      <dl>
+        <dt>What</dt><dd>Inside Practice's subject → topic → sub-topic levels, the system back gesture is ignored. Only the on-screen arrow goes up a level. Tapping the Practice tab again doesn't return to the top either.</dd>
+        <dt>Why</dt><dd>Android users rely on back. When it does nothing, the app feels frozen.</dd>
+        <dt>Fix</dt><dd>Make each level a route, or handle back with <code>PopScope</code>. Reset to the top when the active tab is tapped again.</dd>
+      </dl>
+    </div>
+    <figure class="shot"><img src="img/75_gags.jpg" alt="Practice GA/GS list with Needs work badges" loading="lazy"><figcaption>"Needs work" after a few cards</figcaption></figure>
+  </article>
+
+  <article class="finding" data-sev="minor">
+    <div class="body">
+      <div class="row"><span class="pill p-minor">Minor</span><h3>The review hub is written for engineers</h3></div>
+      <dl>
+        <dt>What</dt><dd>"Spaced Repetition Hub", "Memory Retention Timeline", "optimizing review frequency via exponential forgetting algorithms", "Immediate Decay 89%", and on every card "Spaced Repetition: Day 1 reinforcement cycle active".</dd>
+        <dt>Fix</dt><dd>"Review" as the title, "Due today" as the list, and per card "Last seen 3 days ago · 6 cards".</dd>
+      </dl>
+    </div>
+    <figure class="shot"><img src="img/21_review.jpg" alt="Spaced Repetition Hub with Memory Retention Timeline" loading="lazy"><figcaption>Home → Review</figcaption></figure>
+  </article>
+
+  <article class="finding noshot" data-sev="minor">
+    <div class="body">
+      <div class="row"><span class="pill p-minor">Minor</span><h3>"Needs work" appears before the student has done any work</h3></div>
+      <dl>
+        <dt>What</dt><dd>Indian Polity shows "Needs work" at 0% theory. Advent of Europeans flipped to "Needs work" after I read three cards (6%). Long topic names get cut off ("Early Revolts and Tribal/…").</dd>
+        <dt>Fix</dt><dd>Show "In progress" until there are quiz answers to judge. Allow two-line titles.</dd>
+      </dl>
+    </div>
+  </article>
+
+  <!-- ===== Search & notifications ===== -->
+  <h3 class="eyebrow" style="margin-top:12px">Search and notifications</h3>
+
+  <article class="finding" data-sev="blocker">
+    <div class="body">
+      <div class="row"><span class="pill p-blocker">Blocker</span><h3>Search doesn't search your content</h3></div>
+      <dl>
+        <dt>What</dt><dd>Search filters a short hardcoded list inside the app. "monsoon" returns "No results" although there are monsoon cards. The suggested "Current affairs" chip also returns nothing.</dd>
+        <dt>Why</dt><dd>"Search any topic, then swipe through it" is the core of the commute idea.</dd>
+        <dt>Fix</dt><dd>Postgres full-text search over topic names and card titles and text, through one Supabase function. Replace the trending chips with real popular topics.</dd>
+      </dl>
+      <span class="where">search_screen.dart:32</span>
+    </div>
+    <figure class="shot"><img src="img/31_search_typed.jpg" alt="Search for monsoon showing No results found" loading="lazy"><figcaption>"monsoon", no results</figcaption></figure>
+  </article>
+
+  <article class="finding" data-sev="blocker">
+    <div class="body">
+      <div class="row"><span class="pill p-blocker">Blocker</span><h3>Every notification is invented</h3></div>
+      <dl>
+        <dt>What</dt><dd>The list shows "Your Mock #15 results are ready · 148/200, your best yet", "Megha R. replied to your question", "New full-length mock: SSC CGL Mock #16" and "Achievement unlocked: Top 10%". "Keep your streak alive… reach 13 days" appears while the real streak is 1. This account has two mocks, both scored 0.</dd>
+        <dt>Why</dt><dd>False scores and fake replies from people are the fastest way to lose a student's trust. Store reviewers flag this too.</dd>
+        <dt>Fix</dt><dd>Build the list from real events, with an empty state: "Nothing new. We'll tell you when your review cards are due."</dd>
+      </dl>
+      <span class="where">notifications_screen.dart</span>
+    </div>
+    <figure class="shot"><img src="img/27_notifications.jpg" alt="Notifications list with mock score 148 of 200 and a reply from Megha R." loading="lazy"><figcaption>None of these happened</figcaption></figure>
+  </article>
+
+  <!-- ===== Planner, coach, focus ===== -->
+  <h3 class="eyebrow" style="margin-top:12px">Planner, AI coach and Focus</h3>
+
+  <article class="finding" data-sev="major">
+    <div class="body">
+      <div class="row"><span class="pill p-major">Major</span><h3>The AI coach is down, and the message blames the student's internet</h3></div>
+      <dl>
+        <dt>What</dt><dd>The <span class="mono">ai-tutor</span> function returns 502 "AI tutor is unavailable right now". The app says "I couldn't reach the coach right now. Check your connection and try again."</dd>
+        <dt>Fix</dt><dd>Check the function's secrets. The 7 Oct commit removed API keys from the app, so the function may be missing its key. Show "The coach is unavailable right now" when the server fails, and keep the connection message for real network errors.</dd>
+      </dl>
+      <span class="where">supabase/functions/ai-tutor · ai_assistant_screen.dart</span>
+    </div>
+    <figure class="shot"><img src="img/54_ai_answer.jpg" alt="Study Coach chat replying that it could not reach the coach" loading="lazy"><figcaption>Quick prompt, then the error</figcaption></figure>
+  </article>
+
+  <article class="finding" data-sev="major">
+    <div class="body">
+      <div class="row"><span class="pill p-major">Major</span><h3>The planner can't create a schedule</h3></div>
+      <dl>
+        <dt>What</dt><dd>"Generate 7-day schedule" fails: the database rejects the rows with <code>study_plans_execution_order_check</code>. The planner stays on "Your scheduler is waiting", while Home lists three goals for today. The empty state reads "adaptive, high-impact 7-day milestone curriculum personalized directly to your diagnostic baseline".</dd>
+        <dt>Fix</dt><dd>Align the generated <code>execution_order</code> values with the constraint, or the constraint with the generator. Rewrite the copy as "Plan my week".</dd>
+      </dl>
+      <span class="where">supabase_service.dart:897 · study_plans check constraint</span>
+    </div>
+    <figure class="shot"><img src="img/48_planner.jpg" alt="Mission Planner empty state with Generate 7-day schedule button" loading="lazy"><figcaption>Generation fails silently</figcaption></figure>
+  </article>
+
+  <article class="finding" data-sev="minor">
+    <div class="body">
+      <div class="row"><span class="pill p-minor">Minor</span><h3>Focus suggests "null minutes" and never says what to study</h3></div>
+      <dl>
+        <dt>What</dt><dd>The AI suggestion reads "Try null minutes for Deep Work." The session is a timer with background sounds. It doesn't give the student a task, though the product doc says it should. Strict mode is on by default.</dd>
+        <dt>Fix</dt><dd>Fall back to "Try 25 minutes" when there's no data. Start each focus session with a concrete lesson or review set.</dd>
+      </dl>
+    </div>
+    <figure class="shot"><img src="img/41_focus_setup.jpg" alt="Focus Session setup with AI suggestion reading Try null minutes" loading="lazy"><figcaption>"Try null minutes"</figcaption></figure>
+  </article>
+
+  <!-- ===== Community ===== -->
+  <h3 class="eyebrow" style="margin-top:12px">Community</h3>
+
+  <article class="finding" data-sev="blocker">
+    <div class="body">
+      <div class="row"><span class="pill p-blocker">Blocker</span><h3>Groups and badges are made up, and the real feed has two test posts</h3></div>
+      <dl>
+        <dt>What</dt><dd>Groups lists "SSC CGL 2026 Warriors · 12.4k members · 240 online" and "Quant Doubts &amp; Shortcuts · 8.1k members", both marked "Joined". In a thread the author gets "Rank 6" and "Topper" badges. The feed's only posts are "Testing" and "Hey there!" from 128 days ago. The same person is "LVL 5" here and "Level 1" on Profile.</dd>
+        <dt>Fix</dt><dd>Hide Community until it has real activity. That also matches the Duolingo plan, which drops it from the tab bar.</dd>
+      </dl>
+      <span class="where">forum_screen.dart:592 · post_detail_screen.dart</span>
+    </div>
+    <figure class="shot"><img src="img/62_groups2.jpg" alt="Groups tab listing SSC CGL 2026 Warriors with 12.4k members" loading="lazy"><figcaption>None of these groups exist</figcaption></figure>
+  </article>
+
+  <!-- ===== Tests & progress ===== -->
+  <h3 class="eyebrow" style="margin-top:12px">Tests and progress</h3>
+
+  <article class="finding" data-sev="major">
+    <div class="body">
+      <div class="row"><span class="pill p-major">Major</span><h3>The same numbers disagree from screen to screen</h3></div>
+      <dl>
+        <dt>What</dt><dd>Progress says "No weak areas yet" while Practice marks five topics "Needs work" and Home says 8 concepts are decaying. Subject names change between screens: Practice has Quant / Reasoning / English / GA&amp;GS, Progress has General / Mathematics / English / General Studies, and Reasoning is missing. "General 57%" and "General Studies 10%" look like the same subject twice.</dd>
+        <dt>Fix</dt><dd>One subject list everywhere. One source for weak topics, used by Home, Practice and Progress.</dd>
+      </dl>
+    </div>
+    <figure class="shot"><img src="img/87_subjects.jpg" alt="Progress Subjects tab listing General, Mathematics, English and General Studies" loading="lazy"><figcaption>Progress → Subjects</figcaption></figure>
+  </article>
+
+  <article class="finding" data-sev="minor">
+    <div class="body">
+      <div class="row"><span class="pill p-minor">Minor</span><h3>Progress is two copies of one screen, and past mocks can't be opened</h3></div>
+      <dl>
+        <dt>What</dt><dd>The Progress tab and "Your test readiness" in Tests open the same screen. Rows under "Recent mocks" don't respond to taps. The Strategy screen has a route but nothing links to it. "Readiness 3%" from two abandoned mocks is a discouraging first number.</dd>
+        <dt>Fix</dt><dd>Keep one entry point. Open the result when a mock is tapped. Hide readiness until there's at least one finished mock.</dd>
+      </dl>
+    </div>
+    <figure class="shot"><img src="img/85_readiness.jpg" alt="Your progress screen showing 3 percent readiness" loading="lazy"><figcaption>3% from two zero-score mocks</figcaption></figure>
+  </article>
+
+  <!-- ===== Profile & settings ===== -->
+  <h3 class="eyebrow" style="margin-top:12px">Profile and settings</h3>
+
+  <article class="finding" data-sev="major">
+    <div class="body">
+      <div class="row"><span class="pill p-major">Major</span><h3>There's no way to sign out</h3></div>
+      <dl>
+        <dt>What</dt><dd>Settings ends with "Reset All Progress" and "Delete Account". No screen calls sign-out.</dd>
+        <dt>Why</dt><dd>Shared phones are common. A student who wants to switch accounts has only one option, and it destroys their data.</dd>
+        <dt>Fix</dt><dd>Add "Sign out" above the danger zone. Move Reset and Delete behind a "Manage account" screen.</dd>
+      </dl>
+    </div>
+    <figure class="shot"><img src="img/38_settings.jpg" alt="Settings with Glassmorphism Effects, Brand Accent Color and Card Corner Style controls" loading="lazy"><figcaption>Designer toggles, no sign-out</figcaption></figure>
+  </article>
+
+  <article class="finding noshot" data-sev="minor">
+    <div class="body">
+      <div class="row"><span class="pill p-minor">Minor</span><h3>Settings exposes design tools and fixes reminders at 8 AM</h3></div>
+      <dl>
+        <dt>What</dt><dd>"Glassmorphism Effects", "Brand Accent Color" and "Card Corner Style" are internal design controls. The reminder is fixed to 8:00 AM. The daily goal is "4 Hours / Day", which doesn't fit 5-minute lessons.</dd>
+        <dt>Fix</dt><dd>Keep only theme. Let students pick a reminder time, such as their commute. Daily goal in minutes: 5 / 10 / 15 / 20.</dd>
+      </dl>
+    </div>
+  </article>
+
+  <article class="finding noshot" data-sev="minor">
+    <div class="body">
+      <div class="row"><span class="pill p-minor">Minor</span><h3>Test accounts are visible to real users</h3></div>
+      <dl>
+        <dt>What</dt><dd>The leaderboard's top three are "Dev User", the real student and "Prep Soldier", the last with 0 points.</dd>
+        <dt>Fix</dt><dd>Flag internal accounts and leave them out of public lists. Weekly leagues will replace this screen anyway.</dd>
+      </dl>
+    </div>
+  </article>
+
+  <!-- ===== Android ===== -->
+  <h3 class="eyebrow" style="margin-top:12px">Android, offline and accessibility</h3>
+
+  <article class="finding" data-sev="blocker">
+    <div class="body">
+      <div class="row"><span class="pill p-blocker">Blocker</span><h3>With no network the app never gets past the splash screen</h3></div>
+      <dl>
+        <dt>What</dt><dd>With Wi-Fi and data off, the app sat on the splash screen for over 12 seconds with no message. <code>main.dart</code> waits for Supabase, the profile, notifications and Focus setup before drawing anything. The router also queries the profile on almost every navigation, so each tap waits on the network.</dd>
+        <dt>Why</dt><dd>Underground metro stretches are where this app is supposed to be used.</dd>
+        <dt>Fix</dt><dd>Draw Home first and load data after. Cache today's lessons and their images on the phone. Remember <code>onboarding_completed</code> locally instead of asking the server on each route change.</dd>
+      </dl>
+      <span class="where">main.dart:17–35 · app_router.dart:57–100</span>
+    </div>
+    <figure class="shot"><img src="img/92_offline_launch.jpg" alt="Splash screen with Flutter logo, app stuck offline" loading="lazy"><figcaption>Offline, 12 seconds in</figcaption></figure>
+  </article>
+
+  <article class="finding" data-sev="major">
+    <div class="body">
+      <div class="row"><span class="pill p-major">Major</span><h3>Large system text breaks the tab bar</h3></div>
+      <dl>
+        <dt>What</dt><dd>At 130% font size, "Community" breaks into "Commun / ity" in the bottom bar and topic titles get cut off ("Quantitative Apti…").</dd>
+        <dt>Fix</dt><dd>Use icons with shorter labels ("Learn", "Practice", "Leagues", "Profile") and let labels scale down to a minimum. Test at 130% and 160%.</dd>
+      </dl>
+    </div>
+    <figure class="shot"><img src="img/95_font_home.jpg" alt="Home at large font size with Community label wrapping onto two lines" loading="lazy"><figcaption>System font at 130%</figcaption></figure>
+  </article>
+
+  <article class="finding noshot" data-sev="minor">
+    <div class="body">
+      <div class="row"><span class="pill p-minor">Minor</span><h3>The install is larger than it needs to be</h3></div>
+      <dl>
+        <dt>What</dt><dd>The APK is 99 MB because it bundles three processor builds (arm64, armv7, x86_64) of the Flutter engine and app code. In use the app takes about 166 MB of memory.</dd>
+        <dt>Fix</dt><dd>Publish an App Bundle (<code>flutter build appbundle</code>) so Play delivers only the phone's own build, typically a third of the size.</dd>
+      </dl>
+    </div>
+  </article>
+
+  <!-- ===== Good ===== -->
+  <h3 class="eyebrow" style="margin-top:12px">Working well</h3>
+
+  <article class="finding noshot" data-sev="good">
+    <div class="body">
+      <div class="row"><span class="pill p-good">Keep</span><h3>Fast start, consistent look, and the card illustrations</h3></div>
+      <ul class="plain">
+        <li><strong>Cold start in about 1 second</strong> when online.</li>
+        <li><strong>One consistent visual system</strong>: warm dark background, one orange accent, clear type, generous tap targets.</li>
+        <li><strong>The card illustrations are the best thing in the app.</strong> The Dutch East India Company map makes the fact easier to remember. They should be far more prominent.</li>
+        <li><strong>Glossary highlights</strong> on key terms inside cards.</li>
+        <li><strong>Profile uses real data</strong>, with a clean study-activity heatmap and an honest empty state ("Practise a topic a few times to see your strongest and weakest areas here").</li>
+        <li><strong>Tests is easy to understand</strong>: full, sectional, quick quiz and a custom builder with question and time sliders.</li>
+        <li><strong>Several empty states are well written</strong>, for example Following: "Follow people you learn from".</li>
+      </ul>
+    </div>
+  </article>
+
+  <div class="gallery" aria-label="More screens from the walkthrough">
+    <figure class="shot"><img src="img/32_profile.jpg" alt="Profile screen with real XP, streak and mock stats" loading="lazy"><figcaption>Profile, real data</figcaption></figure>
+    <figure class="shot"><img src="img/83_tests.jpg" alt="Mock tests screen with formats" loading="lazy"><figcaption>Tests, clear formats</figcaption></figure>
+    <figure class="shot"><img src="img/36_leaderboard.jpg" alt="Leaderboard with Dev User and Prep Soldier" loading="lazy"><figcaption>Leaderboard, test accounts</figcaption></figure>
+    <figure class="shot"><img src="img/56_community.jpg" alt="Community feed with two test posts" loading="lazy"><figcaption>Community feed</figcaption></figure>
+    <figure class="shot"><img src="img/63_create.jpg" alt="Discussion with Rank 6 and Topper badges" loading="lazy"><figcaption>"Rank 6", "Topper"</figcaption></figure>
+    <figure class="shot"><img src="img/23_revision_open.jpg" alt="Review quiz showing the developer test question" loading="lazy"><figcaption>Review, same test question</figcaption></figure>
+    <figure class="shot"><img src="img/20_percentages_deck.jpg" alt="No concept cards for this topic yet" loading="lazy"><figcaption>"18 of 40 mastered" opens this</figcaption></figure>
+  </div>
+</section>
+
+<section id="redesign">
+  <div class="sec-head">
+    <span class="eyebrow">Next step</span>
+    <h2>What carries into the Duolingo-style redesign</h2>
+    <p>Each current area, and what happens to it when Home becomes a path of 5-minute lessons.</p>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Area today</th><th>Verdict</th><th>What happens</th></tr></thead>
+      <tbody>
+        <tr><td>Home dashboard</td><td class="v-change">Replace</td><td>Becomes the lesson path: one Continue button, streak and XP at the top, review chests and unit tests along the path.</td></tr>
+        <tr><td>Topic tree</td><td class="v-change">Reshape</td><td>Becomes units on the path. Flatten single-child levels.</td></tr>
+        <tr><td>Learn decks (50+ cards)</td><td class="v-change">Split</td><td>6–8 cards per lesson, each lesson about 2 concept cards and 8 real questions.</td></tr>
+        <tr><td>Card illustrations</td><td class="v-keep">Keep</td><td>Use as unit banners and as large lesson visuals.</td></tr>
+        <tr><td>Deck quizzes</td><td class="v-change">Rebuild</td><td>Real questions per capsule, plus match-the-pairs, order-the-events and tap-the-map types.</td></tr>
+        <tr><td>Review hub</td><td class="v-change">Simplify</td><td>Becomes "Practice your mistakes" and "Cards due". Store review state in Supabase, not only on the phone.</td></tr>
+        <tr><td>Tests / mocks</td><td class="v-keep">Keep</td><td>Unit tests on the path. Full mocks live in the Practice tab.</td></tr>
+        <tr><td>Progress / analytics</td><td class="v-change">Merge</td><td>Into Profile as a strong / developing / weak map.</td></tr>
+        <tr><td>Streak, XP</td><td class="v-keep">Keep</td><td>Add streak freeze and a lesson-complete screen.</td></tr>
+        <tr><td>Leaderboard</td><td class="v-change">Replace</td><td>Weekly leagues of about 30 people.</td></tr>
+        <tr><td>Community</td><td class="v-cut">Hide</td><td>Off the tab bar until there's real activity.</td></tr>
+        <tr><td>Focus, planner, AI coach</td><td class="v-cut">Hide</td><td>Off the main screens for now. Fix the planner and coach first if they stay.</td></tr>
+        <tr><td>Onboarding</td><td class="v-change">Reorder</td><td>Exam, then minutes per day, then the first lesson, then sign-up.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="scope">
+  <div class="sec-head">
+    <span class="eyebrow">Method</span>
+    <h2>How this was done, and what it doesn't cover</h2>
+  </div>
+  <ul class="plain">
+    <li>Built from current <span class="mono">main</span> as a profile APK and installed over USB. Every screen was driven with taps and swipes and captured as a screenshot. App logs were read while testing, and the database was queried read-only for content counts.</li>
+    <li>Done on the owner's real account in browse-only mode. Lessons, practice sets and mocks were opened but not completed, nothing was posted, and settings were not changed. The phone's network and font size were changed briefly for testing and then restored.</li>
+    <li>One mistaken tap pressed "Generate 7-day schedule". The database rejected it, so nothing was saved. That's how the planner bug above was found.</li>
+    <li><strong>Not covered on the phone:</strong> finishing a lesson, practice set or mock and the summary screens after them, a running Focus session with app blocking, creating a post, firing reminders, and Google or phone sign-in. The new-student flow was reviewed from code because this account was already set up.</li>
+    <li>Swipe smoothness wasn't measured. Flutter draws on its own surface, which Android's frame stats don't capture. A short hands-on check by a person on a mid-range phone would cover it.</li>
+  </ul>
+  <p class="note">A suggested second pass: create a new throwaway account to walk the real first-run flow on the phone, and finish one lesson, one practice set and one quick quiz to audit the result screens.</p>
+</section>
+
+<footer>Medha UX audit · current Android build · 18 Oct 2026</footer>
+</div>
+
+<script>
+(function(){
+  var buttons=[].slice.call(document.querySelectorAll('.filters button'));
+  var cards=[].slice.call(document.querySelectorAll('.finding'));
+  function apply(f){
+    buttons.forEach(function(b){b.setAttribute('aria-pressed', String(b.dataset.f===f));});
+    cards.forEach(function(c){c.hidden = !(f==='all' || c.dataset.sev===f);});
+  }
+  buttons.forEach(function(b){b.addEventListener('click',function(){apply(b.dataset.f);});});
+})();
+</script>
