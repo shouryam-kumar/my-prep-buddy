@@ -1401,6 +1401,40 @@ class SupabaseService {
     }
   }
 
+  /// Searches topic names and card titles/terms. Throws on network errors so
+  /// the search screen can say it's offline instead of "no results".
+  Future<({List<Topic> topics, List<Map<String, dynamic>> cards})> searchContent(String query) async {
+    // Characters that would break the PostgREST filter syntax or act as wildcards.
+    final q = query.replaceAll(RegExp(r'[,()%_*\\]'), ' ').trim();
+    if (q.length < 2) return (topics: <Topic>[], cards: <Map<String, dynamic>>[]);
+
+    final results = await Future.wait([
+      _client.from('topics').select().ilike('name', '%$q%').eq('is_active', true).limit(12),
+      _client
+          .from('knowledge_capsules')
+          .select('id, title, glossary_term, topic_id, topics(id, name, parent_id, subject)')
+          .or('title.ilike.%$q%,glossary_term.ilike.%$q%')
+          .limit(25),
+    ]);
+
+    final matchedTopics = (results[0] as List).map((json) => Topic.fromJson(json)).toList();
+    // Only leaf topics open a deck or a practice session directly.
+    var leafTopics = <Topic>[];
+    if (matchedTopics.isNotEmpty) {
+      final children = await _client
+          .from('topics')
+          .select('parent_id')
+          .inFilter('parent_id', matchedTopics.map((t) => t.id).toList());
+      final parents = (children as List).map((c) => c['parent_id'] as String).toSet();
+      leafTopics = matchedTopics.where((t) => !parents.contains(t.id)).toList();
+    }
+
+    final cards = List<Map<String, dynamic>>.from(results[1] as List)
+        .where((row) => row['topics'] != null)
+        .toList();
+    return (topics: leafTopics, cards: cards);
+  }
+
   /// Fetch performance for a list of topic IDs
   Future<Map<String, double>> getPerformanceForTopics(List<String> topicIds) async {
     final userId = effectiveUserId;

@@ -281,6 +281,12 @@ final GoRouter appRouter = GoRouter(
                   builder: (context, state) {
                     if (state.extra is Topic) {
                       return ConceptDeckScreen(topic: state.extra as Topic);
+                    } else if (state.extra is Map<String, dynamic>) {
+                      final map = state.extra as Map<String, dynamic>;
+                      return ConceptDeckScreen(
+                        topic: map['topic'] as Topic,
+                        initialCapsuleId: map['capsuleId'] as String?,
+                      );
                     } else if (state.extra is String) {
                       return ConceptDeckScreen(deckTitle: state.extra as String);
                     }

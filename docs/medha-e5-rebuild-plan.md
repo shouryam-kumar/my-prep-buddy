@@ -73,7 +73,7 @@ Fix the audit blockers first, because every new screen sits on top of this code.
   - Checked on the phone: the app opens offline and Home loads from the cache.
   - [ ] Follow-up: offline, Practice says "No topics found" and Home's greeting falls back to "Soldier". Both should use a cache or an offline message.
 - [x] **M0.5 Remove fake data:** the fake notifications, groups and Home numbers.
-- [ ] **M0.6 Search** queries `topics` and `knowledge_capsules` instead of a hardcoded list.
+- [x] **M0.6 Search** queries `topics` and `knowledge_capsules` instead of a hardcoded list. A card result opens its deck at that card. The fake "trending" chips are now suggestions that match real cards.
 - [ ] **M0.7 Sign out.**
 - [ ] **M0.8 Android back button** in Practice.
 - [ ] **M0.9 Planner** `execution_order` constraint.
