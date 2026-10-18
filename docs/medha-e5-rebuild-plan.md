@@ -78,7 +78,8 @@ Fix the audit blockers first, because every new screen sits on top of this code.
 - [x] **M0.8 Android back button** in Practice. Back now goes up one level (checked on the phone: Arithmetic → Quant → Practice), and the leaderboard's back arrow works.
   - [ ] Follow-up: tapping the Practice tab again should jump back to its top level.
 - [x] **M0.9 Planner** `execution_order` constraint. The generator used it as a 0-based counter, but everywhere else it means 1 = theory and 2 = practice. It now writes 1/2, so finishing a deck or a practice session also completes the generated task. Not generated on the phone, to avoid writing plans into the real account.
-- [ ] **M0.10 AI coach** 502 error message.
+- [x] **M0.10 AI coach** 502 error message. The coach and the tutor sheet now say the coach is unavailable on server errors, and only mention the connection when the network actually failed. Checked on the phone.
+  - [ ] **Owner action:** the 502s come from OpenAI returning `insufficient_quota` / `credit_balance_exhausted` (edge-function log, 18 Oct). Add credits to the OpenAI account, or switch the `ai-tutor` function to another provider, to bring the coach back.
 - [ ] **M0.11 App name and splash screen.**
 - [ ] **M0.12 Check on the phone** (offline, 1.3× font, dark mode), then open a pull request.
 
