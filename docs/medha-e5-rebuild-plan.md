@@ -68,7 +68,7 @@ Fix the audit blockers first, because every new screen sits on top of this code.
 - [x] **M0.4 Make the app open offline.** `main.dart` must not await the network before `runApp`. The router should read the profile from a cache instead of querying `profiles` on every navigation.
   - Checked on the phone: the app opens offline and Home loads from the cache.
   - [ ] Follow-up: offline, Practice says "No topics found" and Home's greeting falls back to "Soldier". Both should use a cache or an offline message.
-- [ ] **M0.5 Remove fake data:** the fake notifications, groups and Home numbers.
+- [x] **M0.5 Remove fake data:** the fake notifications, groups and Home numbers.
 - [ ] **M0.6 Search** queries `topics` and `knowledge_capsules` instead of a hardcoded list.
 - [ ] **M0.7 Sign out.**
 - [ ] **M0.8 Android back button** in Practice.

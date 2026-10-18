@@ -294,7 +294,7 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Text(
-                                        '${_profile?.streakCount ?? 12}-day streak',
+                                        '${_profile?.streakCount ?? 0}-day streak',
                                         style: TextStyle(
                                           color: c.accent,
                                           fontWeight: FontWeight.w800,
@@ -302,7 +302,7 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
                                         ),
                                       ),
                                       Text(
-                                        '+10 XP today',
+                                        '${_profile?.totalXp ?? 0} XP',
                                         style: TextStyle(
                                           color: c.ink2,
                                           fontSize: 12,
