@@ -81,7 +81,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Icon(Icons.school_rounded, color: c.accent, size: 24),
             const SizedBox(width: 8),
             Text(
-              'Prep',
+              'Medha',
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.w800,
                 fontSize: 20,

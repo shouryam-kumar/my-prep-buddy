@@ -58,7 +58,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                   children: [
                     const SizedBox(height: 12),
                     Text(
-                      'Welcome to PrepBuddy',
+                      'Welcome to Medha',
                       style: TextStyle(color: c.ink, fontSize: 22, fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 4),

@@ -26,7 +26,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             children: [
               _buildPage(
                 context,
-                'Welcome to Exam Prep OS',
+                'Welcome to Medha',
                 'Your ultimate mission control for competitive exams, personalized planning and data-driven insights.',
                 Icons.rocket_launch,
               ),

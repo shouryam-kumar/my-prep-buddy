@@ -54,7 +54,7 @@ class ExamPrepApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final themeController = Provider.of<ThemeController>(context);
     return MaterialApp.router(
-      title: 'Exam Prep OS',
+      title: 'Medha',
       debugShowCheckedModeBanner: false,
       theme: buildPrepTheme(brightness: Brightness.light, accent: themeController.accent),
       darkTheme: buildPrepTheme(brightness: Brightness.dark, accent: themeController.accent),

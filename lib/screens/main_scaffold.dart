@@ -158,7 +158,7 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
       case 4:
         return 'Your progress';
       default:
-        return 'Prep';
+        return 'Medha';
     }
   }
 
@@ -240,7 +240,7 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
                           ),
                           const SizedBox(width: 11),
                           Text(
-                            'Prep',
+                            'Medha',
                             style: TextStyle(
                               color: c.ink,
                               fontSize: 21,

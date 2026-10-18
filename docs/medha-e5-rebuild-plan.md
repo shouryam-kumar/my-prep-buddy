@@ -80,7 +80,9 @@ Fix the audit blockers first, because every new screen sits on top of this code.
 - [x] **M0.9 Planner** `execution_order` constraint. The generator used it as a 0-based counter, but everywhere else it means 1 = theory and 2 = practice. It now writes 1/2, so finishing a deck or a practice session also completes the generated task. Not generated on the phone, to avoid writing plans into the real account.
 - [x] **M0.10 AI coach** 502 error message. The coach and the tutor sheet now say the coach is unavailable on server errors, and only mention the connection when the network actually failed. Checked on the phone.
   - [ ] **Owner action:** the 502s come from OpenAI returning `insufficient_quota` / `credit_balance_exhausted` (edge-function log, 18 Oct). Add credits to the OpenAI account, or switch the `ai-tutor` function to another provider, to bring the coach back.
-- [ ] **M0.11 App name and splash screen.**
+- [x] **M0.11 App name and splash screen.** The app is called "Medha" everywhere (launcher label, iOS and web names, sign-in, setup, onboarding, app bar), replacing exam_prep_os / Prep / PREP BUDDY / PrepBuddy. A stand-in E5 icon (white "m" with a warm dot on indigo) is used for the launcher (legacy and adaptive) and the splash (`flutter_native_splash` regenerated, Android 12+ included). Checked on the phone.
+  - [ ] Replace the stand-in icon with a final designed one. Swap `assets/images/splash_logo*.png` and the mipmaps, then run `dart run flutter_native_splash:create`.
+  - [ ] Ask for notification permission after the first finished lesson, not on first launch (audit).
 - [ ] **M0.12 Check on the phone** (offline, 1.3× font, dark mode), then open a pull request.
 
 ### M1 · Design system (≈1 week)
