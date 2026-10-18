@@ -103,7 +103,9 @@ Branch: `feat/m1-design-system`. Screens keep reading colours through `context.p
   - `PressableButton`, `SoftCard`, `Pill`, `ProgressSegments`, `FeedbackSheet`, `StreakFlame`, `XpPill`, `Confetti`, `TrophyLand`
   - each respects reduced motion
   - plus a hidden preview screen to check them: long-press the Settings title, or go to `/dev/design`. Checked on the phone.
-- [ ] **M1.4 Hardcoded colours removed**, mainly in Profile, Auth, Home, Profile setup, Scaffold and Settings, so light and dark both work.
+- [x] **M1.4 Hardcoded colours removed**, mainly in Profile, Auth, Home, Profile setup, Scaffold and Settings, so light and dark both work.
+  - Mapped to roles: errors and destructive actions = `bad`, streak = `flame`, XP and level = `xp`, mastery = `good`, activity and identity = brand.
+  - Fixed along the way: Profile's "Needs work" card was green, and the debug "ID: 1a2b3c4d" labels under questions are gone.
 - [ ] **M1.5 New tab bar:** Home · Explore · **Learn** (centre) · Tests · Profile.
   - Explore = topic browser + search.
   - Learn = an interim "today's topic" screen (read the cards, then practise), replaced by the real path in M2.

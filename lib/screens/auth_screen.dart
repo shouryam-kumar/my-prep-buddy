@@ -56,7 +56,7 @@ class _AuthScreenState extends State<AuthScreen> {
   Future<void> _handleEmailAuth() async {
     if (_emailController.text.trim().isEmpty || _passwordController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please fill in all email fields'), backgroundColor: Color(0xFFEF4444)),
+        SnackBar(content: const Text('Please fill in all email fields'), backgroundColor: context.prep.bad),
       );
       return;
     }
@@ -92,7 +92,7 @@ class _AuthScreenState extends State<AuthScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: const Color(0xFFEF4444)),
+          SnackBar(content: Text(e.toString()), backgroundColor: context.prep.bad),
         );
       }
     } finally {
@@ -128,7 +128,7 @@ class _AuthScreenState extends State<AuthScreen> {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text('Guest login failed. Please use Email Sign Up.'),
-                backgroundColor: const Color(0xFFEF4444),
+                backgroundColor: context.prep.bad,
               ),
             );
           }
@@ -143,7 +143,7 @@ class _AuthScreenState extends State<AuthScreen> {
     final phone = _phoneController.text.trim();
     if (phone.isEmpty || phone.length < 10) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid 10-digit mobile number'), backgroundColor: Color(0xFFEF4444)),
+        SnackBar(content: const Text('Please enter a valid 10-digit mobile number'), backgroundColor: context.prep.bad),
       );
       return;
     }
@@ -166,7 +166,7 @@ class _AuthScreenState extends State<AuthScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to trigger OTP: $e'), backgroundColor: const Color(0xFFEF4444)),
+          SnackBar(content: Text('Failed to trigger OTP: $e'), backgroundColor: context.prep.bad),
         );
       }
     } finally {
@@ -181,7 +181,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
     if (token.length < 6) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please complete the 6-digit OTP code'), backgroundColor: Color(0xFFEF4444)),
+        SnackBar(content: const Text('Please complete the 6-digit OTP code'), backgroundColor: context.prep.bad),
       );
       return;
     }
@@ -202,7 +202,7 @@ class _AuthScreenState extends State<AuthScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Verification failed: $e'), backgroundColor: const Color(0xFFEF4444)),
+          SnackBar(content: Text('Verification failed: $e'), backgroundColor: context.prep.bad),
         );
       }
     } finally {

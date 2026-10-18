@@ -293,10 +293,6 @@ class _AITutorBottomSheetState extends State<AITutorBottomSheet> {
                   'Reviewing Question Context',
                   style: TextStyle(color: c.ink2, fontWeight: FontWeight.bold, fontSize: 11),
                 ),
-                Text(
-                  'ID: ${widget.question.id.length > 8 ? widget.question.id.substring(0, 8) : widget.question.id}',
-                  style: TextStyle(color: c.ink3.withValues(alpha: 0.5), fontSize: 10, fontFamily: 'Courier'),
-                ),
               ],
             ),
             subtitle: Text(

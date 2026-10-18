@@ -67,7 +67,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to post comment: $e'), backgroundColor: Colors.redAccent),
+          SnackBar(content: Text('Failed to post comment: $e'), backgroundColor: context.prep.bad),
         );
       }
     } finally {
@@ -586,11 +586,11 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   Widget _buildSheetAction(BuildContext context, IconData icon, String title, {bool isDestructive = false}) {
     final c = context.prep;
     return ListTile(
-      leading: Icon(icon, color: isDestructive ? Colors.redAccent : c.ink2),
+      leading: Icon(icon, color: isDestructive ? context.prep.bad : c.ink2),
       title: Text(
         title,
         style: TextStyle(
-          color: isDestructive ? Colors.redAccent : c.ink,
+          color: isDestructive ? context.prep.bad : c.ink,
           fontWeight: FontWeight.w700,
           fontSize: 14.5,
         ),

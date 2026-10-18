@@ -421,9 +421,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ElevatedButton(
                 onPressed: () => _handleDeleteAccount(c),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.redAccent.withValues(alpha: 0.08),
-                  foregroundColor: Colors.redAccent,
-                  side: BorderSide(color: Colors.redAccent.withValues(alpha: 0.4), width: 1.5),
+                  backgroundColor: context.prep.bad.withValues(alpha: 0.08),
+                  foregroundColor: context.prep.bad,
+                  side: BorderSide(color: context.prep.bad.withValues(alpha: 0.4), width: 1.5),
                   minimumSize: const Size(double.infinity, 50),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
                   elevation: 0,
@@ -511,7 +511,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Couldn't sign out: $e"), backgroundColor: Colors.redAccent),
+        SnackBar(content: Text("Couldn't sign out: $e"), backgroundColor: context.prep.bad),
       );
     }
   }
@@ -573,7 +573,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Failed to reset: $e'),
-            backgroundColor: Colors.redAccent,
+            backgroundColor: context.prep.bad,
           ),
         );
       }
@@ -604,7 +604,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+            style: ElevatedButton.styleFrom(backgroundColor: context.prep.bad),
             child: const Text('Delete', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
@@ -614,9 +614,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (confirm == true) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Deleting account...'),
-          backgroundColor: Colors.redAccent,
+        SnackBar(
+          content: const Text('Deleting account...'),
+          backgroundColor: context.prep.bad,
         ),
       );
       
@@ -637,7 +637,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Failed to delete: $e'),
-            backgroundColor: Colors.redAccent,
+            backgroundColor: context.prep.bad,
           ),
         );
       }

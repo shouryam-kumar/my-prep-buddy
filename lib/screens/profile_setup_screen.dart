@@ -20,11 +20,11 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   final TextEditingController _nameController = TextEditingController();
 
   final List<Map<String, dynamic>> _exams = const [
-    {'name': 'SSC CGL', 'icon': Icons.account_balance, 'badge': 'Highly Popular', 'color': Color(0xFFF97316)},
-    {'name': 'UPSC CSE', 'icon': Icons.public, 'badge': 'Elite Tier', 'color': Color(0xFF4F46E5)},
-    {'name': 'Bank PO', 'icon': Icons.monetization_on, 'badge': 'High Velocity', 'color': Color(0xFF14B8A6)},
-    {'name': 'CAT', 'icon': Icons.business_center, 'badge': 'Management', 'color': Color(0xFF7C3AED)},
-    {'name': 'GATE', 'icon': Icons.engineering, 'badge': 'Technical', 'color': Color(0xFF1F9D57)},
+    {'name': 'SSC CGL', 'icon': Icons.account_balance, 'badge': 'Highly Popular', 'color': Color(0xFF5B4EE6)},
+    {'name': 'UPSC CSE', 'icon': Icons.public, 'badge': 'Elite Tier', 'color': Color(0xFF2F8AD8)},
+    {'name': 'Bank PO', 'icon': Icons.monetization_on, 'badge': 'High Velocity', 'color': Color(0xFF149E88)},
+    {'name': 'CAT', 'icon': Icons.business_center, 'badge': 'Management', 'color': Color(0xFFCF5590)},
+    {'name': 'GATE', 'icon': Icons.engineering, 'badge': 'Technical', 'color': Color(0xFFC98A14)},
   ];
 
   @override

@@ -559,10 +559,6 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
                               style: TextStyle(color: c.accent, fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 0.8),
                             ),
                             const Spacer(),
-                            Text(
-                              'ID: ${currentQData['id'].toString().length > 8 ? currentQData['id'].toString().substring(0, 8) : currentQData['id']}',
-                              style: TextStyle(color: c.ink3.withValues(alpha: 0.5), fontSize: 10, fontFamily: 'Courier'),
-                            ),
                           ],
                         ),
                         const SizedBox(height: 8),

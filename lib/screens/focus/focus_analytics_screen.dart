@@ -299,7 +299,7 @@ class _FocusAnalyticsScreenState extends State<FocusAnalyticsScreen> {
         _buildMetricCard(Icons.healing, 'Recovery Rate', '$recoveryRate%'),
         _buildMetricCard(Icons.check_circle, 'Completed', '$completed'),
         _buildMetricCard(Icons.calendar_today, 'Consistency', '$consistency%'),
-        _buildMetricCard(Icons.local_fire_department, 'Current Streak', '$streak 🔥', iconColor: Colors.orange),
+        _buildMetricCard(Icons.local_fire_department, 'Current Streak', '$streak 🔥', iconColor: context.prep.flame),
       ],
     );
   }
