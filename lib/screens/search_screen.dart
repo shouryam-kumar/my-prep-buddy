@@ -141,7 +141,6 @@ class _SearchScreenState extends State<SearchScreen> {
                     autofocus: true,
                     textInputAction: TextInputAction.search,
                     style: TextStyle(
-                      fontFamily: 'Plus Jakarta Sans',
                       fontSize: 15,
                       color: c.ink,
                     ),

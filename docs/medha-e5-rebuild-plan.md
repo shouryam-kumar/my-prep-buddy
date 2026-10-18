@@ -97,7 +97,8 @@ Branch: `feat/m1-design-system`. Screens keep reading colours through `context.p
   - The brand colour is fixed: the accent picker is removed from Settings.
   - Theme follows the system by default.
   - Settings now has an Auto / Light / Dark control. Checked in both themes on the phone.
-- [ ] **M1.2 Figtree** replaces Plus Jakarta Sans, with the type scale from the mockup.
+- [x] **M1.2 Figtree** replaces Plus Jakarta Sans, with the type scale from the mockup.
+  - [ ] Follow-up: `google_fonts` downloads Figtree on first launch and caches it. Bundle the font files so even a first launch offline uses Figtree.
 - [ ] **M1.3 Shared widgets** in `lib/widgets/medha/`:
   - `PressableButton`, `SoftCard`, `Pill`, `ProgressSegments`, `FeedbackSheet`, `StreakFlame`, `XpPill`, `Confetti`, `TrophyLand`
   - each respects reduced motion

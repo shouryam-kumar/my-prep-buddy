@@ -364,7 +364,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   color: Colors.white,
                   fontSize: 38,
                   fontWeight: FontWeight.bold,
-                  fontFamily: 'Plus Jakarta Sans',
                 ),
               ),
             ),

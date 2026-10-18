@@ -155,7 +155,7 @@ const List<BoxShadow> kCardShadowDark = [
 
 /// ---------------------------------------------------------------
 /// Build a ThemeData for a given brightness + accent.
-/// Font: Plus Jakarta Sans (weights 400/500/600/700/800).
+/// Font: Figtree (weights 400–800), as in the E5 mockups.
 /// ---------------------------------------------------------------
 ThemeData buildPrepTheme({required Brightness brightness}) {
   final isDark = brightness == Brightness.dark;
@@ -163,7 +163,7 @@ ThemeData buildPrepTheme({required Brightness brightness}) {
   final accent = c.accent;
 
   final base = ThemeData(brightness: brightness, useMaterial3: true);
-  final textTheme = GoogleFonts.plusJakartaSansTextTheme(base.textTheme).apply(
+  final textTheme = GoogleFonts.figtreeTextTheme(base.textTheme).apply(
     bodyColor: c.ink, displayColor: c.ink,
   );
 
