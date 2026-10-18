@@ -66,9 +66,23 @@ class FocusService extends ChangeNotifier {
 
   // ── Initialization ────────────────────────────────────────────────────
 
+  /// Loads cached preferences, then syncs with the server in the background
+  /// so a slow or missing connection never holds up app start.
   Future<void> init() async {
-    await _loadPreferences();
-    await _loadFocusXp();
+    await _loadCachedPreferences();
+    unawaited(_loadPreferences().then((_) => _loadFocusXp()).then((_) => notifyListeners()));
+  }
+
+  Future<void> _loadCachedPreferences() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final cached = prefs.getString('focus_preferences');
+      if (cached != null) {
+        _preferences = FocusPreferences.fromJson(json.decode(cached));
+      }
+    } catch (e) {
+      debugPrint('FocusService: Error loading cached preferences: $e');
+    }
   }
 
   Future<void> _loadPreferences() async {

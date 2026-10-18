@@ -65,7 +65,9 @@ Fix the audit blockers first, because every new screen sits on top of this code.
 - [x] **M0.1 Fix the crash** on Home "Start warm-up" and the daily goals. `getDailyMissions` puts the raw topic map where the router expects a `Topic` (`supabase_service.dart` ~748, `app_router.dart` ~249–252).
 - [x] **M0.2 Remove the `MockQuestions` fallback** (`lib/data/mock_questions.dart`). Show an empty state instead.
 - [ ] **M0.3 Move Quant's questions onto leaf topics** (a reviewed data migration).
-- [ ] **M0.4 Make the app open offline.** `main.dart` must not await the network before `runApp`. The router should read the profile from a cache instead of querying `profiles` on every navigation.
+- [x] **M0.4 Make the app open offline.** `main.dart` must not await the network before `runApp`. The router should read the profile from a cache instead of querying `profiles` on every navigation.
+  - Checked on the phone: the app opens offline and Home loads from the cache.
+  - [ ] Follow-up: offline, Practice says "No topics found" and Home's greeting falls back to "Soldier". Both should use a cache or an offline message.
 - [ ] **M0.5 Remove fake data:** the fake notifications, groups and Home numbers.
 - [ ] **M0.6 Search** queries `topics` and `knowledge_capsules` instead of a hardcoded list.
 - [ ] **M0.7 Sign out.**
