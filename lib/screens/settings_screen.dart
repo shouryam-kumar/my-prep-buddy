@@ -290,13 +290,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Scaffold(
       backgroundColor: c.bg,
       appBar: AppBar(
-        title: Text(
-          'Settings',
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: c.ink,
-                fontWeight: FontWeight.w800,
-                fontSize: 18,
-              ),
+        // Long-press opens the hidden design-system preview.
+        title: GestureDetector(
+          onLongPress: () => context.push('/dev/design'),
+          child: Text(
+            'Settings',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: c.ink,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 18,
+                ),
+          ),
         ),
         backgroundColor: Colors.transparent,
         elevation: 0,

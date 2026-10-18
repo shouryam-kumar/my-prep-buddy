@@ -21,6 +21,7 @@ import 'package:exam_prep_os/screens/active_practice_screen.dart';
 import 'package:exam_prep_os/screens/live_test_screen.dart';
 import 'package:exam_prep_os/screens/concept_deck_screen.dart';
 import 'package:exam_prep_os/screens/search_screen.dart';
+import 'package:exam_prep_os/screens/dev/design_preview_screen.dart';
 import 'package:exam_prep_os/screens/notifications_screen.dart';
 
 import 'package:exam_prep_os/screens/profile_setup_screen.dart';
@@ -105,6 +106,10 @@ final GoRouter appRouter = GoRouter(
     return null;
   },
   routes: [
+    GoRoute(
+      path: '/dev/design',
+      builder: (context, state) => const DesignPreviewScreen(),
+    ),
     GoRoute(
       path: '/search',
       builder: (context, state) => const SearchScreen(),

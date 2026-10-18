@@ -99,10 +99,10 @@ Branch: `feat/m1-design-system`. Screens keep reading colours through `context.p
   - Settings now has an Auto / Light / Dark control. Checked in both themes on the phone.
 - [x] **M1.2 Figtree** replaces Plus Jakarta Sans, with the type scale from the mockup.
   - [ ] Follow-up: `google_fonts` downloads Figtree on first launch and caches it. Bundle the font files so even a first launch offline uses Figtree.
-- [ ] **M1.3 Shared widgets** in `lib/widgets/medha/`:
+- [x] **M1.3 Shared widgets** in `lib/widgets/medha/` (import `medha.dart`; `ConfettiBurst` is the confetti):
   - `PressableButton`, `SoftCard`, `Pill`, `ProgressSegments`, `FeedbackSheet`, `StreakFlame`, `XpPill`, `Confetti`, `TrophyLand`
   - each respects reduced motion
-  - plus a hidden preview screen to check them
+  - plus a hidden preview screen to check them: long-press the Settings title, or go to `/dev/design`. Checked on the phone.
 - [ ] **M1.4 Hardcoded colours removed**, mainly in Profile, Auth, Home, Profile setup, Scaffold and Settings, so light and dark both work.
 - [ ] **M1.5 New tab bar:** Home · Explore · **Learn** (centre) · Tests · Profile.
   - Explore = topic browser + search.
