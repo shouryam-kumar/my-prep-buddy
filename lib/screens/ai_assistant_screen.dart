@@ -6,6 +6,7 @@ import 'package:exam_prep_os/widgets/content_cards.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:exam_prep_os/utils/ai_errors.dart';
 
 class AIAssistantScreen extends StatefulWidget {
   const AIAssistantScreen({super.key});
@@ -115,8 +116,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
       showDrill = _weakestTopic != null;
     } catch (e) {
       debugPrint('AI coach error: $e');
-      reply =
-          "I couldn't reach the coach right now. Check your connection and try again.";
+      reply = aiErrorMessage(e);
     }
 
     if (!mounted) return;

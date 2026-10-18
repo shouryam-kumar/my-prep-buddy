@@ -158,7 +158,7 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
       case 4:
         return 'Your progress';
       default:
-        return 'Prep';
+        return 'Medha';
     }
   }
 
@@ -240,7 +240,7 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
                           ),
                           const SizedBox(width: 11),
                           Text(
-                            'Prep',
+                            'Medha',
                             style: TextStyle(
                               color: c.ink,
                               fontSize: 21,
@@ -294,7 +294,7 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Text(
-                                        '${_profile?.streakCount ?? 12}-day streak',
+                                        '${_profile?.streakCount ?? 0}-day streak',
                                         style: TextStyle(
                                           color: c.accent,
                                           fontWeight: FontWeight.w800,
@@ -302,7 +302,7 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
                                         ),
                                       ),
                                       Text(
-                                        '+10 XP today',
+                                        '${_profile?.totalXp ?? 0} XP',
                                         style: TextStyle(
                                           color: c.ink2,
                                           fontSize: 12,
@@ -741,12 +741,20 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
               ),
             ),
             const SizedBox(height: 4),
-            Text(
-              label,
-              style: TextStyle(
-                color: isSelected ? accent : c.ink3,
-                fontSize: 11,
-                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+            // Shrink rather than wrap when the system font size is large.
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: isSelected ? accent : c.ink3,
+                    fontSize: 11,
+                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  ),
+                ),
               ),
             ),
           ],

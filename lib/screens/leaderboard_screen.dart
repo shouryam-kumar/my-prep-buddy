@@ -80,6 +80,10 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     return Scaffold(
       backgroundColor: c.bg,
       appBar: AppBar(
+        leading: IconButton(
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: c.ink, size: 20),
+          onPressed: () => context.pop(),
+        ),
         title: Text('Leaderboard', style: TextStyle(color: c.ink, fontWeight: FontWeight.bold, fontSize: 16)),
         backgroundColor: Colors.transparent,
         elevation: 0,

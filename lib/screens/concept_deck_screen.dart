@@ -13,8 +13,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class ConceptDeckScreen extends StatefulWidget {
   final Topic? topic;
   final String? deckTitle;
+  /// Open the deck at this card (e.g. from search) instead of saved progress.
+  final String? initialCapsuleId;
   
-  const ConceptDeckScreen({super.key, this.topic, this.deckTitle});
+  const ConceptDeckScreen({super.key, this.topic, this.deckTitle, this.initialCapsuleId});
 
   @override
   State<ConceptDeckScreen> createState() => _ConceptDeckScreenState();
@@ -121,6 +123,7 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
         if (mounted) {
           setState(() {
             final rawMapped = remoteData.map((row) => {
+              'id': row['id'],
               'title': row['title'] ?? 'Core Knowledge Block',
               'subtitle': row['subtitle'] ?? '',
               'formula': row['formula_text'] ?? '',
@@ -135,7 +138,12 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
             
             _deckCards = _buildDeckWithQuizzes(rawMapped, skipQuizzes: progress >= 0.8);
             
-            if (progress > 0 && progress < 1.0) {
+            final searchedIndex = widget.initialCapsuleId == null
+                ? -1
+                : _deckCards.indexWhere((card) => card['id'] == widget.initialCapsuleId && card['isQuiz'] != true);
+            if (searchedIndex >= 0) {
+              _currentIndex = searchedIndex;
+            } else if (progress > 0 && progress < 1.0) {
               _currentIndex = (progress * _deckCards.length).floor();
               if (_currentIndex >= _deckCards.length) {
                 _currentIndex = _deckCards.length - 1;

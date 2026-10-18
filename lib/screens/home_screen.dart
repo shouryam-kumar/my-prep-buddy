@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:exam_prep_os/models/profile.dart';
+import 'package:exam_prep_os/models/topic.dart';
 import 'package:provider/provider.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -13,6 +14,15 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  // Missions hold the topic as raw JSON (they are cached in SharedPreferences),
+  // but the practice route expects a Topic.
+  Topic? _missionTopic(Map<String, dynamic> mission) {
+    final raw = mission['topic'];
+    if (raw is Topic) return raw;
+    if (raw is Map) return Topic.fromJson(Map<String, dynamic>.from(raw));
+    return null;
+  }
+
   Profile? _profile;
   Map<String, dynamic>? _stats;
   List<Map<String, dynamic>> _missions = [];
@@ -54,7 +64,9 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
-    final userName = _profile?.fullName?.split(' ').first ?? 'Soldier';
+    final userName = _profile?.fullName?.split(' ').first;
+    final hour = DateTime.now().hour;
+    final greeting = hour < 5 ? 'Up late' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
     final streakDays = _stats?['streak'] ?? 0;
 
     return Scaffold(
@@ -69,7 +81,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Icon(Icons.school_rounded, color: c.accent, size: 24),
             const SizedBox(width: 8),
             Text(
-              'Prep',
+              'Medha',
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.w800,
                 fontSize: 20,
@@ -93,22 +105,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 icon: Icon(Icons.notifications_none_rounded, color: c.ink, size: 24),
                 onPressed: () => context.push('/notifications'),
               ),
-              Positioned(
-                top: 8,
-                right: 8,
-                child: Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: c.accent,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: Theme.of(context).scaffoldBackgroundColor,
-                      width: 1.5,
-                    ),
-                  ),
-                ),
-              ),
             ],
           ),
           const SizedBox(width: 6),
@@ -124,7 +120,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               alignment: Alignment.center,
               child: Text(
-                userName.isNotEmpty ? userName[0].toUpperCase() : 'U',
+                (userName?.isNotEmpty ?? false) ? userName![0].toUpperCase() : 'U',
                 style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w800,
@@ -152,12 +148,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Good morning',
+                      greeting,
                       style: TextStyle(color: c.ink3, fontSize: 14, fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Ready for today,\n$userName?',
+                      userName == null ? 'Ready for today?' : 'Ready for today,\n$userName?',
                       style: Theme.of(context).textTheme.displaySmall?.copyWith(
                         fontSize: 28,
                         fontWeight: FontWeight.w800,
@@ -167,7 +163,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'You\'re $streakDays days on your target study pace.',
+                      streakDays > 0
+                          ? 'You\'ve studied $streakDays ${streakDays == 1 ? 'day' : 'days'} in a row.'
+                          : 'Start a streak with one short session today.',
                       style: TextStyle(color: c.ink2, fontSize: 14, fontWeight: FontWeight.w500),
                     ),
                   ],
@@ -211,18 +209,6 @@ class _HomeScreenState extends State<HomeScreen> {
                                   Text(
                                     '$streakDays-day streak',
                                     style: TextStyle(color: c.ink, fontWeight: FontWeight.w800, fontSize: 16),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: c.accent,
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: const Text(
-                                      '+10 XP today',
-                                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 9),
-                                    ),
                                   ),
                                 ],
                               ),
@@ -339,7 +325,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  _missions.isNotEmpty ? _missions[0]['title'] as String : 'Percentages & Ratios',
+                                  _missions.isNotEmpty ? _missions[0]['title'] as String : 'Pick a topic to start',
                                   style: TextStyle(
                                     color: c.ink,
                                     fontSize: 16,
@@ -363,8 +349,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         height: 48,
                         child: FilledButton(
                           onPressed: () {
-                            if (_missions.isNotEmpty && _missions[0]['topic'] != null) {
-                              context.push('/practice/active', extra: _missions[0]['topic']);
+                            final topic = _missions.isNotEmpty ? _missionTopic(_missions[0]) : null;
+                            if (topic != null) {
+                              context.push('/practice/active', extra: topic);
                             } else {
                               context.push('/practice');
                             }
@@ -381,51 +368,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ],
                   ),
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // Pick Up Where You Left Off Decks
-              _buildSectionHeader(
-                context, 
-                "Pick up where you left off",
-                actionText: "See all",
-                onAction: () => context.push('/practice'),
-              ),
-              SizedBox(
-                height: 154,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: Gap.pad),
-                  children: [
-                    _buildDeckCard(
-                      context, 
-                      'Percentages', 
-                      '18 of 40 cards mastered', 
-                      0.45, 
-                      'Quant', 
-                      kDeckQuant, 
-                      Icons.menu_book_rounded,
-                    ),
-                    _buildDeckCard(
-                      context, 
-                      'Coding–Decoding', 
-                      '9 of 30 cards mastered', 
-                      0.30, 
-                      'Reasoning', 
-                      kDeckReasoning, 
-                      Icons.grid_3x3_rounded,
-                    ),
-                    _buildDeckCard(
-                      context, 
-                      'Vocabulary', 
-                      '52 of 120 cards mastered', 
-                      0.43, 
-                      'English', 
-                      kDeckEnglish, 
-                      Icons.bookmark_added_rounded,
-                    ),
-                  ],
                 ),
               ),
               const SizedBox(height: 24),
@@ -452,15 +394,16 @@ class _HomeScreenState extends State<HomeScreen> {
                     separatorBuilder: (context, index) => Divider(height: 1, color: c.line),
                     itemBuilder: (context, index) {
                       final mission = _missions[index];
-                      final isCompleted = index == 0; // Simulate first task completed to match prototype
+                      const isCompleted = false; // Missions have no completion tracking yet
                       return _buildTaskRow(
                         context,
                         mission['title'] as String,
                         mission['subtitle'] as String,
                         isCompleted,
                         onTap: () {
-                          if (mission['topic'] != null) {
-                            context.push('/practice/active', extra: mission['topic']);
+                          final topic = _missionTopic(mission);
+                          if (topic != null) {
+                            context.push('/practice/active', extra: topic);
                           } else if (mission['title'] == 'Diagnostic Assessment') {
                             context.push('/diagnostic-test');
                           }
@@ -471,88 +414,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-
-              // From the Community Teaser Post
-              _buildSectionHeader(
-                context, 
-                "From the community",
-                actionText: "Open",
-                onAction: () => context.push('/forum'),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Gap.pad),
-                child: GestureDetector(
-                  onTap: () => context.push('/forum'),
-                  child: Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: prepCard(context, radius: R.card),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 14,
-                              backgroundColor: c.accent,
-                              child: const Text('A', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  RichText(
-                                    text: TextSpan(
-                                      text: 'Aditya R. ',
-                                      style: TextStyle(color: c.ink, fontWeight: FontWeight.w800, fontSize: 13.5),
-                                      children: [
-                                        TextSpan(
-                                          text: '· Lvl 5',
-                                          style: TextStyle(color: c.accent, fontWeight: FontWeight.w800),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  Text(
-                                    'asked 2h ago · Quant',
-                                    style: TextStyle(color: c.ink3, fontSize: 11, fontWeight: FontWeight.w500),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'Best strategy for Quant in the final 30 days before CGL?',
-                          style: TextStyle(
-                            color: c.ink,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.1,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Icon(Icons.arrow_upward, size: 14, color: c.ink3),
-                            const SizedBox(width: 3),
-                            Text('24', style: TextStyle(color: c.ink3, fontSize: 12, fontWeight: FontWeight.bold)),
-                            const SizedBox(width: 14),
-                            Text('18 replies', style: TextStyle(color: c.ink3, fontSize: 12, fontWeight: FontWeight.bold)),
-                            const Spacer(),
-                            Text(
-                              'Join in →',
-                              style: TextStyle(color: c.accent, fontSize: 12.5, fontWeight: FontWeight.w800),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 28),
 
               // Consult Coach Button
               Padding(
@@ -609,94 +470,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildDeckCard(
-    BuildContext context, 
-    String title, 
-    String meta, 
-    double progress, 
-    String tag, 
-    List<Color> gradient, 
-    IconData icon,
-  ) {
-    final c = context.prep;
-    return GestureDetector(
-      onTap: () => context.push('/practice/concepts', extra: title),
-      child: Container(
-        width: 190,
-        margin: const EdgeInsets.only(right: 12),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(R.card),
-          gradient: LinearGradient(
-            colors: gradient,
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          boxShadow: Theme.of(context).brightness == Brightness.dark ? kCardShadowDark : kCardShadowLight,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Top tag + icon
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Icon(icon, color: Colors.white.withOpacity(0.85), size: 18),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.2),
-                    borderRadius: BorderRadius.circular(R.pill),
-                  ),
-                  child: Text(
-                    tag,
-                    style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800),
-                  ),
-                ),
-              ],
-            ),
-            const Spacer(),
-            // Title + progress text + progress bar
-            Text(
-              title,
-              style: const TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w800, letterSpacing: -0.2),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              meta,
-              style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 11, fontWeight: FontWeight.w500),
-            ),
-            const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: progress,
-                backgroundColor: Colors.white.withOpacity(0.2),
-                valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
-                minHeight: 5,
-              ),
-            ),
-            const SizedBox(height: 8),
-            // "Continue" label
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                Text(
-                  'Continue',
-                  style: TextStyle(color: Colors.white.withOpacity(0.9), fontSize: 11, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(width: 2),
-                Icon(Icons.arrow_forward, size: 12, color: Colors.white.withOpacity(0.9)),
-              ],
-            ),
-          ],
-        ),
       ),
     );
   }

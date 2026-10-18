@@ -37,6 +37,7 @@ import 'package:exam_prep_os/models/topic.dart';
 import 'package:exam_prep_os/models/question.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:exam_prep_os/screens/sandbox/mock_profile_screen.dart';
 import 'package:exam_prep_os/screens/sandbox/mock_forum_screen.dart';
@@ -50,6 +51,29 @@ final GlobalKey<NavigatorState> _forumNavigatorKey = GlobalKey<NavigatorState>(d
 final GlobalKey<NavigatorState> _practiceNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'practice');
 final GlobalKey<NavigatorState> _testsNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'tests');
 final GlobalKey<NavigatorState> _analyticsNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'analytics');
+
+/// Whether the user finished onboarding: true/false, or null when it can't be
+/// checked. A completed onboarding is remembered on the device, so the router
+/// doesn't hit the network on every navigation and the app opens offline.
+Future<bool?> _onboardingCompleted(String userId) async {
+  final key = 'onboarding_completed_$userId';
+  final prefs = await SharedPreferences.getInstance();
+  if (prefs.getBool(key) == true) return true;
+  try {
+    final response = await Supabase.instance.client
+        .from('profiles')
+        .select('onboarding_completed')
+        .eq('id', userId)
+        .maybeSingle()
+        .timeout(const Duration(seconds: 5));
+    final done = response != null && response['onboarding_completed'] == true;
+    if (done) await prefs.setBool(key, true);
+    return done;
+  } catch (e) {
+    debugPrint('Router: could not check onboarding status: $e');
+    return null;
+  }
+}
 
 final GoRouter appRouter = GoRouter(
   navigatorKey: _rootNavigatorKey,
@@ -69,38 +93,13 @@ final GoRouter appRouter = GoRouter(
           state.matchedLocation == '/onboarding';
 
       if (!isOnboardingScreen && state.matchedLocation != '/auth') {
-        try {
-          final response = await Supabase.instance.client
-              .from('profiles')
-              .select('onboarding_completed')
-              .eq('id', session.user.id)
-              .maybeSingle();
-
-          if (response == null || response['onboarding_completed'] != true) {
-            return '/profile-setup';
-          }
-        } catch (e, stack) {
-          debugPrint('ERROR in router onboarding redirect: $e\n$stack');
-          // In case of network error, do not force them to onboarding. Allow them to stay on the current page.
-          return null;
-        }
+        // Unknown (offline or slow network): let them stay where they are.
+        final done = await _onboardingCompleted(session.user.id);
+        if (done == false) return '/profile-setup';
       } else if (isLoggingIn) {
-        try {
-          final response = await Supabase.instance.client
-              .from('profiles')
-              .select('onboarding_completed')
-              .eq('id', session.user.id)
-              .maybeSingle();
-
-          if (response == null || response['onboarding_completed'] != true) {
-            return '/profile-setup';
-          }
-        } catch (e, stack) {
-          debugPrint('ERROR in router loggingIn redirect: $e\n$stack');
-          // In case of network/offline startup error, assume they are done and send to home so offline mode / caching works.
-          return '/home';
-        }
-        return '/home';
+        // Unknown on startup: assume a returning user so cached data works offline.
+        final done = await _onboardingCompleted(session.user.id);
+        return done == false ? '/profile-setup' : '/home';
       }
     }
     return null;
@@ -248,8 +247,11 @@ final GoRouter appRouter = GoRouter(
                   builder: (context, state) {
                     if (state.extra is Map<String, dynamic>) {
                       final map = state.extra as Map<String, dynamic>;
+                      final rawTopic = map['topic'];
                       return ActivePracticeScreen(
-                        topic: map['topic'] as Topic,
+                        topic: rawTopic is Topic
+                            ? rawTopic
+                            : Topic.fromJson(Map<String, dynamic>.from((rawTopic ?? map) as Map)),
                         preloadedQuestions: map['questions'] as List<Question>?,
                       );
                     }
@@ -279,6 +281,12 @@ final GoRouter appRouter = GoRouter(
                   builder: (context, state) {
                     if (state.extra is Topic) {
                       return ConceptDeckScreen(topic: state.extra as Topic);
+                    } else if (state.extra is Map<String, dynamic>) {
+                      final map = state.extra as Map<String, dynamic>;
+                      return ConceptDeckScreen(
+                        topic: map['topic'] as Topic,
+                        initialCapsuleId: map['capsuleId'] as String?,
+                      );
                     } else if (state.extra is String) {
                       return ConceptDeckScreen(deckTitle: state.extra as String);
                     }

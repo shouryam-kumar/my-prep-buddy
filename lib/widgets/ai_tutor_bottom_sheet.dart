@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/models/question.dart';
+import 'package:exam_prep_os/utils/ai_errors.dart';
 
 class AITutorBottomSheet extends StatefulWidget {
   final Question question;
@@ -86,7 +87,7 @@ class _AITutorBottomSheetState extends State<AITutorBottomSheet> {
       if (mounted) {
         setState(() {
           _messages.add(_TutorMessage(
-            text: "My connection timed out. Please try asking again! (Error: $e)",
+            text: aiErrorMessage(e),
             isUser: false,
           ));
           _isLoading = false;
@@ -164,7 +165,7 @@ class _AITutorBottomSheetState extends State<AITutorBottomSheet> {
       if (mounted) {
         setState(() {
           _messages.add(_TutorMessage(
-            text: "Failed to generate similar question: $e",
+            text: "Couldn't make a similar question. ${aiErrorMessage(e)}",
             isUser: false,
           ));
           _isLoading = false;

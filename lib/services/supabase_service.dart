@@ -228,7 +228,9 @@ class SupabaseService {
   }
 
   /// Fetch questions for a topic
-  Future<List<Question>> getQuestions(String topicId) async {
+  /// Active questions for a topic. Returns an empty list on failure unless
+  /// [throwOnError] is set, so callers can tell "offline" from "no questions".
+  Future<List<Question>> getQuestions(String topicId, {bool throwOnError = false}) async {
     try {
       final response = await _client
           .from('questions')
@@ -238,6 +240,7 @@ class SupabaseService {
       
       return (response as List).map((json) => Question.fromJson(json)).toList();
     } catch (_) {
+      if (throwOnError) rethrow;
       return [];
     }
   }
@@ -981,7 +984,10 @@ class SupabaseService {
         final date = now.add(Duration(days: i));
         final dateStr = DateFormat('yyyy-MM-dd').format(date);
         int allocatedMins = 0;
-        int executionOrder = 0;
+        // execution_order means the task type everywhere else (1 = theory,
+        // 2 = practice): finishing a deck or a practice session completes the
+        // matching task. So each topic appears at most once per type per day.
+        final plannedToday = <String>{};
 
         // A. MANDATORY REVISION TAX (Non-negotiable up to 40% of time)
         final revisionLimit = (dailyLimitMins * 0.4).toInt();
@@ -998,12 +1004,13 @@ class SupabaseService {
               'scheduled_date': dateStr,
               'status': 'pending',
               'priority': 5,
-              'execution_order': executionOrder++,
+              'execution_order': 2,
               'estimated_time_minutes': taskTime,
               'generated_by': 'robust_v2_srs',
               'ai_reason': 'Title: Mandatory Revision: ${topic['name']} | Description: Critical retention cycle to prevent memory decay.',
             });
             allocatedMins += taskTime;
+            plannedToday.add(topicId);
           }
         }
 
@@ -1012,6 +1019,7 @@ class SupabaseService {
           if (allocatedMins >= dailyLimitMins) break;
 
           final topicId = topic['id'] as String;
+          if (plannedToday.contains(topicId)) continue;
           final topicName = topic['name'] as String;
           final accuracy = topic['accuracy'] as double;
           
@@ -1031,7 +1039,7 @@ class SupabaseService {
               'scheduled_date': dateStr,
               'status': 'pending',
               'priority': 3,
-              'execution_order': executionOrder++,
+              'execution_order': 1,
               'estimated_time_minutes': theoryTime,
               'generated_by': 'robust_v2_velocity',
               'ai_reason': 'Title: $level Theory: $topicName | Description: Calibrated for $strategyPriority at current velocity.',
@@ -1047,7 +1055,7 @@ class SupabaseService {
               'scheduled_date': dateStr,
               'status': 'pending',
               'priority': 3,
-              'execution_order': executionOrder++,
+              'execution_order': 2,
               'estimated_time_minutes': practiceTime,
               'generated_by': 'robust_v2_velocity',
               'ai_reason': 'Title: $level Practice: $topicName | Description: Precision drill target: ${(requiredVelocity * 100).toInt()}% mastery increase.',
@@ -1398,6 +1406,40 @@ class SupabaseService {
     }
   }
 
+  /// Searches topic names and card titles/terms. Throws on network errors so
+  /// the search screen can say it's offline instead of "no results".
+  Future<({List<Topic> topics, List<Map<String, dynamic>> cards})> searchContent(String query) async {
+    // Characters that would break the PostgREST filter syntax or act as wildcards.
+    final q = query.replaceAll(RegExp(r'[,()%_*\\]'), ' ').trim();
+    if (q.length < 2) return (topics: <Topic>[], cards: <Map<String, dynamic>>[]);
+
+    final results = await Future.wait([
+      _client.from('topics').select().ilike('name', '%$q%').eq('is_active', true).limit(12),
+      _client
+          .from('knowledge_capsules')
+          .select('id, title, glossary_term, topic_id, topics(id, name, parent_id, subject)')
+          .or('title.ilike.%$q%,glossary_term.ilike.%$q%')
+          .limit(25),
+    ]);
+
+    final matchedTopics = (results[0] as List).map((json) => Topic.fromJson(json)).toList();
+    // Only leaf topics open a deck or a practice session directly.
+    var leafTopics = <Topic>[];
+    if (matchedTopics.isNotEmpty) {
+      final children = await _client
+          .from('topics')
+          .select('parent_id')
+          .inFilter('parent_id', matchedTopics.map((t) => t.id).toList());
+      final parents = (children as List).map((c) => c['parent_id'] as String).toSet();
+      leafTopics = matchedTopics.where((t) => !parents.contains(t.id)).toList();
+    }
+
+    final cards = List<Map<String, dynamic>>.from(results[1] as List)
+        .where((row) => row['topics'] != null)
+        .toList();
+    return (topics: leafTopics, cards: cards);
+  }
+
   /// Fetch performance for a list of topic IDs
   Future<Map<String, double>> getPerformanceForTopics(List<String> topicIds) async {
     final userId = effectiveUserId;
@@ -1688,6 +1730,7 @@ class SupabaseService {
       final fallbackRes = await _client
           .from('questions')
           .select('*, topics!inner(subject)')
+          .eq('is_active', true)
           .limit(12);
       
       return (fallbackRes as List).map((json) => Question.fromJson(json)).toList();

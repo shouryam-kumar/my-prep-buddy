@@ -398,7 +398,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         ),
                         const SizedBox(width: 12),
                         Text(
-                          'PREP BUDDY',
+                          'MEDHA',
                           style: TextStyle(
                             color: c.ink,
                             fontSize: 18,
@@ -603,7 +603,7 @@ class _AuthScreenState extends State<AuthScreen> {
               ),
               const SizedBox(width: 11),
               Text(
-                'Prep',
+                'Medha',
                 style: TextStyle(
                   color: c.ink,
                   fontSize: 21,

@@ -59,21 +59,34 @@ A content check gets built along the way: a script that flags any lesson its aut
 
 Each milestone ships on its own and leaves the app in a working state.
 
-### M0 · Make the current app honest and stable (≈1 week)
+### M0 · Make the current app honest and stable (≈1 week) — ✅ done 19 Oct 2026
 Fix the audit blockers first, because every new screen sits on top of this code. Branch: `feat/m0-stabilise`.
 
-- [ ] **M0.1 Fix the crash** on Home "Start warm-up" and the daily goals. `getDailyMissions` puts the raw topic map where the router expects a `Topic` (`supabase_service.dart` ~748, `app_router.dart` ~249–252).
-- [ ] **M0.2 Remove the `MockQuestions` fallback** (`lib/data/mock_questions.dart`). Show an empty state instead.
-- [ ] **M0.3 Move Quant's questions onto leaf topics** (a reviewed data migration).
-- [ ] **M0.4 Make the app open offline.** `main.dart` must not await the network before `runApp`. The router should read the profile from a cache instead of querying `profiles` on every navigation.
-- [ ] **M0.5 Remove fake data:** the fake notifications, groups and Home numbers.
-- [ ] **M0.6 Search** queries `topics` and `knowledge_capsules` instead of a hardcoded list.
-- [ ] **M0.7 Sign out.**
-- [ ] **M0.8 Android back button** in Practice.
-- [ ] **M0.9 Planner** `execution_order` constraint.
-- [ ] **M0.10 AI coach** 502 error message.
-- [ ] **M0.11 App name and splash screen.**
-- [ ] **M0.12 Check on the phone** (offline, 1.3× font, dark mode), then open a pull request.
+- [x] **M0.1 Fix the crash** on Home "Start warm-up" and the daily goals. `getDailyMissions` puts the raw topic map where the router expects a `Topic` (`supabase_service.dart` ~748, `app_router.dart` ~249–252).
+- [x] **M0.2 Remove the `MockQuestions` fallback** (`lib/data/mock_questions.dart`). Show an empty state instead.
+- [x] **M0.3 Move Quant's questions onto leaf topics** (a reviewed data migration). It turned out bigger than planned:
+  - 1,548 real past-year questions were sitting on the Quant and GA & GS root topics, where practice never reached them. They were classified by reading each one and moved to leaf topics. Reasoning and English questions found among them went to those sections. Per-question list: `docs/data/question_refile_2026-10-19.csv`.
+  - New topics: 14 for Quant (16 practice topics in total). Under GA & GS: General Science (Physics, Chemistry, Biology, Computers & Technology) and Static GK (Art & Culture, Sports, Awards & Books, Schemes & Current Affairs).
+  - **All 1,490 GA & GS leaf questions were placeholders** (options literally "Option A–D"). They are deactivated, not deleted. Mock tests and the diagnostic now skip inactive questions.
+  - Migrations: `20261018195121_refile_misplaced_questions_and_hide_placeholders.sql`, `20261018195200_mock_tests_skip_inactive_questions.sql`. Verified by fingerprint: all 1,548 moves are exact, there are 0 active placeholders, and mocks contain 0 placeholders.
+- [x] **M0.4 Make the app open offline.** `main.dart` must not await the network before `runApp`. The router should read the profile from a cache instead of querying `profiles` on every navigation.
+  - Checked on the phone: the app opens offline and Home loads from the cache.
+  - [ ] Follow-up: offline, Practice says "No topics found" and Home's greeting falls back to "Soldier". Both should use a cache or an offline message.
+- [x] **M0.5 Remove fake data:** the fake notifications, groups and Home numbers.
+- [x] **M0.6 Search** queries `topics` and `knowledge_capsules` instead of a hardcoded list. A card result opens its deck at that card. The fake "trending" chips are now suggestions that match real cards.
+- [x] **M0.7 Sign out.** A Settings button with a confirmation. Checked on the phone up to the dialog (cancelled).
+- [x] **M0.8 Android back button** in Practice. Back now goes up one level (checked on the phone: Arithmetic → Quant → Practice), and the leaderboard's back arrow works.
+  - [ ] Follow-up: tapping the Practice tab again should jump back to its top level.
+- [x] **M0.9 Planner** `execution_order` constraint. The generator used it as a 0-based counter, but everywhere else it means 1 = theory and 2 = practice. It now writes 1/2, so finishing a deck or a practice session also completes the generated task. Not generated on the phone, to avoid writing plans into the real account.
+- [x] **M0.10 AI coach** 502 error message. The coach and the tutor sheet now say the coach is unavailable on server errors, and only mention the connection when the network actually failed. Checked on the phone.
+  - [ ] **Owner action:** the 502s come from OpenAI returning `insufficient_quota` / `credit_balance_exhausted` (edge-function log, 18 Oct). Add credits to the OpenAI account, or switch the `ai-tutor` function to another provider, to bring the coach back.
+- [x] **M0.11 App name and splash screen.** The app is called "Medha" everywhere (launcher label, iOS and web names, sign-in, setup, onboarding, app bar), replacing exam_prep_os / Prep / PREP BUDDY / PrepBuddy. A stand-in E5 icon (white "m" with a warm dot on indigo) is used for the launcher (legacy and adaptive) and the splash (`flutter_native_splash` regenerated, Android 12+ included). Checked on the phone.
+  - [ ] Replace the stand-in icon with a final designed one. Swap `assets/images/splash_logo*.png` and the mipmaps, then run `dart run flutter_native_splash:create`.
+  - [ ] Ask for notification permission after the first finished lesson, not on first launch (audit).
+- [x] **M0.12 Check on the phone** (offline, 1.3× font, dark mode), then open a pull request.
+  - Offline: checked in M0.4. At 1.3× font, content reflows. Tab labels wrapped ("Commun-ity"), so they now shrink to fit on one line. The app runs in its dark theme; light mode is redone in M1 with the E5 tokens.
+  - `flutter analyze`: 0 errors. `test/widget_test.dart` is Flutter's stock counter test and has failed since the initial commit (the app has no counter). Replace it with real tests in M2 (LessonEngine, streak rules).
+  - Not exercised on the phone, to avoid writing into the real account: generating a 7-day plan (M0.9) and actually signing out (M0.7).
 
 ### M1 · Design system (≈1 week)
 - Replace `lib/theme/app_theme.dart` and `design_system.dart` with **E5 tokens** as a `ThemeExtension`:
@@ -127,6 +140,11 @@ Fix the audit blockers first, because every new screen sits on top of this code.
 - Profile: the streak freeze card, badges, and Saved / Mistakes / Mastered tabs.
 
 ### M5 · Polish and v2 content (ongoing)
+- [ ] **Rewrite the 1,490 deactivated GA & GS questions:** write real options, check the answers against the cards and explanations, then re-activate them. Until then most GA & GS topics have 0–4 questions.
+- [ ] Logical Reasoning has 582 questions on its root topic. Build a reasoning topic tree and file them, as was done for Quant.
+- [ ] 8 garbled or unclassifiable questions remain on the Quant and GA & GS roots. Fix or delete them.
+- [ ] Home "Today's focus" and goals can pick topics with no questions. Prefer topics with questions (M2 replaces this anyway).
+- [ ] Leaderboard shows test accounts ("Dev User", "Prep Soldier"), and its back arrow didn't respond in testing.
 - Authoring for **Put in order** and **Tap the map** (a small admin script and hotspot JSON per image).
 - Quant, Reasoning and English broken into topics, so they can join the Learn path.
 - Sounds, haptics, and onboarding that drops the student into a first lesson within 60 seconds.
