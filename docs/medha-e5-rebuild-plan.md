@@ -59,7 +59,7 @@ A content check gets built along the way: a script that flags any lesson its aut
 
 Each milestone ships on its own and leaves the app in a working state.
 
-### M0 · Make the current app honest and stable (≈1 week)
+### M0 · Make the current app honest and stable (≈1 week) — ✅ done 19 Oct 2026
 Fix the audit blockers first, because every new screen sits on top of this code. Branch: `feat/m0-stabilise`.
 
 - [x] **M0.1 Fix the crash** on Home "Start warm-up" and the daily goals. `getDailyMissions` puts the raw topic map where the router expects a `Topic` (`supabase_service.dart` ~748, `app_router.dart` ~249–252).
@@ -83,7 +83,10 @@ Fix the audit blockers first, because every new screen sits on top of this code.
 - [x] **M0.11 App name and splash screen.** The app is called "Medha" everywhere (launcher label, iOS and web names, sign-in, setup, onboarding, app bar), replacing exam_prep_os / Prep / PREP BUDDY / PrepBuddy. A stand-in E5 icon (white "m" with a warm dot on indigo) is used for the launcher (legacy and adaptive) and the splash (`flutter_native_splash` regenerated, Android 12+ included). Checked on the phone.
   - [ ] Replace the stand-in icon with a final designed one. Swap `assets/images/splash_logo*.png` and the mipmaps, then run `dart run flutter_native_splash:create`.
   - [ ] Ask for notification permission after the first finished lesson, not on first launch (audit).
-- [ ] **M0.12 Check on the phone** (offline, 1.3× font, dark mode), then open a pull request.
+- [x] **M0.12 Check on the phone** (offline, 1.3× font, dark mode), then open a pull request.
+  - Offline: checked in M0.4. At 1.3× font, content reflows. Tab labels wrapped ("Commun-ity"), so they now shrink to fit on one line. The app runs in its dark theme; light mode is redone in M1 with the E5 tokens.
+  - `flutter analyze`: 0 errors. `test/widget_test.dart` is Flutter's stock counter test and has failed since the initial commit (the app has no counter). Replace it with real tests in M2 (LessonEngine, streak rules).
+  - Not exercised on the phone, to avoid writing into the real account: generating a 7-day plan (M0.9) and actually signing out (M0.7).
 
 ### M1 · Design system (≈1 week)
 - Replace `lib/theme/app_theme.dart` and `design_system.dart` with **E5 tokens** as a `ThemeExtension`:
