@@ -223,40 +223,28 @@ class _ForumScreenState extends State<ForumScreen> with SingleTickerProviderStat
   Widget _buildFeedPanel() {
     final c = context.prep;
 
-    final List<Map<String, dynamic>> finalPosts = _posts.isNotEmpty
-        ? _posts
-        : [
-            {
-              'id': 'p1',
-              'tag': 'General',
-              'title': 'Testing',
-              'content': 'Testing the new forum feature 👀',
-              'upvote_count': 0,
-              'comment_count': 0,
-              'created_at': DateTime.now().toIso8601String(),
-              'profiles': {'full_name': 'Shouryam Kumar', 'total_xp': 80}
-            },
-            {
-              'id': 'p2',
-              'tag': 'General',
-              'title': 'Hey there!',
-              'content': 'Hey everyone! I\'m new here and preparing for SSC CGL 2026. Any tips on building a daily routine?',
-              'upvote_count': 7,
-              'comment_count': 3,
-              'created_at': DateTime.now().subtract(const Duration(hours: 4)).toIso8601String(),
-              'profiles': {'full_name': 'Shouryam Kumar', 'total_xp': 80}
-            },
-            {
-              'id': 'p3',
-              'tag': 'Quant',
-              'title': 'My 3-step trick for Time & Work',
-              'content': 'Convert everything to "units of work per day" first — it makes the rest trivial. Sharing a worked example inside.',
-              'upvote_count': 142,
-              'comment_count': 36,
-              'created_at': DateTime.now().subtract(const Duration(days: 1)).toIso8601String(),
-              'profiles': {'full_name': 'Priya Nair', 'total_xp': 450}
-            }
-          ];
+    // Real posts only; an empty feed says so instead of showing samples.
+    final List<Map<String, dynamic>> finalPosts = _posts;
+    if (finalPosts.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: _loadPosts,
+        color: c.accent,
+        child: ListView(
+          padding: const EdgeInsets.all(Gap.pad),
+          children: [
+            const SizedBox(height: 48),
+            Icon(Icons.forum_outlined, size: 44, color: c.ink3),
+            const SizedBox(height: 12),
+            Text('No posts to show',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: c.ink, fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            Text('Pull down to refresh, or start the conversation with the + button.',
+                textAlign: TextAlign.center, style: TextStyle(color: c.ink2, fontSize: 14)),
+          ],
+        ),
+      );
+    }
 
     return RefreshIndicator(
       onRefresh: _loadPosts,
