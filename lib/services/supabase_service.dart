@@ -984,7 +984,10 @@ class SupabaseService {
         final date = now.add(Duration(days: i));
         final dateStr = DateFormat('yyyy-MM-dd').format(date);
         int allocatedMins = 0;
-        int executionOrder = 0;
+        // execution_order means the task type everywhere else (1 = theory,
+        // 2 = practice): finishing a deck or a practice session completes the
+        // matching task. So each topic appears at most once per type per day.
+        final plannedToday = <String>{};
 
         // A. MANDATORY REVISION TAX (Non-negotiable up to 40% of time)
         final revisionLimit = (dailyLimitMins * 0.4).toInt();
@@ -1001,12 +1004,13 @@ class SupabaseService {
               'scheduled_date': dateStr,
               'status': 'pending',
               'priority': 5,
-              'execution_order': executionOrder++,
+              'execution_order': 2,
               'estimated_time_minutes': taskTime,
               'generated_by': 'robust_v2_srs',
               'ai_reason': 'Title: Mandatory Revision: ${topic['name']} | Description: Critical retention cycle to prevent memory decay.',
             });
             allocatedMins += taskTime;
+            plannedToday.add(topicId);
           }
         }
 
@@ -1015,6 +1019,7 @@ class SupabaseService {
           if (allocatedMins >= dailyLimitMins) break;
 
           final topicId = topic['id'] as String;
+          if (plannedToday.contains(topicId)) continue;
           final topicName = topic['name'] as String;
           final accuracy = topic['accuracy'] as double;
           
@@ -1034,7 +1039,7 @@ class SupabaseService {
               'scheduled_date': dateStr,
               'status': 'pending',
               'priority': 3,
-              'execution_order': executionOrder++,
+              'execution_order': 1,
               'estimated_time_minutes': theoryTime,
               'generated_by': 'robust_v2_velocity',
               'ai_reason': 'Title: $level Theory: $topicName | Description: Calibrated for $strategyPriority at current velocity.',
@@ -1050,7 +1055,7 @@ class SupabaseService {
               'scheduled_date': dateStr,
               'status': 'pending',
               'priority': 3,
-              'execution_order': executionOrder++,
+              'execution_order': 2,
               'estimated_time_minutes': practiceTime,
               'generated_by': 'robust_v2_velocity',
               'ai_reason': 'Title: $level Practice: $topicName | Description: Precision drill target: ${(requiredVelocity * 100).toInt()}% mastery increase.',
