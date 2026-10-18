@@ -91,11 +91,12 @@ Fix the audit blockers first, because every new screen sits on top of this code.
 ### M1 · Design system (≈1 week)
 Branch: `feat/m1-design-system`. Screens keep reading colours through `context.prep`, so swapping in the E5 values re-themes the whole app at once.
 
-- [ ] **M1.1 E5 colour tokens.**
+- [x] **M1.1 E5 colour tokens.**
   - `PrepColors` light and dark carry the E5 values: indigo brand, lilac-grey canvas.
   - New tokens: `bad`, `flame`, `xp`, `ice`, and subject colours.
   - The brand colour is fixed: the accent picker is removed from Settings.
   - Theme follows the system by default.
+  - Settings now has an Auto / Light / Dark control. Checked in both themes on the phone.
 - [ ] **M1.2 Figtree** replaces Plus Jakarta Sans, with the type scale from the mockup.
 - [ ] **M1.3 Shared widgets** in `lib/widgets/medha/`:
   - `PressableButton`, `SoftCard`, `Pill`, `ProgressSegments`, `FeedbackSheet`, `StreakFlame`, `XpPill`, `Confetti`, `TrophyLand`

@@ -56,8 +56,8 @@ class ExamPrepApp extends StatelessWidget {
     return MaterialApp.router(
       title: 'Medha',
       debugShowCheckedModeBanner: false,
-      theme: buildPrepTheme(brightness: Brightness.light, accent: themeController.accent),
-      darkTheme: buildPrepTheme(brightness: Brightness.dark, accent: themeController.accent),
+      theme: buildPrepTheme(brightness: Brightness.light),
+      darkTheme: buildPrepTheme(brightness: Brightness.dark),
       themeMode: themeController.themeMode,
       routerConfig: appRouter,
     );

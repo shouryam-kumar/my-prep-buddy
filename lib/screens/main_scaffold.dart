@@ -450,13 +450,6 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
                               ),
                             ),
                             const SizedBox(width: 16),
-                            // Accent Picker
-                            Consumer<ThemeController>(
-                              builder: (context, controller, child) {
-                                return _buildAccentPicker(controller);
-                              },
-                            ),
-                            const SizedBox(width: 16),
                             // Theme Toggle
                             Consumer<ThemeController>(
                               builder: (context, controller, child) {
@@ -676,46 +669,6 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildAccentPicker(ThemeController controller) {
-    final List<Color> accents = [
-      const Color(0xFFF97316),
-      const Color(0xFF4F46E5),
-      const Color(0xFF14B8A6),
-      const Color(0xFF7C3AED),
-    ];
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: accents.map((color) {
-        final isSelected = controller.accent.value == color.value;
-        return GestureDetector(
-          onTap: () => controller.setAccent(color),
-          child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 4),
-            width: 18,
-            height: 18,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: color,
-              border: isSelected
-                  ? Border.all(color: Colors.white, width: 2)
-                  : Border.all(color: Colors.transparent, width: 2),
-              boxShadow: isSelected
-                  ? [
-                      BoxShadow(
-                        color: color.withValues(alpha: 0.4),
-                        blurRadius: 6,
-                        spreadRadius: 1,
-                      )
-                    ]
-                  : null,
-            ),
-          ),
-        );
-      }).toList(),
     );
   }
 
