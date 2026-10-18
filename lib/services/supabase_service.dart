@@ -1622,14 +1622,29 @@ class SupabaseService {
   /// Log a generic user activity event
   Future<void> logActivity(String type, {Map<String, dynamic>? metadata}) async {
     try {
+      // The app-open bonus is once a day: check before logging this open,
+      // otherwise every launch would award it again.
+      var firstOpenToday = false;
+      if (type == 'app_open') {
+        final now = DateTime.now();
+        final startOfDay = DateTime(now.year, now.month, now.day).toUtc().toIso8601String();
+        final earlier = await _client
+            .from('user_activity')
+            .select('id')
+            .eq('user_id', effectiveUserId)
+            .eq('activity_type', 'app_open')
+            .gte('created_at', startOfDay)
+            .limit(1);
+        firstOpenToday = (earlier as List).isEmpty;
+      }
+
       await _client.from('user_activity').insert({
         'user_id': effectiveUserId,
         'activity_type': type,
         'metadata': metadata ?? {},
       });
 
-      // Award small XP for daily app open (Hook)
-      if (type == 'app_open') {
+      if (firstOpenToday) {
         await awardXP(5);
       }
     } catch (e) {
