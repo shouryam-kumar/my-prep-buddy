@@ -89,27 +89,25 @@ Fix the audit blockers first, because every new screen sits on top of this code.
   - Not exercised on the phone, to avoid writing into the real account: generating a 7-day plan (M0.9) and actually signing out (M0.7).
 
 ### M1 · Design system (≈1 week)
-- Replace `lib/theme/app_theme.dart` and `design_system.dart` with **E5 tokens** as a `ThemeExtension`:
-  - **Surfaces:** `bg`, `bg2`, `ink`/`ink2`/`ink3`, `line`
-  - **Brand:** `brand`, `brandTint`, `onBrand`
-  - **Rewards:** `flame`, `flameTint`, `xp`, `xpInk`
-  - **Feedback:** `ok`, `okTint`, `bad`, `badTint`
-  - **Freeze:** `ice`
-  - **Subjects:** `geo`, `pol`, `his`, `eco`, `ca`
-  - Light and dark versions of each.
-- Font: **Figtree** (replacing Plus Jakarta Sans).
-- Shared widgets:
-  - `PressableButton` (with the 3px "lip" that sinks on press)
-  - `SoftCard`
-  - `Pill`
-  - `ProgressSegments`
-  - `FeedbackSheet`
-  - `StreakFlame`
-  - `XpPill`
-  - `Confetti`
-  - `TrophyLand`
-- Respect the system's reduced-motion setting, and test at 1.3× font size so the tab bar no longer breaks.
-- New 5-tab shell: **Home · Explore · Learn (centre) · Tests · Profile**. Forum, Focus, Planner and Analytics move under Profile or Tests, not deleted.
+Branch: `feat/m1-design-system`. Screens keep reading colours through `context.prep`, so swapping in the E5 values re-themes the whole app at once.
+
+- [ ] **M1.1 E5 colour tokens.**
+  - `PrepColors` light and dark carry the E5 values: indigo brand, lilac-grey canvas.
+  - New tokens: `bad`, `flame`, `xp`, `ice`, and subject colours.
+  - The brand colour is fixed: the accent picker is removed from Settings.
+  - Theme follows the system by default.
+- [ ] **M1.2 Figtree** replaces Plus Jakarta Sans, with the type scale from the mockup.
+- [ ] **M1.3 Shared widgets** in `lib/widgets/medha/`:
+  - `PressableButton`, `SoftCard`, `Pill`, `ProgressSegments`, `FeedbackSheet`, `StreakFlame`, `XpPill`, `Confetti`, `TrophyLand`
+  - each respects reduced motion
+  - plus a hidden preview screen to check them
+- [ ] **M1.4 Hardcoded colours removed**, mainly in Profile, Auth, Home, Profile setup, Scaffold and Settings, so light and dark both work.
+- [ ] **M1.5 New tab bar:** Home · Explore · **Learn** (centre) · Tests · Profile.
+  - Explore = topic browser + search.
+  - Learn = an interim "today's topic" screen (read the cards, then practise), replaced by the real path in M2.
+  - Community and Progress move into Profile.
+  - Focus and Planner stay reachable from Home.
+- [ ] **M1.6 Check on the phone** (light, dark, 1.3× font, reduced motion), then open a pull request.
 
 ### M2 · Learn path + lesson engine (≈2–3 weeks) ← the core
 **Backend:**
@@ -182,3 +180,4 @@ Fix the audit blockers first, because every new screen sits on top of this code.
 
 - [x] Start with M0 alone, one branch per milestone, a commit after each step (19 Oct 2026).
 - [ ] Launch the Learn path with GA & GS only? Still open; needed before M2.
+- [x] M1 uses an interim Learn tab (today's topic: cards, then practice) until the M2 path lands (19 Oct 2026).
