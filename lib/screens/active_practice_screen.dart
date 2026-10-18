@@ -6,7 +6,6 @@ import 'package:exam_prep_os/models/topic.dart';
 import 'package:exam_prep_os/models/question.dart';
 import 'package:provider/provider.dart';
 import 'dart:async';
-import 'package:exam_prep_os/data/mock_questions.dart';
 import 'package:exam_prep_os/widgets/ai_tutor_bottom_sheet.dart';
 import 'package:exam_prep_os/widgets/content_cards.dart';
 
@@ -24,6 +23,7 @@ class _ActivePracticeScreenState extends State<ActivePracticeScreen> {
   int _currentIndex = 0;
   int? _selectedOption;
   bool _isLoading = true;
+  bool _loadFailed = false;
   bool _showFeedback = false;
   bool _isCurrentCorrect = false;
   
@@ -70,29 +70,29 @@ class _ActivePracticeScreenState extends State<ActivePracticeScreen> {
         // Fetch all subtopics for this root subject to pull their questions
         final subtopics = await service.getSubTopics(widget.topic.id);
         for (final sub in subtopics) {
-          final subQuestions = await service.getQuestions(sub.id);
+          final subQuestions = await service.getQuestions(sub.id, throwOnError: true);
           questions.addAll(subQuestions);
         }
         questions.shuffle(); // Randomize topics within the same subject
       } else {
-        questions = await service.getQuestions(widget.topic.id);
+        questions = await service.getQuestions(widget.topic.id, throwOnError: true);
       }
     } catch (e) {
       debugPrint('Supabase question fetch error: $e');
-    }
-    
-    // DUMMY CONTENT FALLBACK
-    if (questions.isEmpty) {
-      if (isMixed) {
-        questions = MockQuestions.getMixedSubjectQuestions(widget.topic.id);
-      } else {
-        questions = MockQuestions.getQuestionsForTopic(widget.topic.id, widget.topic.name);
+      if (mounted) {
+        setState(() {
+          _questions = [];
+          _loadFailed = true;
+          _isLoading = false;
+        });
       }
+      return;
     }
     
     if (mounted) {
       setState(() {
         _questions = questions;
+        _loadFailed = false;
         _isLoading = false;
       });
       if (questions.isNotEmpty) {
@@ -222,6 +222,53 @@ class _ActivePracticeScreenState extends State<ActivePracticeScreen> {
     }
   }
 
+  Widget _buildEmptyState(PrepColors c) {
+    final title = _loadFailed ? "Couldn't load questions" : 'No questions here yet';
+    final body = _loadFailed
+        ? 'Check your internet connection and try again.'
+        : "We're still adding practice questions for ${widget.topic.name}. You can read its cards in the meantime.";
+    return Scaffold(
+      backgroundColor: c.bg,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: Icon(Icons.close, color: c.ink),
+          onPressed: () => context.pop(),
+        ),
+      ),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(Gap.pad),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(_loadFailed ? Icons.wifi_off_rounded : Icons.inbox_outlined, size: 48, color: c.ink3),
+              const SizedBox(height: 16),
+              Text(title, textAlign: TextAlign.center, style: TextStyle(color: c.ink, fontSize: 18, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 8),
+              Text(body, textAlign: TextAlign.center, style: TextStyle(color: c.ink2, fontSize: 14)),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: FilledButton(
+                  onPressed: _loadFailed
+                      ? () {
+                          setState(() => _isLoading = true);
+                          _loadQuestions();
+                        }
+                      : () => context.pushReplacement('/practice/concepts', extra: widget.topic),
+                  child: Text(_loadFailed ? 'Try again' : 'Read the cards'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.prep;
@@ -231,6 +278,8 @@ class _ActivePracticeScreenState extends State<ActivePracticeScreen> {
         body: Center(child: CircularProgressIndicator(color: c.accent)),
       );
     }
+
+    if (_questions!.isEmpty) return _buildEmptyState(c);
 
     final question = _questions![_currentIndex];
     final progress = (_currentIndex + 1) / _questions!.length;

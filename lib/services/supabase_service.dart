@@ -228,7 +228,9 @@ class SupabaseService {
   }
 
   /// Fetch questions for a topic
-  Future<List<Question>> getQuestions(String topicId) async {
+  /// Active questions for a topic. Returns an empty list on failure unless
+  /// [throwOnError] is set, so callers can tell "offline" from "no questions".
+  Future<List<Question>> getQuestions(String topicId, {bool throwOnError = false}) async {
     try {
       final response = await _client
           .from('questions')
@@ -238,6 +240,7 @@ class SupabaseService {
       
       return (response as List).map((json) => Question.fromJson(json)).toList();
     } catch (_) {
+      if (throwOnError) rethrow;
       return [];
     }
   }
