@@ -387,6 +387,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: 32),
 
+              // Sign out button
+              OutlinedButton(
+                onPressed: () => _handleSignOut(c),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: c.ink,
+                  side: BorderSide(color: c.lineStrong, width: 1.5),
+                  minimumSize: const Size(double.infinity, 50),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
+                ),
+                child: const Text('Sign Out', style: TextStyle(fontWeight: FontWeight.w800)),
+              ),
+              const SizedBox(height: 14),
+
               // Reset progress button
               ElevatedButton(
                 onPressed: () => _handleResetProgress(c),
@@ -604,6 +617,50 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _handleSignOut(PrepColors c) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: c.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: c.line),
+        ),
+        title: Text(
+          'Sign out?',
+          style: TextStyle(color: c.ink, fontWeight: FontWeight.w800, fontSize: 18),
+        ),
+        content: Text(
+          'Your progress is saved to your account. Sign in again to pick up where you left off.',
+          style: TextStyle(color: c.ink2, fontSize: 13.5, fontWeight: FontWeight.w600),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text('Cancel', style: TextStyle(color: c.ink3, fontWeight: FontWeight.w700)),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(backgroundColor: c.accent),
+            child: const Text('Sign Out', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true || !mounted) return;
+    try {
+      await context.read<SupabaseService>().signOut();
+      if (!mounted) return;
+      context.go('/auth');
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Couldn't sign out: $e"), backgroundColor: Colors.redAccent),
+      );
+    }
   }
 
   Future<void> _handleResetProgress(PrepColors c) async {
