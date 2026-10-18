@@ -62,7 +62,7 @@ Each milestone ships on its own and leaves the app in a working state.
 ### M0 · Make the current app honest and stable (≈1 week)
 Fix the audit blockers first, because every new screen sits on top of this code. Branch: `feat/m0-stabilise`.
 
-- [ ] **M0.1 Fix the crash** on Home "Start warm-up" and the daily goals. `getDailyMissions` puts the raw topic map where the router expects a `Topic` (`supabase_service.dart` ~748, `app_router.dart` ~249–252).
+- [x] **M0.1 Fix the crash** on Home "Start warm-up" and the daily goals. `getDailyMissions` puts the raw topic map where the router expects a `Topic` (`supabase_service.dart` ~748, `app_router.dart` ~249–252).
 - [ ] **M0.2 Remove the `MockQuestions` fallback** (`lib/data/mock_questions.dart`). Show an empty state instead.
 - [ ] **M0.3 Move Quant's questions onto leaf topics** (a reviewed data migration).
 - [ ] **M0.4 Make the app open offline.** `main.dart` must not await the network before `runApp`. The router should read the profile from a cache instead of querying `profiles` on every navigation.

@@ -248,8 +248,11 @@ final GoRouter appRouter = GoRouter(
                   builder: (context, state) {
                     if (state.extra is Map<String, dynamic>) {
                       final map = state.extra as Map<String, dynamic>;
+                      final rawTopic = map['topic'];
                       return ActivePracticeScreen(
-                        topic: map['topic'] as Topic,
+                        topic: rawTopic is Topic
+                            ? rawTopic
+                            : Topic.fromJson(Map<String, dynamic>.from((rawTopic ?? map) as Map)),
                         preloadedQuestions: map['questions'] as List<Question>?,
                       );
                     }

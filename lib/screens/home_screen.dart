@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:exam_prep_os/models/profile.dart';
+import 'package:exam_prep_os/models/topic.dart';
 import 'package:provider/provider.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -13,6 +14,15 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  // Missions hold the topic as raw JSON (they are cached in SharedPreferences),
+  // but the practice route expects a Topic.
+  Topic? _missionTopic(Map<String, dynamic> mission) {
+    final raw = mission['topic'];
+    if (raw is Topic) return raw;
+    if (raw is Map) return Topic.fromJson(Map<String, dynamic>.from(raw));
+    return null;
+  }
+
   Profile? _profile;
   Map<String, dynamic>? _stats;
   List<Map<String, dynamic>> _missions = [];
@@ -363,8 +373,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         height: 48,
                         child: FilledButton(
                           onPressed: () {
-                            if (_missions.isNotEmpty && _missions[0]['topic'] != null) {
-                              context.push('/practice/active', extra: _missions[0]['topic']);
+                            final topic = _missions.isNotEmpty ? _missionTopic(_missions[0]) : null;
+                            if (topic != null) {
+                              context.push('/practice/active', extra: topic);
                             } else {
                               context.push('/practice');
                             }
@@ -459,8 +470,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         mission['subtitle'] as String,
                         isCompleted,
                         onTap: () {
-                          if (mission['topic'] != null) {
-                            context.push('/practice/active', extra: mission['topic']);
+                          final topic = _missionTopic(mission);
+                          if (topic != null) {
+                            context.push('/practice/active', extra: topic);
                           } else if (mission['title'] == 'Diagnostic Assessment') {
                             context.push('/diagnostic-test');
                           }
