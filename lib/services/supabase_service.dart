@@ -1691,6 +1691,7 @@ class SupabaseService {
       final fallbackRes = await _client
           .from('questions')
           .select('*, topics!inner(subject)')
+          .eq('is_active', true)
           .limit(12);
       
       return (fallbackRes as List).map((json) => Question.fromJson(json)).toList();

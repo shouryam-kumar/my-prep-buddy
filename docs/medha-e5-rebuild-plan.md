@@ -64,7 +64,11 @@ Fix the audit blockers first, because every new screen sits on top of this code.
 
 - [x] **M0.1 Fix the crash** on Home "Start warm-up" and the daily goals. `getDailyMissions` puts the raw topic map where the router expects a `Topic` (`supabase_service.dart` ~748, `app_router.dart` ~249–252).
 - [x] **M0.2 Remove the `MockQuestions` fallback** (`lib/data/mock_questions.dart`). Show an empty state instead.
-- [ ] **M0.3 Move Quant's questions onto leaf topics** (a reviewed data migration).
+- [x] **M0.3 Move Quant's questions onto leaf topics** (a reviewed data migration). It turned out bigger than planned:
+  - 1,548 real past-year questions were sitting on the Quant and GA & GS root topics, where practice never reached them. They were classified by reading each one and moved to leaf topics. Reasoning and English questions found among them went to those sections. Per-question list: `docs/data/question_refile_2026-10-19.csv`.
+  - New topics: 14 for Quant (16 practice topics in total). Under GA & GS: General Science (Physics, Chemistry, Biology, Computers & Technology) and Static GK (Art & Culture, Sports, Awards & Books, Schemes & Current Affairs).
+  - **All 1,490 GA & GS leaf questions were placeholders** (options literally "Option A–D"). They are deactivated, not deleted. Mock tests and the diagnostic now skip inactive questions.
+  - Migrations: `20261018195121_refile_misplaced_questions_and_hide_placeholders.sql`, `20261018195200_mock_tests_skip_inactive_questions.sql`. Verified by fingerprint: all 1,548 moves are exact, there are 0 active placeholders, and mocks contain 0 placeholders.
 - [x] **M0.4 Make the app open offline.** `main.dart` must not await the network before `runApp`. The router should read the profile from a cache instead of querying `profiles` on every navigation.
   - Checked on the phone: the app opens offline and Home loads from the cache.
   - [ ] Follow-up: offline, Practice says "No topics found" and Home's greeting falls back to "Soldier". Both should use a cache or an offline message.
@@ -129,6 +133,11 @@ Fix the audit blockers first, because every new screen sits on top of this code.
 - Profile: the streak freeze card, badges, and Saved / Mistakes / Mastered tabs.
 
 ### M5 · Polish and v2 content (ongoing)
+- [ ] **Rewrite the 1,490 deactivated GA & GS questions:** write real options, check the answers against the cards and explanations, then re-activate them. Until then most GA & GS topics have 0–4 questions.
+- [ ] Logical Reasoning has 582 questions on its root topic. Build a reasoning topic tree and file them, as was done for Quant.
+- [ ] 8 garbled or unclassifiable questions remain on the Quant and GA & GS roots. Fix or delete them.
+- [ ] Home "Today's focus" and goals can pick topics with no questions. Prefer topics with questions (M2 replaces this anyway).
+- [ ] Leaderboard shows test accounts ("Dev User", "Prep Soldier"), and its back arrow didn't respond in testing.
 - Authoring for **Put in order** and **Tap the map** (a small admin script and hotspot JSON per image).
 - Quant, Reasoning and English broken into topics, so they can join the Learn path.
 - Sounds, haptics, and onboarding that drops the student into a first lesson within 60 seconds.
