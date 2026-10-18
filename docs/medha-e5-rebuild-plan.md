@@ -75,7 +75,8 @@ Fix the audit blockers first, because every new screen sits on top of this code.
 - [x] **M0.5 Remove fake data:** the fake notifications, groups and Home numbers.
 - [x] **M0.6 Search** queries `topics` and `knowledge_capsules` instead of a hardcoded list. A card result opens its deck at that card. The fake "trending" chips are now suggestions that match real cards.
 - [x] **M0.7 Sign out.** A Settings button with a confirmation. Checked on the phone up to the dialog (cancelled).
-- [ ] **M0.8 Android back button** in Practice.
+- [x] **M0.8 Android back button** in Practice. Back now goes up one level (checked on the phone: Arithmetic → Quant → Practice), and the leaderboard's back arrow works.
+  - [ ] Follow-up: tapping the Practice tab again should jump back to its top level.
 - [ ] **M0.9 Planner** `execution_order` constraint.
 - [ ] **M0.10 AI coach** 502 error message.
 - [ ] **M0.11 App name and splash screen.**

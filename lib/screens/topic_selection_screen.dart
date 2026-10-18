@@ -134,7 +134,14 @@ class _TopicSelectionScreenState extends State<TopicSelectionScreen> {
             ? 'Practice'
             : _navigationBreadcrumbs.last.name;
 
-    return Scaffold(
+    // The subject → topic → sub-topic levels live in this widget's state, so
+    // Android back has to go up a level here instead of leaving Practice.
+    return PopScope(
+      canPop: isRoot || widget.isMixedDrill,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _navigateUp();
+      },
+      child: Scaffold(
       backgroundColor: c.bg,
       appBar: MediaQuery.of(context).size.width > 850 && isRoot
           ? null
@@ -185,6 +192,7 @@ class _TopicSelectionScreenState extends State<TopicSelectionScreen> {
                 Expanded(child: _buildDynamicList()),
               ],
             ),
+      ),
     );
   }
   int _getTopicsCountForSubject() {
