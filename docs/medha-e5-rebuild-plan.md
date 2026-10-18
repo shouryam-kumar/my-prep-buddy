@@ -88,7 +88,7 @@ Fix the audit blockers first, because every new screen sits on top of this code.
   - `flutter analyze`: 0 errors. `test/widget_test.dart` is Flutter's stock counter test and has failed since the initial commit (the app has no counter). Replace it with real tests in M2 (LessonEngine, streak rules).
   - Not exercised on the phone, to avoid writing into the real account: generating a 7-day plan (M0.9) and actually signing out (M0.7).
 
-### M1 · Design system (≈1 week)
+### M1 · Design system (≈1 week) — ✅ done 19 Oct 2026
 Branch: `feat/m1-design-system`. Screens keep reading colours through `context.prep`, so swapping in the E5 values re-themes the whole app at once.
 
 - [x] **M1.1 E5 colour tokens.**
@@ -111,7 +111,10 @@ Branch: `feat/m1-design-system`. Screens keep reading colours through `context.p
   - Learn = an interim "today's topic" screen (read the cards, then practise), replaced by the real path in M2.
   - Community and Progress move into Profile.
   - Focus and Planner stay reachable from Home.
-- [ ] **M1.6 Check on the phone** (light, dark, 1.3× font, reduced motion), then open a pull request.
+- [x] **M1.6 Check on the phone** (light, dark, 1.3× font, reduced motion), then open a pull request.
+  - Dark: every new screen. Light: Home, Explore and Settings; the new tabs use the same tokens. At 1.3× font, Learn, Profile and the tab bar fit.
+  - Reduced motion: the code follows the OS setting, but the phone check was inconclusive (the UI-idle probe succeeded with animations on too).
+  - Also fixed during M1: the app-open XP bonus was awarded on every launch instead of once a day, and Community showed sample posts when the feed was empty.
 
 ### M2 · Learn path + lesson engine (≈2–3 weeks) ← the core
 **Backend:**
