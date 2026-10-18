@@ -241,10 +241,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new_rounded, color: c.ink, size: 20),
-          onPressed: () => context.pop(),
-        ),
+        // Profile is also a tab, where there is nothing to go back to.
+        automaticallyImplyLeading: false,
+        leading: context.canPop()
+            ? IconButton(
+                icon: Icon(Icons.arrow_back_ios_new_rounded, color: c.ink, size: 20),
+                onPressed: () => context.pop(),
+              )
+            : null,
         title: Text(
           'Profile',
           style: TextStyle(
@@ -285,6 +289,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   // XP, Day streak, Best mock stats box
                   _buildKeyStatsCard(c),
                   const SizedBox(height: 28),
+
+                  if (_isOwnProfile) ...[
+                    _buildSectionHeader('MORE'),
+                    const SizedBox(height: 12),
+                    _buildMoreLinks(c),
+                    const SizedBox(height: 28),
+                  ],
 
                   // Best Subjects Section
                   _buildSectionHeader('STRENGTHS & GAPS'),
@@ -992,6 +1003,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         );
       }).toList(),
+    );
+  }
+
+  /// Places that used to be tabs (Progress, Community) plus tools.
+  Widget _buildMoreLinks(PrepColors c) {
+    final links = [
+      (Icons.insights_rounded, 'Your progress', 'Readiness, accuracy and pace', '/analytics'),
+      (Icons.people_alt_rounded, 'Community', 'Ask, answer and share tips', '/forum'),
+      (Icons.event_note_rounded, 'Study planner', 'Your week, day by day', '/planner'),
+      (Icons.psychology_rounded, 'Medha Focus', 'Deep-focus sessions', '/focus/setup'),
+      (Icons.settings_rounded, 'Settings', 'Theme, goals and account', '/settings'),
+    ];
+    return Container(
+      decoration: prepCard(context, radius: R.card),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (var i = 0; i < links.length; i++) ...[
+            if (i > 0) Divider(height: 1, color: c.line),
+            ListTile(
+              leading: Icon(links[i].$1, color: c.accent),
+              title: Text(links[i].$2, style: TextStyle(color: c.ink, fontWeight: FontWeight.w800, fontSize: 15)),
+              subtitle: Text(links[i].$3, style: TextStyle(color: c.ink2, fontSize: 12.5)),
+              trailing: Icon(Icons.chevron_right_rounded, color: c.ink3),
+              onTap: () => context.push(links[i].$4),
+            ),
+          ],
+        ],
+      ),
     );
   }
 

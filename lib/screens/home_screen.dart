@@ -110,7 +110,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(width: 6),
           // User Avatar Button
           GestureDetector(
-            onTap: () => context.push('/profile'),
+            onTap: () => context.go('/me'),
             child: Container(
               width: 36,
               height: 36,

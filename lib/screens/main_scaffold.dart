@@ -148,15 +148,15 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
   String _getTitle(int index) {
     switch (index) {
       case 0:
-        return 'Dashboard';
+        return 'Home';
       case 1:
-        return 'Community';
+        return 'Explore';
       case 2:
-        return 'Practice';
+        return 'Learn';
       case 3:
         return 'Mock tests';
       case 4:
-        return 'Your progress';
+        return 'Profile';
       default:
         return 'Medha';
     }
@@ -165,15 +165,17 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
   String _getSubtitle(int index) {
     switch (index) {
       case 0:
-        return "Welcome back, ${_profile?.fullName ?? 'Aarav'} — here's your plan for today.";
+        return _profile?.fullName == null
+            ? "Here's your plan for today."
+            : "Welcome back, ${_profile!.fullName} — here's your plan for today.";
       case 1:
-        return "Learn together — ask, answer, and share tips.";
+        return "Browse every subject and topic.";
       case 2:
-        return "Target your weak topics, one set at a time.";
+        return "Today's topic: read the cards, then practise.";
       case 3:
         return "Full-length and sectional tests that match the real exam.";
       case 4:
-        return "Track readiness, accuracy, and pace.";
+        return "Your progress, posts and settings.";
       default:
         return '';
     }
@@ -257,11 +259,11 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              _buildDesktopNavItem(0, Icons.home_outlined, Icons.home, 'Dashboard'),
-                              _buildDesktopNavItem(1, Icons.people_alt_outlined, Icons.people_alt, 'Community'),
-                              _buildDesktopNavItem(2, Icons.menu_book_outlined, Icons.menu_book, 'Practice'),
+                              _buildDesktopNavItem(0, Icons.home_outlined, Icons.home, 'Home'),
+                              _buildDesktopNavItem(1, Icons.explore_outlined, Icons.explore, 'Explore'),
+                              _buildDesktopNavItem(2, Icons.play_circle_outline_rounded, Icons.play_circle_rounded, 'Learn'),
                               _buildDesktopNavItem(3, Icons.quiz_outlined, Icons.quiz, 'Mock tests'),
-                              _buildDesktopNavItem(4, Icons.bar_chart_outlined, Icons.bar_chart, 'Progress'),
+                              _buildDesktopNavItem(4, Icons.person_outline_rounded, Icons.person_rounded, 'Profile'),
                             ],
                           ),
                         ),
@@ -569,10 +571,10 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
                           _buildNavItem(0, Icons.home_outlined, Icons.home, 'Home'),
-                          _buildNavItem(1, Icons.people_alt_outlined, Icons.people_alt, 'Community'),
-                          _buildNavItem(2, Icons.menu_book_outlined, Icons.menu_book, 'Practice'),
+                          _buildNavItem(1, Icons.explore_outlined, Icons.explore, 'Explore'),
+                          _buildLearnNavItem(),
                           _buildNavItem(3, Icons.quiz_outlined, Icons.quiz, 'Tests'),
-                          _buildNavItem(4, Icons.bar_chart_outlined, Icons.bar_chart, 'Progress'),
+                          _buildNavItem(4, Icons.person_outline_rounded, Icons.person_rounded, 'Profile'),
                         ],
                       ),
                     ),
@@ -667,6 +669,46 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  /// The centre tab: a raised brand button (E5), the one primary action.
+  Widget _buildLearnNavItem() {
+    final c = context.prep;
+    final isSelected = widget.navigationShell.currentIndex == 2;
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _goBranch(2),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 48,
+              height: 32,
+              decoration: BoxDecoration(
+                color: c.accent,
+                borderRadius: BorderRadius.circular(11),
+                boxShadow: [BoxShadow(color: Color.lerp(c.accent, Colors.black, 0.35)!, offset: const Offset(0, 3))],
+              ),
+              child: Icon(Icons.play_arrow_rounded, color: c.onAccent, size: 24),
+            ),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                'Learn',
+                maxLines: 1,
+                style: TextStyle(
+                  color: isSelected ? c.accent : c.ink2,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
