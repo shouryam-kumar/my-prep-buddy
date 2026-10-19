@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:exam_prep_os/learn/levels.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:exam_prep_os/services/streak_service.dart';
@@ -232,10 +233,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
 
     final displayName = _profile?.fullName ?? 'Aspirant';
-    // 1,000 XP per level
     final int xp = _isOwnProfile ? context.watch<StreakService>().state.totalXp : (_profile?.totalXp ?? 0);
-    final int level = 1 + xp ~/ 1000;
-    final double levelProgress = (xp % 1000) / 1000;
+    final lvl = Level.fromXp(xp); // same formula as Community
+    final int level = lvl.level;
+    final double levelProgress = lvl.progress;
 
     return Scaffold(
       backgroundColor: c.bg,

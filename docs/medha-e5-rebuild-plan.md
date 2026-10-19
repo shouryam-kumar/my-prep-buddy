@@ -170,7 +170,7 @@ Lessons are cut from the cards on the device, so new cards join automatically. O
 - [x] **M2.8 Replace the stock counter test** with LessonEngine tests. Check on the phone, then open a pull request.
   - `flutter test`: 10/10 passing. `flutter analyze`: 0 errors.
 
-### M3 · Habit loop (≈1–2 weeks)
+### M3 · Habit loop (≈1–2 weeks) — ✅ done 19 Oct 2026
 Branch: `feat/m3-habit-loop`. Order chosen 19 Oct 2026: M3 before M4.
 
 Starting point:
@@ -213,7 +213,8 @@ Starting point:
   - one `get_my_league()` RPC does it all, lazily
   - a League screen replaces the leaderboard
   - test accounts are excluded
-- [ ] **M3.6 One level formula** everywhere. Phone check, then open a pull request.
+- [x] **M3.6 One level formula** everywhere. Phone check, then open a pull request.
+  - `lib/learn/levels.dart` uses Community's curve (level n from 25·(n-1)² XP, with titles), so Profile now matches ("Level 6" at 654 XP). `flutter test`: 13/13. `flutter analyze`: 0 errors.
 
 ### M4 · Home feed, Instagram layer (≈2 weeks)
 - Fixed regions: the app bar (wordmark, streak, XP, goal ring), the stories rail, the feed and the tab bar.

@@ -1,5 +1,5 @@
-import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:exam_prep_os/learn/levels.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
@@ -75,15 +75,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     }
   }
 
-  String _calculateTitle(int? xp) {
-    if (xp == null) return 'Novice Aspirant';
-    final level = (sqrt(xp) / 5).floor() + 1;
-    if (level < 5) return 'LVL $level • Novice Aspirant';
-    if (level < 10) return 'LVL $level • Dedicated Scholar';
-    if (level < 20) return 'LVL $level • Tactical Expert';
-    if (level < 30) return 'LVL $level • Master Strategist';
-    return 'LVL $level • Prep OS Legend';
-  }
+  String _calculateTitle(int? xp) => xp == null ? Level.fromXp(0).title : Level.fromXp(xp).label;
 
   String _formatTimeAgo(String isoDate) {
     final date = DateTime.tryParse(isoDate);
