@@ -189,7 +189,7 @@ Starting point:
   - The app's own XP awards (practice, deck, forum, mock) now go through the server's `claim_activity_xp` (`20261019163931_claim_activity_xp.sql`). That migration also locks focus sessions after a security review: the server sets the start, there are no direct edits, and each session pays once.
   - Checked on the phone: the daily bonus 649 → 654 came from the server, and the streak shows 2 everywhere.
   - [x] Next migration (with leagues): a daily cap on self-reported activity XP plus timing checks (a security review found practice, mock and deck XP can be forged by a modified app, since the app reports its own answers and the answer key is readable), and no completion bonus for instant focus sessions.
-  - [ ] M5: server-side marking (hide `correct_option`, grade on the server) to close answer forgery properly.
+  - [x] M5: server-side marking (hide `correct_option`, grade on the server) to close answer forgery properly. Done in M5.1.
   - Synced on app open.
   - Lessons, practice sessions and finished decks count the day.
   - Home, Learn, Profile and the sidebar all read the same numbers.
@@ -240,6 +240,25 @@ Branch: `feat/m4-feed`. The screens follow the E5 mockup (Row 2).
   - Fixes from the check: the dash's right/wrong tint now fades; story captions on Home allow up to 1.15× and then ellipsize; the mastery rings grow with the font; Home shows the subject stories from the cache straight away offline; Profile's back arrow depends on the route (it stuck after a theme change made in Settings).
 
 ### M5 · Polish and v2 content (ongoing)
+Branch: `feat/m5-polish`. Order chosen 20 Oct 2026: security first, then app polish, then content. App icon: draw concepts to pick from.
+
+- [x] **M5.1 Server-side marking.** Applied 20 Oct (`20261019190748_server_side_marking.sql`), after a rolled-back dry run as a real user.
+  - The app can't read `questions.correct_option` or `explanation` any more.
+  - `check_answer` grades practice, revision and diagnostic answers one at a time. It logs the attempt itself, then reveals the key and the explanation.
+  - `start_mock` creates a test and issues its questions (`test_questions`, server-only). `submit_mock` grades only those questions, once, and stores the score and attempts.
+  - Only one mock can be open at a time. A mock expires after 4 hours, the same window in which `check_answer` refuses its questions.
+  - The app can no longer write attempts, tests or scores directly. Practice XP counts first tries only.
+  - Two security reviews were addressed before applying: mock questions are bound to the test; sibling paths share the same open-mock window.
+  - Fixed along the way:
+    - mock scores were always 0 (option text compared with an index)
+    - topic counts were added twice (trigger plus app)
+    - the time shown for a full mock was the time allowed, not the time spent
+  - Phone check:
+    - practice: the server marks a wrong answer and reveals the right one
+    - the AI tutor gets the revealed answer
+    - Quick quiz: 2/100 graded on the server, 102 s stored, 2 XP
+  - [ ] Follow-up `20261020000002_start_mock_limit.sql` (drafted, not applied): the Quick quiz and "All subjects" sets should issue 10 questions spread across the sections, not the full 100.
+  - [ ] Check the onboarding diagnostic on the phone (it only runs during onboarding).
 - [ ] **Rewrite the 1,490 deactivated GA & GS questions:** write real options, check the answers against the cards and explanations, then re-activate them. Until then most GA & GS topics have 0–4 questions.
 - [ ] Clean up the cards flagged in `docs/data/learn_content_check.md`. Many duplicate terms are the same card entered twice (e.g. two "Mahayana Buddhism" cards).
 - [ ] Logical Reasoning has 582 questions on its root topic. Build a reasoning topic tree and file them, as was done for Quant.

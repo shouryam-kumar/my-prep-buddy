@@ -22,6 +22,7 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
   
   bool _isLoading = true;
   String? _testId;
+  final Stopwatch _elapsed = Stopwatch(); // time actually spent on the test
   
   // Section Locking State
   bool _isFullMock = false;
@@ -82,6 +83,7 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
     }
 
     _resetTimerForSection();
+    _elapsed.start();
     
     if (mounted) {
       setState(() {
@@ -236,7 +238,7 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
 
     final int totalMins = widget.config['timeLimit'] as int? ?? 60;
     int totalTimeAllowed = totalMins * 60;
-    int timeTaken = _isFullMock ? (totalTimeAllowed) : (totalTimeAllowed - _timeRemaining);
+    int timeTaken = _elapsed.elapsed.inSeconds.clamp(1, totalTimeAllowed);
 
     final answers = [
       for (int i = 0; i < _totalQuestions; i++)
