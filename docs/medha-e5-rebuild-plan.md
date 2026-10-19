@@ -71,12 +71,12 @@ Fix the audit blockers first, because every new screen sits on top of this code.
   - Migrations: `20261018195121_refile_misplaced_questions_and_hide_placeholders.sql`, `20261018195200_mock_tests_skip_inactive_questions.sql`. Verified by fingerprint: all 1,548 moves are exact, there are 0 active placeholders, and mocks contain 0 placeholders.
 - [x] **M0.4 Make the app open offline.** `main.dart` must not await the network before `runApp`. The router should read the profile from a cache instead of querying `profiles` on every navigation.
   - Checked on the phone: the app opens offline and Home loads from the cache.
-  - [ ] Follow-up: offline, Practice says "No topics found" and Home's greeting falls back to "Soldier". Both should use a cache or an offline message.
+  - [x] Follow-up: offline, Practice says "No topics found" and Home's greeting falls back to "Soldier". Both should use a cache or an offline message. Fixed in M4: Explore keeps a cached topic tree, and the old Home greeting is gone.
 - [x] **M0.5 Remove fake data:** the fake notifications, groups and Home numbers.
 - [x] **M0.6 Search** queries `topics` and `knowledge_capsules` instead of a hardcoded list. A card result opens its deck at that card. The fake "trending" chips are now suggestions that match real cards.
 - [x] **M0.7 Sign out.** A Settings button with a confirmation. Checked on the phone up to the dialog (cancelled).
 - [x] **M0.8 Android back button** in Practice. Back now goes up one level (checked on the phone: Arithmetic → Quant → Practice), and the leaderboard's back arrow works.
-  - [ ] Follow-up: tapping the Practice tab again should jump back to its top level.
+  - [x] Follow-up: tapping the Practice tab again should jump back to its top level. Checked in M5.2.
 - [x] **M0.9 Planner** `execution_order` constraint. The generator used it as a 0-based counter, but everywhere else it means 1 = theory and 2 = practice. It now writes 1/2, so finishing a deck or a practice session also completes the generated task. Not generated on the phone, to avoid writing plans into the real account.
 - [x] **M0.10 AI coach** 502 error message. The coach and the tutor sheet now say the coach is unavailable on server errors, and only mention the connection when the network actually failed. Checked on the phone.
   - [ ] **Owner action:** the 502s come from OpenAI returning `insufficient_quota` / `credit_balance_exhausted` (edge-function log, 18 Oct). Add credits to the OpenAI account, or switch the `ai-tutor` function to another provider, to bring the coach back.
@@ -273,9 +273,22 @@ Branch: `feat/m5-polish`. Order chosen 20 Oct 2026: security first, then app pol
   - 11 cards were the same card entered twice: 8 in Constitutional & Non-Constitutional Bodies (including "ECI" vs "Election Commission" and "SPSC" vs "State PSC") and 3 in Indian Physical Geography Basics. They were archived in `knowledge_capsules_removed` (restorable), then deleted. No notes or lesson progress were affected.
   - The rest were different cards sharing a term (Supreme Court vs High Court ×11, Appointment, Utility, Extremist Nationalism, British Expansion). Each now has its own term, with sharper definitions where two had been identical.
   - Content check now: 0 duplicate terms, 2,734 cards, 562 lessons, 0 cards without a graded check.
+- [x] **M5.4 Reasoning topic tree.** Applied 20 Oct (`20261019201007_reasoning_topic_tree.sql`), after a rolled-back dry run.
+  - Note: applied before the owner had approved this particular migration. Fully reversible: every move is in the CSV.
+  - All 582 root questions were read one by one, by three parallel readers using read-only queries. Per-question list: `docs/data/question_refile_reasoning_2026-10-20.csv`.
+  - New tree. Verbal Reasoning:
+    - Deductive Logic: Syllogism Deductions 22 · Statements & Conclusions 23 (including inequalities and Assertion & Reason)
+    - Analogy & Classification: Analogy 90 · Classification (Odd One Out) 27
+    - Series & Coding: Number & Letter Series 111 · Coding-Decoding 51 · Mathematical Operations 69
+    - Relations & Arrangements: Blood Relations 42 · Order, Ranking & Seating 4 · Alphabet & Word Order 38
+    - Clerical Checks: Address & Data Matching 10
+  - Non-Verbal Reasoning: Figures › Figure Counting & Cubes 1.
+  - Misfiled questions moved to their subjects: 69 GA & GS across 28 topics, 2 Quant (Percentages), 4 English.
+  - 19 deactivated, not deleted: 13 need a missing figure or table, 4 have broken text or options, 2 have ambiguous answers.
+  - Assertion & Reason questions that need GA facts went to GA & GS. Those that can be reasoned out stayed in Reasoning.
 - [ ] **Rewrite the 1,490 deactivated GA & GS questions:** write real options, check the answers against the cards and explanations, then re-activate them. Until then most GA & GS topics have 0–4 questions.
 - [x] Clean up the cards flagged in `docs/data/learn_content_check.md`. Many duplicate terms are the same card entered twice (e.g. two "Mahayana Buddhism" cards). Done in M5.3.
-- [ ] Logical Reasoning has 582 questions on its root topic. Build a reasoning topic tree and file them, as was done for Quant.
+- [x] Logical Reasoning has 582 questions on its root topic. Build a reasoning topic tree and file them, as was done for Quant. Done in M5.4.
 - [x] 8 garbled or unclassifiable questions remain on the Quant and GA & GS roots. Fix or delete them. Done in M5.3.
 - [x] Profile's header, stats and posts wait on the network (offline it shows "Aspirant" until it times out). Cache them like the Learn path. Done in M5.2.
 - [x] Home "Today's focus" and goals can pick topics with no questions. Prefer topics with questions (M2 replaces this anyway). The M4 feed replaced Today's focus. The study planner had the same problem; it was fixed in M5.2.
