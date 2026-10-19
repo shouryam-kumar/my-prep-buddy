@@ -261,7 +261,7 @@ class SupabaseService {
           .select('*, topics(id, name, subject)')
           .eq('user_id', userId)
           .lte('next_revision_date', today)
-          .order('next_revision_date');
+          .order('next_revision_date', ascending: true);
 
       final tasks = List<Map<String, dynamic>>.from(response as List);
       await prefs.setString(cacheKey, jsonEncode(tasks));
@@ -798,7 +798,7 @@ class SupabaseService {
       if (start != null) query = query.gte('scheduled_date', start.toIso8601String());
       if (end != null) query = query.lte('scheduled_date', end.toIso8601String());
 
-      final response = await query.order('scheduled_date');
+      final response = await query.order('scheduled_date', ascending: true);
 
       await prefs.setString(cacheKey, jsonEncode(response));
       return (response as List).map((json) => StudyPlan.fromJson(json)).toList();
@@ -1418,7 +1418,7 @@ class SupabaseService {
       final row = await _client
           .from('knowledge_capsules')
           .select('topics(id, name, parent_id, subject)')
-          .order('sort_order')
+          .order('sort_order', ascending: true)
           .limit(1)
           .maybeSingle();
       final topic = row?['topics'];
