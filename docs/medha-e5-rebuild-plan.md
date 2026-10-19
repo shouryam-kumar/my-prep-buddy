@@ -139,7 +139,9 @@ Lessons are cut from the cards on the device, so new cards join automatically. O
   - true/false (a real definition vs. a sibling's)
 
   Distractors that are too similar to the right answer are filtered out. A wrong answer is re-queued at the end of the lesson.
-- [ ] **M2.3 Content check script.** It flags lessons whose generated exercises could be ambiguous (near-identical definitions, terms missing from their sentence).
+- [x] **M2.3 Content check script.** It flags lessons whose generated exercises could be ambiguous (near-identical definitions, terms missing from their sentence).
+  - Run `dart run tool/content_check.dart docs/data/learn_content_check.md`. It is read-only and uses the public key.
+  - Results: 164 topics, 2,745 cards, 562 lessons. Every card gets a graded check. 56 duplicate terms and 181 near-identical definition pairs are kept apart by the engine.
 - [ ] **M2.4 Learn path screen:**
   - course picker and course header with progress
   - finished units collapsed
@@ -176,6 +178,7 @@ Lessons are cut from the cards on the device, so new cards join automatically. O
 
 ### M5 · Polish and v2 content (ongoing)
 - [ ] **Rewrite the 1,490 deactivated GA & GS questions:** write real options, check the answers against the cards and explanations, then re-activate them. Until then most GA & GS topics have 0–4 questions.
+- [ ] Clean up the cards flagged in `docs/data/learn_content_check.md`. Many duplicate terms are the same card entered twice (e.g. two "Mahayana Buddhism" cards).
 - [ ] Logical Reasoning has 582 questions on its root topic. Build a reasoning topic tree and file them, as was done for Quant.
 - [ ] 8 garbled or unclassifiable questions remain on the Quant and GA & GS roots. Fix or delete them.
 - [ ] Home "Today's focus" and goals can pick topics with no questions. Prefer topics with questions (M2 replaces this anyway).
