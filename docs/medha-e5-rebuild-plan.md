@@ -257,7 +257,8 @@ Branch: `feat/m5-polish`. Order chosen 20 Oct 2026: security first, then app pol
     - practice: the server marks a wrong answer and reveals the right one
     - the AI tutor gets the revealed answer
     - Quick quiz: 2/100 graded on the server, 102 s stored, 2 XP
-  - [ ] Follow-up `20261020000002_start_mock_limit.sql` (drafted, not applied): the Quick quiz and "All subjects" sets should issue 10 questions spread across the sections, not the full 100.
+  - [x] Follow-up applied 20 Oct (`20261019192206_start_mock_limit.sql`, dry run first). The Quick quiz and "All subjects" sets now issue the requested count, round-robin across sections: 10 = English 3, GA & GS 3, Reasoning 2, Quant 2. The phone shows "Question 1 of 3" in section 1/4. The Tests card also refreshes after a test (it showed the previous mock).
+  - [ ] Copy: the Full-length test card says "200 questions · 2 hours", but it issues 100 (25 per section). Fix in the polish round.
   - [ ] Check the onboarding diagnostic on the phone (it only runs during onboarding).
 - [ ] **Rewrite the 1,490 deactivated GA & GS questions:** write real options, check the answers against the cards and explanations, then re-activate them. Until then most GA & GS topics have 0–4 questions.
 - [ ] Clean up the cards flagged in `docs/data/learn_content_check.md`. Many duplicate terms are the same card entered twice (e.g. two "Mahayana Buddhism" cards).

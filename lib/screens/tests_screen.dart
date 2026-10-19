@@ -417,7 +417,7 @@ class _TestsScreenState extends State<TestsScreen> {
         'strategy': 'Balanced Precision',
         'tag': 'SSC CGL 2025', // Assuming this was intended or needed
       }
-    );
+    ).then((_) => _loadReadiness()); // the tab stays alive, so refresh after a test
   }
 
   void _launchCustomSimulation() {
@@ -436,6 +436,6 @@ class _TestsScreenState extends State<TestsScreen> {
         'strategy': 'Aggressive Attempt',
         'tag': null,
       }
-    );
+    ).then((_) => _loadReadiness());
   }
 }
