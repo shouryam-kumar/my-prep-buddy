@@ -145,8 +145,10 @@ Lessons are cut from the cards on the device, so new cards join automatically. O
 - [ ] **M2.4 Learn path screen:**
   - course picker and course header with progress
   - finished units collapsed
-  - the current unit as a timeline (done / current / locked)
+  - the current unit as a timeline (done / current / next)
   - this replaces the interim Learn tab
+  - **Suggest, don't lock** (owner, 19 Oct): every unit is open, and the path only highlights the suggested next lesson. Lessons inside a unit stay in order.
+  - [x] Curriculum order: `topics.sort_order` for the 198 GA & GS courses, sections and units (migration `20261019154052_topic_sort_order.sql`, applied and verified with no gaps or duplicates).
 - [ ] **M2.5 Lesson screen:**
   - segmented progress and a combo counter
   - the feedback sheet
