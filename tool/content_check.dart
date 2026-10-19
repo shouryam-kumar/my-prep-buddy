@@ -34,7 +34,8 @@ Future<void> main(List<String> args) async {
   final topics = await getAll('topics', 'id,name,parent_id');
   final capsules = await getAll('knowledge_capsules',
       'id,topic_id,title,subtitle,glossary_term,glossary_definition,tip_text,image_url,sort_order',
-      order: 'sort_order');
+      // id breaks ties: paging by sort_order alone can return a card twice.
+      order: 'sort_order,id');
 
   final byId = {for (final t in topics) t['id'] as String: t};
   final children = <String, List<String>>{};

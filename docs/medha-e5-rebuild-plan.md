@@ -266,10 +266,17 @@ Branch: `feat/m5-polish`. Order chosen 20 Oct 2026: security first, then app pol
   - The study planner gives theory blocks only to topics with cards and practice blocks only to topics with questions. Group topics had neither.
   - The Full-length test now matches SSC CGL Tier 1, on the card and in the timer: 100 questions in 60 minutes (it ran 100 in 120 minutes and said "200 questions · 2 hours").
   - Re-tapping a tab already returns it to its start. Checked: Explore → Ancient History → tap Explore.
+- [x] **M5.3 Garbled questions and duplicate cards.** Applied 20 Oct (`20261019195511_content_cleanup_garbled_and_duplicates.sql`), after a rolled-back dry run.
+  - 6 questions under GA & GS were maths questions whose formulas were lost ("Simplify", "1", "The value of is:" …). They were deactivated, not deleted. They had been appearing in full mocks.
+  - The 2 Quant questions moved to a new leaf topic, Number Theory › Basics of Numbers › Counting & Probability. The probability question's split fractions (4/15, 9/15, 10/15, 6/15) and both explanations were rewritten.
+  - The content check counted cards twice: it paged by `sort_order` alone. It now orders by `sort_order,id`, which brought the duplicate count from 56 to 25 real pairs.
+  - 11 cards were the same card entered twice: 8 in Constitutional & Non-Constitutional Bodies (including "ECI" vs "Election Commission" and "SPSC" vs "State PSC") and 3 in Indian Physical Geography Basics. They were archived in `knowledge_capsules_removed` (restorable), then deleted. No notes or lesson progress were affected.
+  - The rest were different cards sharing a term (Supreme Court vs High Court ×11, Appointment, Utility, Extremist Nationalism, British Expansion). Each now has its own term, with sharper definitions where two had been identical.
+  - Content check now: 0 duplicate terms, 2,734 cards, 562 lessons, 0 cards without a graded check.
 - [ ] **Rewrite the 1,490 deactivated GA & GS questions:** write real options, check the answers against the cards and explanations, then re-activate them. Until then most GA & GS topics have 0–4 questions.
-- [ ] Clean up the cards flagged in `docs/data/learn_content_check.md`. Many duplicate terms are the same card entered twice (e.g. two "Mahayana Buddhism" cards).
+- [x] Clean up the cards flagged in `docs/data/learn_content_check.md`. Many duplicate terms are the same card entered twice (e.g. two "Mahayana Buddhism" cards). Done in M5.3.
 - [ ] Logical Reasoning has 582 questions on its root topic. Build a reasoning topic tree and file them, as was done for Quant.
-- [ ] 8 garbled or unclassifiable questions remain on the Quant and GA & GS roots. Fix or delete them.
+- [x] 8 garbled or unclassifiable questions remain on the Quant and GA & GS roots. Fix or delete them. Done in M5.3.
 - [x] Profile's header, stats and posts wait on the network (offline it shows "Aspirant" until it times out). Cache them like the Learn path. Done in M5.2.
 - [x] Home "Today's focus" and goals can pick topics with no questions. Prefer topics with questions (M2 replaces this anyway). The M4 feed replaced Today's focus. The study planner had the same problem; it was fixed in M5.2.
 - [x] Leaderboard shows test accounts ("Dev User", "Prep Soldier"), and its back arrow didn't respond in testing. Replaced by leagues in M3.5.
