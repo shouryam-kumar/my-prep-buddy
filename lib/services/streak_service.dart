@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'notification_service.dart';
+
 /// The learner's streak and XP as the server reports them.
 @immutable
 class StreakState {
@@ -64,13 +66,56 @@ class StreakService extends ChangeNotifier {
 
   StreakState get state => _state;
 
+  // Evening reminder (owner default: 8:30 PM), only if today isn't done yet.
+  bool _reminderOn = true;
+  int _reminderMinutes = 20 * 60 + 30;
+  bool get reminderOn => _reminderOn;
+  int get reminderMinutes => _reminderMinutes;
+
   String get _cacheKey => 'streak_state_${_client.auth.currentUser?.id ?? 'anon'}';
 
   Future<void> loadCached() async {
     try {
-      final saved = (await SharedPreferences.getInstance()).getString(_cacheKey);
+      final prefs = await SharedPreferences.getInstance();
+      _reminderOn = prefs.getBool('streak_reminder_on') ?? true;
+      _reminderMinutes = prefs.getInt('streak_reminder_minutes') ?? _reminderMinutes;
+      final saved = prefs.getString(_cacheKey);
       if (saved != null) _set(StreakState.fromJson(jsonDecode(saved) as Map<String, dynamic>));
     } catch (_) {}
+  }
+
+  Future<void> setReminder({bool? on, int? minutes}) async {
+    _reminderOn = on ?? _reminderOn;
+    _reminderMinutes = minutes ?? _reminderMinutes;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('streak_reminder_on', _reminderOn);
+    await prefs.setInt('streak_reminder_minutes', _reminderMinutes);
+    notifyListeners();
+    await _updateReminder();
+  }
+
+  /// Tonight's nudge if today isn't done yet; otherwise tomorrow's.
+  Future<void> _updateReminder() async {
+    final notifications = NotificationService();
+    try {
+      if (!_reminderOn || _client.auth.currentUser == null) {
+        await notifications.cancelStreakReminder();
+        return;
+      }
+      final now = DateTime.now();
+      var at = DateTime(now.year, now.month, now.day, _reminderMinutes ~/ 60, _reminderMinutes % 60);
+      final tonight = !_state.activeToday && at.isAfter(now);
+      if (!tonight) at = at.add(const Duration(days: 1));
+      final streak = _state.streak;
+      final (title, body) = !tonight
+          ? (streak > 0 ? 'Keep your $streak-day streak going' : 'Five minutes starts a streak',
+             'One short lesson is all it takes.')
+          : (streak > 0 ? 'Your $streak-day streak ends at midnight' : 'Five minutes starts a streak',
+             streak > 0 ? 'One 5-minute lesson keeps it alive.' : 'Pick up where you left off in Learn.');
+      await notifications.scheduleStreakReminder(at: at, title: title, body: body);
+    } catch (e) {
+      debugPrint('Streak reminder: $e');
+    }
   }
 
   /// On app open: the once-a-day bonus, then the settled streak.
@@ -102,6 +147,7 @@ class StreakService extends ChangeNotifier {
       final row = (rows as List).first as Map<String, dynamic>;
       _set(StreakState.fromJson(row));
       (await SharedPreferences.getInstance()).setString(_cacheKey, jsonEncode(_state.toJson()));
+      await _updateReminder();
     } catch (e) {
       debugPrint('Streak: $rpc failed: $e');
       if (rethrowErrors) rethrow;

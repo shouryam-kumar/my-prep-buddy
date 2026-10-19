@@ -196,7 +196,11 @@ Starting point:
 - [x] **M3.3 Streak freeze and streak states:** `StreakCard` on Home (done today ✓ / at risk with a "Keep my streak" button / not started / saved-by-freeze banner) and `StreakFreezeCard` on Profile (buy with a confirmation). Checked on the phone; buying itself was verified in the server dry run so your XP wasn't spent.
   - a freeze card on Profile (buy for 200 XP)
   - Home's streak card shows "done today" / "at risk" / "a freeze saved your streak"
-- [ ] **M3.4 Streak-at-risk reminder:**
+- [x] **M3.4 Streak-at-risk reminder:**
+  - Re-planned on every streak update: tonight's nudge if today isn't done, otherwise tomorrow's.
+  - Settings has a real "Streak reminder" switch and time picker. The fake "Morning Reminders", "Mock Test Alerts" and "Glassmorphism" switches, which saved a setting nothing read, are removed.
+  - Permission is asked after the first finished lesson.
+  - Checked on the phone: an alarm is set for 20 Oct, 8:30 PM (today was already done). Android may deliver it up to 1 h late to save battery. It has not been seen to fire yet.
   - a local notification at the reminder time, only if today isn't done yet; it is cancelled as soon as the day counts
   - the reminder time is set in Settings
   - notification permission is asked after the first finished lesson, not at launch
