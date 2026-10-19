@@ -217,13 +217,25 @@ Starting point:
   - `lib/learn/levels.dart` uses Community's curve (level n from 25·(n-1)² XP, with titles), so Profile now matches ("Level 6" at 654 XP). `flutter test`: 13/13. `flutter analyze`: 0 errors.
 
 ### M4 · Home feed, Instagram layer (≈2 weeks)
-- Fixed regions: the app bar (wordmark, streak, XP, goal ring), the stories rail, the feed and the tab bar.
-- **Today's lesson** pinned at the top of the feed.
-- Exactly 3 post templates: card (double-tap = "Got it", carousel), quiz poll, and league/continue. Then "You're all caught up" at the end.
-- Stories = cards due for revision, from SRS. Swipe right = knew it, left = again.
-- 90-sec dash: true/false built from glossary pairs, with a combo meter.
-- Explore: a 3-column grid by subject, with search.
-- Profile: the streak freeze card, badges, and Saved / Mistakes / Mastered tabs.
+Branch: `feat/m4-feed`. The screens follow the E5 mockup (Row 2).
+
+- [ ] **M4.1 Revision store and feed builder.**
+  - A device-side spaced-repetition store for cards: due date and interval, saved, mastered. It absorbs the lesson mistakes saved in M2.
+  - `FeedBuilder` makes the feed: today's lesson pinned, then a fixed rhythm of card posts and quiz posts (built from cards), one league nudge, and "You're all caught up" after about 20 posts.
+  - Unit-tested.
+- [ ] **M4.2 Home feed:**
+  - app bar (wordmark, streak, XP, daily-goal ring)
+  - stories rail: Due today, 90-sec dash, subjects, then Focus and Coach
+  - post templates with the same header and action row: double-tap or "Got it" with a burst, Save, Practise
+  - the caught-up end card
+  - the old Home sections move into the rail and the feed's end
+- [ ] **M4.3 Revision story:** drag right = knew it, left = again (with stamps), or use the buttons. Each choice reschedules the card.
+- [ ] **M4.4 90-sec dash:**
+  - fast true/false from recent cards, with a combo meter, a timer and a results screen
+  - a small XP reward through the server, within the daily activity cap
+- [ ] **M4.5 Explore:** search on top, subject chips, a strict 3-column grid of topics with their illustrations.
+- [ ] **M4.6 Profile:** subject-mastery rings, plus Saved / Mistakes / Mastered tabs in the same 3-column grid.
+- [ ] **M4.7 Phone check** (light, dark, 1.3× font, offline), then open a pull request.
 
 ### M5 · Polish and v2 content (ongoing)
 - [ ] **Rewrite the 1,490 deactivated GA & GS questions:** write real options, check the answers against the cards and explanations, then re-activate them. Until then most GA & GS topics have 0–4 questions.
