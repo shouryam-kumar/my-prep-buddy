@@ -116,7 +116,7 @@ Branch: `feat/m1-design-system`. Screens keep reading colours through `context.p
   - Reduced motion: the code follows the OS setting, but the phone check was inconclusive (the UI-idle probe succeeded with animations on too).
   - Also fixed during M1: the app-open XP bonus was awarded on every launch instead of once a day, and Community showed sample posts when the feed was empty.
 
-### M2 · Learn path + lesson engine (≈2–3 weeks) ← the core
+### M2 · Learn path + lesson engine (≈2–3 weeks) ← the core — ✅ done 19 Oct 2026
 Branch: `feat/m2-learn-path`. GA & GS only (decided 19 Oct 2026).
 
 **Structure:**
@@ -167,7 +167,8 @@ Lessons are cut from the cards on the device, so new cards join automatically. O
   - The path and cards load from the device first, then refresh. Images use `cached_network_image`, and the next lesson's images are downloaded ahead of time.
   - Checked on the phone with Wi-Fi and data off: the path appeared within 3 s and Lesson 2 opened within 3 s, image included (it was about 30 s before cache-first).
   - Finishing a lesson offline queues the result, which is sent on the next path load. That path was not exercised on the phone, to avoid another real completion.
-- [ ] **M2.8 Replace the stock counter test** with LessonEngine tests. Check on the phone, then open a pull request.
+- [x] **M2.8 Replace the stock counter test** with LessonEngine tests. Check on the phone, then open a pull request.
+  - `flutter test`: 10/10 passing. `flutter analyze`: 0 errors.
 
 ### M3 · Habit loop (≈1–2 weeks)
 - Streak rules: one lesson or 10 feed actions counts as a day.
