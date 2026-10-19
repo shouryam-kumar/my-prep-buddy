@@ -229,7 +229,7 @@ Branch: `feat/m4-feed`. The screens follow the E5 mockup (Row 2).
   - post templates with the same header and action row: double-tap or "Got it" with a burst, Save, Practise
   - the caught-up end card
   - the old Home sections move into the rail and the feed's end
-- [ ] **M4.3 Revision story:** drag right = knew it, left = again (with stamps), or use the buttons. Each choice reschedules the card.
+- [x] **M4.3 Revision story:** `lib/screens/feed/story_screen.dart`, route `/home/story`. The phone check happens with the Home feed (M4.2). drag right = knew it, left = again (with stamps), or use the buttons. Each choice reschedules the card.
 - [ ] **M4.4 90-sec dash:**
   - fast true/false from recent cards, with a combo meter, a timer and a results screen
   - a small XP reward through the server, within the daily activity cap
