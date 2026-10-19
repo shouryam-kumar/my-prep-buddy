@@ -39,7 +39,7 @@ class StreakCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(R.card),
         child: InkWell(
           borderRadius: BorderRadius.circular(R.card),
-          onTap: () => context.push('/home/leaderboard'),
+          onTap: () => context.push('/home/league'),
           child: Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(

@@ -409,22 +409,6 @@ class SupabaseService {
     }
   }
 
-  /// Fetch top profiles for the global leaderboard
-  Future<List<Profile>> getLeaderboardProfiles() async {
-    try {
-      final response = await _client
-          .from('profiles')
-          .select()
-          .order('total_xp', ascending: false)
-          .limit(20);
-      
-      return (response as List).map((row) => Profile.fromJson(row)).toList();
-    } catch (e) {
-      debugPrint('ERROR in getLeaderboardProfiles: $e');
-      return [];
-    }
-  }
-
   /// Fetch comprehensive public profile data for any user
   Future<Map<String, dynamic>> getPublicProfileData(String targetUserId) async {
     try {

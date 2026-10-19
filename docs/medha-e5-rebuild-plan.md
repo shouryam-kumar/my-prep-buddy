@@ -188,7 +188,7 @@ Starting point:
 - [x] **M3.2 App uses one streak/XP state.** `StreakService` (a provider) is cached on the device, claims the daily bonus and syncs on app open, and Home, Learn, Profile, the sidebar and lesson-complete all read it.
   - The app's own XP awards (practice, deck, forum, mock) now go through the server's `claim_activity_xp` (`20261019163931_claim_activity_xp.sql`). That migration also locks focus sessions after a security review: the server sets the start, there are no direct edits, and each session pays once.
   - Checked on the phone: the daily bonus 649 → 654 came from the server, and the streak shows 2 everywhere.
-  - [ ] Next migration (with leagues): a daily cap on self-reported activity XP plus timing checks (a security review found practice, mock and deck XP can be forged by a modified app, since the app reports its own answers and the answer key is readable), and no completion bonus for instant focus sessions.
+  - [x] Next migration (with leagues): a daily cap on self-reported activity XP plus timing checks (a security review found practice, mock and deck XP can be forged by a modified app, since the app reports its own answers and the answer key is readable), and no completion bonus for instant focus sessions.
   - [ ] M5: server-side marking (hide `correct_option`, grade on the server) to close answer forgery properly.
   - Synced on app open.
   - Lessons, practice sessions and finished decks count the day.
@@ -204,7 +204,10 @@ Starting point:
   - a local notification at the reminder time, only if today isn't done yet; it is cancelled as soon as the day counts
   - the reminder time is set in Settings
   - notification permission is asked after the first finished lesson, not at launch
-- [ ] **M3.5 Weekly leagues:**
+- [x] **M3.5 Weekly leagues:** migration `20261019165953_leagues_and_xp_limits.sql`.
+  - Dry runs passed: you join Bronze, rejoining doesn't add you twice, 1st of 2 in Silver promotes to Gold, and test accounts are excluded. The same migration adds the XP limits from the security review (150/day self-reported activity, server timestamps, timing checks, no instant-focus bonus).
+  - `LeagueScreen` replaces the all-time leaderboard (which listed test accounts and ranked lifetime XP). It is reached from the Home streak card.
+  - Checked on the phone: Bronze League, "Ends in 6d 1h", you first.
   - tiers Bronze → Silver → Gold → Sapphire → Ruby, in groups of up to 30
   - the top 7 move up and the bottom 5 move down when the next week starts
   - one `get_my_league()` RPC does it all, lazily
@@ -227,7 +230,7 @@ Starting point:
 - [ ] Logical Reasoning has 582 questions on its root topic. Build a reasoning topic tree and file them, as was done for Quant.
 - [ ] 8 garbled or unclassifiable questions remain on the Quant and GA & GS roots. Fix or delete them.
 - [ ] Home "Today's focus" and goals can pick topics with no questions. Prefer topics with questions (M2 replaces this anyway).
-- [ ] Leaderboard shows test accounts ("Dev User", "Prep Soldier"), and its back arrow didn't respond in testing.
+- [x] Leaderboard shows test accounts ("Dev User", "Prep Soldier"), and its back arrow didn't respond in testing. Replaced by leagues in M3.5.
 - Authoring for **Put in order** and **Tap the map** (a small admin script and hotspot JSON per image).
 - Quant, Reasoning and English broken into topics, so they can join the Learn path.
 - Sounds, haptics, and onboarding that drops the student into a first lesson within 60 seconds.
