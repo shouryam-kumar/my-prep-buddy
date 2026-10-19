@@ -127,7 +127,10 @@ Branch: `feat/m2-learn-path`. GA & GS only (decided 19 Oct 2026).
 
 Lessons are cut from the cards on the device, so new cards join automatically. Only progress is stored.
 
-- [ ] **M2.1 `lesson_progress` table** (user, topic, lesson index, stars, accuracy, XP, completed_at) with row-level security, so users see only their own rows. Shown to the owner before it is applied.
+- [x] **M2.1 `lesson_progress` table** (user, topic, lesson index, stars, accuracy, XP, completed_at) with row-level security, so users see only their own rows. Shown to the owner before it is applied.
+  - Rows are written only by the `complete_lesson()` RPC. The server decides XP (first time: 10 + up to 5 for accuracy; replay: 3) and stars (3 at ≥95% first-try accuracy, 2 at ≥75%), and counts the day towards the streak.
+  - Applied 19 Oct and verified with a rolled-back dry run: 7/8 → 2 stars, 14 XP. Anonymous users can't call it.
+  - [ ] M3 note: the older `award_xp(p_amount)` RPC accepts any amount from the client. Restrict or remove it before leagues.
 - [ ] **M2.2 `LessonEngine`** (pure Dart, unit-tested). It builds exercises from cards:
   - concept card
   - "which term fits this definition?"
