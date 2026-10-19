@@ -166,6 +166,10 @@ class LessonEngine {
   static ChoiceExercise? quizFor(LessonCard card, List<LessonCard> pool, Random rnd) =>
       _termForDefinition(card, pool, rnd) ?? _fillBlank(card, pool, rnd);
 
+  /// A true/false statement about [card] (for the 90-sec dash).
+  static TrueFalseExercise? trueFalseFor(LessonCard card, List<LessonCard> pool, Random rnd) =>
+      _trueFalse(card, pool, rnd);
+
   static ChoiceExercise? _termForDefinition(LessonCard card, List<LessonCard> pool, Random rnd) {
     if (!card.hasPair || _contains(card.definition, card.term)) return null; // definition gives it away
     final distractors = _distractors(card, pool, rnd);

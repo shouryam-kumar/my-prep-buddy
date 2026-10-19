@@ -230,7 +230,7 @@ Branch: `feat/m4-feed`. The screens follow the E5 mockup (Row 2).
   - the caught-up end card
   - the old Home sections move into the rail and the feed's end
 - [x] **M4.3 Revision story:** `lib/screens/feed/story_screen.dart`, route `/home/story`. The phone check happens with the Home feed (M4.2). drag right = knew it, left = again (with stamps), or use the buttons. Each choice reschedules the card.
-- [ ] **M4.4 90-sec dash:**
+- [x] **M4.4 90-sec dash:** `lib/screens/feed/dash_screen.dart`, route `/home/dash`. XP comes through `claim_activity_xp('dash')`: a flat 10 for the first game of the day, inside the 150 cap (migration `20261019171912_dash_xp.sql`; dry run: 10 then 0). The phone check happens with the Home feed.
   - fast true/false from recent cards, with a combo meter, a timer and a results screen
   - a small XP reward through the server, within the daily activity cap
 - [ ] **M4.5 Explore:** search on top, subject chips, a strict 3-column grid of topics with their illustrations.
