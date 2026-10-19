@@ -117,16 +117,43 @@ Branch: `feat/m1-design-system`. Screens keep reading colours through `context.p
   - Also fixed during M1: the app-open XP bonus was awarded on every launch instead of once a day, and Community showed sample posts when the feed was empty.
 
 ### M2 · Learn path + lesson engine (≈2–3 weeks) ← the core
-**Backend:**
-- New tables `lessons` (topic_id, index, capsule_ids[]) and `lesson_progress` (user_id, lesson_id, stars, accuracy, completed_at).
-- A migration fills `lessons` for GA & GS.
-- Mistakes go into the existing SRS so they show up in tomorrow's stories.
+Branch: `feat/m2-learn-path`. GA & GS only (decided 19 Oct 2026).
 
-**App:**
-- `LearnScreen`: the course header, finished units collapsed, the current unit as a timeline (done / current, which pulses / locked), a Quick revise checkpoint, and the unit test.
-- `LessonScreen`: a `LessonEngine` (a pure Dart class with unit tests) that builds the 5 v1 exercise types. A queue puts wrong answers back at the end, with "Mistake · try again". There are segmented progress bars and a combo counter.
-- `LessonCompleteScreen`: the trophy, XP, accuracy, time, streak +1, and "N cards added to revision".
-- It works offline. Lessons and their images are cached before a commute.
+**Structure:**
+- Course = a GA & GS subject: Geography, History, Polity or Economy.
+- Section = the subject's sub-group (e.g. "Dams, Lakes and Waterfalls").
+- Unit = a leaf topic.
+- Lesson = about 5 of that topic's cards, in `sort_order`.
+
+Lessons are cut from the cards on the device, so new cards join automatically. Only progress is stored.
+
+- [ ] **M2.1 `lesson_progress` table** (user, topic, lesson index, stars, accuracy, XP, completed_at) with row-level security, so users see only their own rows. Shown to the owner before it is applied.
+- [ ] **M2.2 `LessonEngine`** (pure Dart, unit-tested). It builds exercises from cards:
+  - concept card
+  - "which term fits this definition?"
+  - match the pairs (term ↔ definition)
+  - fill the blank (term removed from its sentence)
+  - true/false (a real definition vs. a sibling's)
+
+  Distractors that are too similar to the right answer are filtered out. A wrong answer is re-queued at the end of the lesson.
+- [ ] **M2.3 Content check script.** It flags lessons whose generated exercises could be ambiguous (near-identical definitions, terms missing from their sentence).
+- [ ] **M2.4 Learn path screen:**
+  - course picker and course header with progress
+  - finished units collapsed
+  - the current unit as a timeline (done / current / locked)
+  - this replaces the interim Learn tab
+- [ ] **M2.5 Lesson screen:**
+  - segmented progress and a combo counter
+  - the feedback sheet
+  - exercise widgets for all 5 types
+  - closing mid-lesson asks first
+- [ ] **M2.6 Lesson complete:**
+  - trophy, XP, accuracy, time
+  - progress saved and XP awarded
+  - mistakes added to revision
+  - "Next lesson" button
+- [ ] **M2.7 Offline:** the course structure and the current unit's cards are cached. Images are cached to disk.
+- [ ] **M2.8 Replace the stock counter test** with LessonEngine tests. Check on the phone, then open a pull request.
 
 ### M3 · Habit loop (≈1–2 weeks)
 - Streak rules: one lesson or 10 feed actions counts as a day.
@@ -186,5 +213,5 @@ Branch: `feat/m1-design-system`. Screens keep reading colours through `context.p
 ## 6. Decisions
 
 - [x] Start with M0 alone, one branch per milestone, a commit after each step (19 Oct 2026).
-- [ ] Launch the Learn path with GA & GS only? Still open; needed before M2.
+- [x] Launch the Learn path with GA & GS only: yes (19 Oct 2026).
 - [x] M1 uses an interim Learn tab (today's topic: cards, then practice) until the M2 path lands (19 Oct 2026).
