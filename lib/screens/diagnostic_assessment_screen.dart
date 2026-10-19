@@ -17,6 +17,7 @@ class _DiagnosticAssessmentScreenState extends State<DiagnosticAssessmentScreen>
   int _currentIdx = 0;
   int? _selectedIdx;
   bool _isLocked = false;
+  bool _checking = false; // waiting for the server to grade the answer
   bool _isLoading = true;
   
   List<Question> _questions = [];
@@ -39,21 +40,43 @@ class _DiagnosticAssessmentScreenState extends State<DiagnosticAssessmentScreen>
     }
   }
 
-  void _onOptionSelected(int idx) {
-    if (!_isLocked) {
+  Future<void> _onOptionSelected(int idx) async {
+    if (_isLocked || _checking) return;
+    setState(() {
+      _selectedIdx = idx;
+      _checking = true;
+    });
+
+    // The server grades the answer; the key isn't on the device.
+    final q = _questions[_currentIdx];
+    final AnswerCheck check;
+    try {
+      check = await context.read<SupabaseService>().checkAnswer(
+            questionId: q.id,
+            selectedOption: idx,
+            timeTakenSeconds: 0,
+          );
+    } catch (e) {
+      debugPrint('Checking the answer failed: $e');
+      if (!mounted) return;
       setState(() {
-        _selectedIdx = idx;
-        _isLocked = true;
-        
-        final q = _questions[_currentIdx];
-        // We'll try to find the subject from tags or fallback
-        final subject = _getSubject(q);
-        final isCorrect = idx == q.correctOption;
-        
-        _subjectResults.putIfAbsent(subject, () => []);
-        _subjectResults[subject]!.add(isCorrect);
+        _selectedIdx = null;
+        _checking = false;
       });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Couldn't check your answer. Check your connection and try again.")),
+      );
+      return;
     }
+    if (!mounted) return;
+
+    setState(() {
+      _questions[_currentIdx] = q.revealed(check);
+      _isLocked = true;
+      _checking = false;
+      // We'll try to find the subject from tags or fallback
+      _subjectResults.putIfAbsent(_getSubject(q), () => []).add(check.correct);
+    });
   }
 
   String _getSubject(Question q) {

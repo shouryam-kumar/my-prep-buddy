@@ -26,6 +26,7 @@ class _ActivePracticeScreenState extends State<ActivePracticeScreen> {
   bool _loadFailed = false;
   bool _showFeedback = false;
   bool _isCurrentCorrect = false;
+  bool _checking = false; // waiting for the server to grade the answer
   
   // Premium session statistics trackers
   int _correctCount = 0;
@@ -53,7 +54,7 @@ class _ActivePracticeScreenState extends State<ActivePracticeScreen> {
     if (widget.preloadedQuestions != null && widget.preloadedQuestions!.isNotEmpty) {
       if (mounted) {
         setState(() {
-          _questions = widget.preloadedQuestions;
+          _questions = List.of(widget.preloadedQuestions!);
           _isLoading = false;
         });
         _startTimer();
@@ -131,50 +132,56 @@ class _ActivePracticeScreenState extends State<ActivePracticeScreen> {
   }
 
   Future<void> _submitAnswer() async {
-    if (_selectedOption == null) return;
-    
+    if (_selectedOption == null || _checking) return;
+
     _stopwatch.stop();
     _timer?.cancel();
 
     final currentQuestion = _questions![_currentIndex];
-    final isCorrect = _selectedOption == currentQuestion.correctOption;
-    
-    // Detect Silly Mistakes
+
+    // How a wrong answer happened; the server keeps it only if it is wrong.
     String? mistakeCategory;
-    if (!isCorrect) {
-      if (_secondsElapsed < 5) {
-        mistakeCategory = 'time_pressure';
-      } else if (currentQuestion.difficulty == 1) {
-        mistakeCategory = 'silly_error';
-      }
+    if (_secondsElapsed < 5) {
+      mistakeCategory = 'time_pressure';
+    } else if (currentQuestion.difficulty == 1) {
+      mistakeCategory = 'silly_error';
     }
 
-    // Accumulate premium loop tracking metrics
-    if (isCorrect) {
+    // The server grades the answer (and logs it); the key isn't on the device.
+    setState(() => _checking = true);
+    final AnswerCheck check;
+    try {
+      check = await context.read<SupabaseService>().checkAnswer(
+            questionId: currentQuestion.id,
+            selectedOption: _selectedOption!,
+            timeTakenSeconds: _secondsElapsed,
+            mistakeCategory: mistakeCategory,
+          );
+    } catch (e) {
+      debugPrint('Checking the answer failed: $e');
+      if (!mounted) return;
+      setState(() => _checking = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Couldn't check your answer. Check your connection and try again.")),
+      );
+      return;
+    }
+    if (!mounted) return;
+
+    final revealed = currentQuestion.revealed(check);
+    if (check.correct) {
       _correctCount++;
     } else {
-      _incorrectQuestions.add(currentQuestion);
+      _incorrectQuestions.add(revealed);
     }
     _totalSessionSeconds += _secondsElapsed;
-    
-    setState(() {
-      _isCurrentCorrect = isCorrect;
-      _showFeedback = true;
-    });
 
-    final service = context.read<SupabaseService>();
-    
-    // Log attempt to database
-    try {
-      await service.logAttempt(
-        questionId: currentQuestion.id,
-        isCorrect: isCorrect,
-        timeTakenSeconds: _secondsElapsed,
-        mistakeCategory: mistakeCategory,
-      );
-    } catch (e) {
-      debugPrint('Logging failed: $e');
-    }
+    setState(() {
+      _questions![_currentIndex] = revealed;
+      _isCurrentCorrect = check.correct;
+      _showFeedback = true;
+      _checking = false;
+    });
   }
 
   void _nextQuestion() async {
@@ -355,8 +362,14 @@ class _ActivePracticeScreenState extends State<ActivePracticeScreen> {
                         (idx) => InteractiveChoiceCard(
                           text: question.options[idx],
                           isSelected: _selectedOption == idx,
-                          isCorrect: _showFeedback && _selectedOption == idx ? _isCurrentCorrect : null,
-                          onTap: _showFeedback ? () {} : () => setState(() => _selectedOption = idx),
+                          // After grading: the chosen option shows right or
+                          // wrong, and a wrong answer also shows the right one.
+                          isCorrect: !_showFeedback
+                              ? null
+                              : idx == _selectedOption
+                                  ? _isCurrentCorrect
+                                  : (idx == question.correctOption ? true : null),
+                          onTap: _showFeedback || _checking ? () {} : () => setState(() => _selectedOption = idx),
                         ),
                       ),
                     ],
@@ -370,19 +383,25 @@ class _ActivePracticeScreenState extends State<ActivePracticeScreen> {
                     width: double.infinity,
                     height: 56,
                     child: ElevatedButton(
-                      onPressed: _selectedOption != null ? _submitAnswer : null,
+                      onPressed: _selectedOption != null && !_checking ? _submitAnswer : null,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: c.accent,
                         disabledBackgroundColor: c.line,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
                       ),
-                      child: Text(
-                        'CHECK ANSWER',
-                        style: TextStyle(
-                          color: _selectedOption != null ? Colors.white : c.ink3,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                      child: _checking
+                          ? SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(strokeWidth: 2.5, color: c.ink3),
+                            )
+                          : Text(
+                              'CHECK ANSWER',
+                              style: TextStyle(
+                                color: _selectedOption != null ? Colors.white : c.ink3,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                     ),
                   ),
                 ),

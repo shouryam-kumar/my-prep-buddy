@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
+import 'package:exam_prep_os/models/question.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:provider/provider.dart';
 
@@ -223,54 +224,61 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
     }
   }
 
+  bool _submitting = false;
+
+  /// The server grades the test (the key isn't on the device), saves the
+  /// attempts and the score, and returns a review. Offline, the answers stay
+  /// on screen with a retry.
   Future<void> _submitTest() async {
+    if (_submitting) return;
+    _submitting = true;
     _timer?.cancel();
-    
-    double score = 0;
-    List<Map<String, dynamic>> attempts = [];
+
     final int totalMins = widget.config['timeLimit'] as int? ?? 60;
     int totalTimeAllowed = totalMins * 60;
     int timeTaken = _isFullMock ? (totalTimeAllowed) : (totalTimeAllowed - _timeRemaining);
-    
-    Map<String, Map<String, int>> sectionStats = {};
 
-    for (int i = 0; i < _totalQuestions; i++) {
-      final q = _mockQuestionsBundle[i];
-      final selectedOptIndex = _answers[i];
-      final isCorrect = selectedOptIndex != null && q['options'][selectedOptIndex] == q['correct_option'];
-      
-      final sectionName = q['section_name'] as String? ?? 'General';
-      if (!sectionStats.containsKey(sectionName)) {
-        sectionStats[sectionName] = {'correct': 0, 'total': 0};
-      }
-      
-      sectionStats[sectionName]!['total'] = sectionStats[sectionName]!['total']! + 1;
+    final answers = [
+      for (int i = 0; i < _totalQuestions; i++)
+        {'question_id': _mockQuestionsBundle[i]['id'], 'selected_option': _answers[i]},
+    ];
 
-      if (isCorrect) {
-        score += 1;
-        sectionStats[sectionName]!['correct'] = sectionStats[sectionName]!['correct']! + 1;
-      }
-      
-      if (_testId != null) {
-        attempts.add({
-          'test_id': _testId,
-          'question_id': q['id'],
-          'selected_option': selectedOptIndex,
-          'is_correct': isCorrect,
-          'attempt_order': i + 1,
-        });
-      }
+    setState(() => _isLoading = true);
+    final service = context.read<SupabaseService>();
+    final MockResult result;
+    try {
+      _testId ??= await service.createMockTestSession(
+          widget.config['title'] as String? ?? 'Custom Mock Run', _totalQuestions);
+      if (_testId == null) throw StateError('No test session');
+      result = await service.submitMock(_testId!, answers, timeTaken);
+    } catch (e) {
+      debugPrint('Submitting the mock failed: $e');
+      _submitting = false;
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: const Text("Couldn't submit your test. Your answers are kept; check your connection."),
+        duration: const Duration(seconds: 10),
+        action: SnackBarAction(label: 'Retry', onPressed: _submitTest),
+      ));
+      return;
     }
-    
-    if (_testId != null) {
-      final service = context.read<SupabaseService>();
-      await service.submitMockTestResults(_testId!, score, timeTaken, attempts);
+
+    final sectionOf = {
+      for (final q in _mockQuestionsBundle.take(_totalQuestions))
+        q['id'] as String: q['section_name'] as String? ?? 'General',
+    };
+    final Map<String, Map<String, int>> sectionStats = {};
+    for (final r in result.review) {
+      final stats = sectionStats.putIfAbsent(sectionOf[r.questionId] ?? 'General', () => {'correct': 0, 'total': 0});
+      stats['total'] = stats['total']! + 1;
+      if (r.correct) stats['correct'] = stats['correct']! + 1;
     }
-    
+
     if (mounted) {
       context.pushReplacement('/tests/result-detail', extra: {
-        'score': score,
-        'total': _totalQuestions,
+        'score': result.score.toDouble(),
+        'total': result.total,
         'timeTaken': timeTaken,
         'title': widget.config['title'] ?? 'Mock Test',
         'sectionStats': sectionStats,

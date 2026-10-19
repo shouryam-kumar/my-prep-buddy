@@ -14,6 +14,10 @@ import 'package:intl/intl.dart';
 class SupabaseService {
   final SupabaseClient _client = Supabase.instance.client;
 
+  /// The question columns the app may read. The answer key and explanation
+  /// are hidden; [checkAnswer] and [submitMock] return them after grading.
+  static const questionColumns = 'id, topic_id, question_text, options, difficulty, tags';
+
   // Local cache for optimistic updates
   final Map<String, double> _performanceCache = {};
   Map<String, double> get performanceCache => _performanceCache;
@@ -237,7 +241,7 @@ class SupabaseService {
     try {
       final response = await _client
           .from('questions')
-          .select()
+          .select(questionColumns)
           .eq('topic_id', topicId)
           .eq('is_active', true);
       
@@ -299,39 +303,22 @@ class SupabaseService {
 
   // --- Practice Operations ---
 
-  /// Log a practice attempt
-  Future<void> logAttempt({
+  /// Grades one answer on the server, which also logs the attempt, and
+  /// returns the key and explanation. [mistakeCategory] is kept only when the
+  /// answer is wrong. Throws when offline, so the screen can offer a retry.
+  Future<AnswerCheck> checkAnswer({
     required String questionId,
-    required bool isCorrect,
+    required int selectedOption,
     required int timeTakenSeconds,
-    String? sessionId,
     String? mistakeCategory,
   }) async {
-    final userId = effectiveUserId;
-    
-    // Validate UUIDs to prevent crashes with dummy/fallback data
-    final uuidRegex = RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', caseSensitive: false);
-    if (!uuidRegex.hasMatch(questionId)) {
-      debugPrint('Skipping logAttempt: invalid UUID for questionId: $questionId');
-      return;
-    }
-    if (sessionId != null && !uuidRegex.hasMatch(sessionId)) {
-      debugPrint('Skipping logAttempt: invalid UUID for sessionId: $sessionId');
-      return;
-    }
-
-    try {
-      await _client.from('user_attempts').insert({
-        'user_id': userId,
-        'question_id': questionId,
-        'session_id': sessionId,
-        'is_correct': isCorrect,
-        'time_taken_seconds': timeTakenSeconds,
-        'mistake_category': mistakeCategory,
-      });
-    } catch (e) {
-      debugPrint('ERROR: logAttempt failed: $e');
-    }
+    final res = await _client.rpc('check_answer', params: {
+      'p_question_id': questionId,
+      'p_selected': selectedOption,
+      'p_time_seconds': timeTakenSeconds,
+      'p_mistake': mistakeCategory,
+    }).timeout(const Duration(seconds: 10));
+    return AnswerCheck.fromJson(Map<String, dynamic>.from(res as Map));
   }
 
   /// Get high-level dashboard stats
@@ -552,8 +539,9 @@ class SupabaseService {
       
       final questionsResponse = await _client
           .from('questions')
-          .select()
-          .inFilter('id', questionIds);
+          .select(questionColumns)
+          .inFilter('id', questionIds)
+          .eq('is_active', true);
       
       return (questionsResponse as List)
           .map((json) => Question.fromJson(json))
@@ -1130,43 +1118,24 @@ class SupabaseService {
     _saveCache();
     
     try {
-      // Check if entry exists
-      final existingRes = await _client.from('user_topic_performance')
-          .select('total_attempts, correct_attempts')
+      // Attempt counts and accuracy are kept by the server: each graded answer
+      // (check_answer) updates the topic's row. Only the timing is added here,
+      // then the cache takes the server's numbers.
+      final row = await _client
+          .from('user_topic_performance')
+          .update({
+            'avg_time_seconds': avgTime,
+            'last_updated': DateTime.now().toIso8601String(),
+            'last_studied_at': DateTime.now().toIso8601String(),
+          })
           .eq('user_id', userId)
           .eq('topic_id', topicId)
+          .select('accuracy, total_attempts')
           .maybeSingle();
-      
-      if (existingRes != null) {
-        debugPrint('DEBUG: Updating existing performance record.');
-        // Update existing row
-        final oldTotal = (existingRes['total_attempts'] as num).toInt();
-        final oldCorrect = (existingRes['correct_attempts'] as num).toInt();
-        
-        final newTotal = oldTotal + totalCount;
-        final newCorrect = oldCorrect + correctCount;
-        final newAccuracy = newTotal > 0 ? newCorrect / newTotal : 0.0;
-        
-        await _client.from('user_topic_performance').update({
-          'total_attempts': newTotal,
-          'correct_attempts': newCorrect,
-          'accuracy': newAccuracy,
-          'avg_time_seconds': avgTime,
-          'last_updated': DateTime.now().toIso8601String(),
-          'last_studied_at': DateTime.now().toIso8601String(),
-        }).eq('user_id', userId).eq('topic_id', topicId);
-      } else {
-        // Create new record
-        await _client.from('user_topic_performance').insert({
-          'user_id': userId,
-          'topic_id': topicId,
-          'total_attempts': totalCount,
-          'correct_attempts': correctCount,
-          'accuracy': accuracy,
-          'avg_time_seconds': avgTime,
-          'last_updated': DateTime.now().toIso8601String(),
-          'last_studied_at': DateTime.now().toIso8601String(),
-        });
+      if (row != null) {
+        _performanceCache[topicId] = (row['accuracy'] as num?)?.toDouble() ?? accuracy;
+        _performanceCache['$topicId-attempts'] = (row['total_attempts'] as num?)?.toDouble() ?? 0;
+        _saveCache();
       }
       
       // NEW: Update Subject Velocity (Personal Speed calibration)
@@ -1650,7 +1619,7 @@ class SupabaseService {
       // Fallback: simple fetch if RPC is not available
       final fallbackRes = await _client
           .from('questions')
-          .select('*, topics!inner(subject)')
+          .select('$questionColumns, topics!inner(subject)')
           .eq('is_active', true)
           .limit(12);
       
@@ -1816,8 +1785,6 @@ class SupabaseService {
         'user_id': userId,
         'title': title,
         'total_questions': totalQuestions,
-        'score': 0.0,
-        'time_taken_seconds': 0,
       }).select('id').single();
       
       return response['id'] as String;
@@ -1827,34 +1794,32 @@ class SupabaseService {
     }
   }
 
-  Future<void> submitMockTestResults(String testId, double score, int timeTaken, List<Map<String, dynamic>> attempts) async {
-    try {
-      // Update tests table
-      await _client.from('tests').update({
-        'score': score,
-        'time_taken_seconds': timeTaken,
-        'updated_at': DateTime.now().toIso8601String(),
-      }).eq('id', testId);
-      
-      // Insert attempts
-      if (attempts.isNotEmpty) {
-        await _client.from('test_attempts').insert(attempts);
-      }
+  /// Grades a finished mock on the server, which saves the attempts and the
+  /// score, then claims XP and counts the day. [answers] are in the order
+  /// shown: `{'question_id': id, 'selected_option': index or null}`.
+  /// Throws when the test can't be graded (e.g. offline), so the screen can
+  /// offer a retry.
+  Future<MockResult> submitMock(String testId, List<Map<String, dynamic>> answers, int timeTaken) async {
+    final res = await _client.rpc('submit_mock', params: {
+      'p_test_id': testId,
+      'p_answers': answers,
+      'p_time_taken': timeTaken,
+    }).timeout(const Duration(seconds: 20));
+    final result = MockResult.fromJson(Map<String, dynamic>.from(res as Map));
 
-      // TRIGGER: Activity Hook
+    try {
       await logActivity('mock_test_complete', metadata: {
         'test_id': testId,
-        'score': score,
+        'score': result.score,
         'time_taken': timeTaken,
       });
-
       // XP for correct answers, counted by the server from test_attempts
       await claimActivityXp('mock', testId);
-
-      // Increment daily streak for completing a mock test
+      // Completing a mock counts the day
       await incrementStreakLoop();
     } catch (e) {
-      debugPrint('Error submitting mock test results: $e');
+      debugPrint('Error after submitting mock: $e');
     }
+    return result;
   }
 }
