@@ -356,7 +356,7 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
 
     return RichText(
       text: TextSpan(
-        style: TextStyle(color: c.ink2, fontSize: 14.5, height: 1.45, fontFamily: 'Plus Jakarta Sans'),
+        style: TextStyle(color: c.ink2, fontSize: 14.5, height: 1.45),
         children: [
           TextSpan(text: beforeText),
           WidgetSpan(

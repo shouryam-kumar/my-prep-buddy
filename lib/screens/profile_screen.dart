@@ -241,10 +241,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new_rounded, color: c.ink, size: 20),
-          onPressed: () => context.pop(),
-        ),
+        // Profile is also a tab, where there is nothing to go back to.
+        automaticallyImplyLeading: false,
+        leading: context.canPop()
+            ? IconButton(
+                icon: Icon(Icons.arrow_back_ios_new_rounded, color: c.ink, size: 20),
+                onPressed: () => context.pop(),
+              )
+            : null,
         title: Text(
           'Profile',
           style: TextStyle(
@@ -285,6 +289,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   // XP, Day streak, Best mock stats box
                   _buildKeyStatsCard(c),
                   const SizedBox(height: 28),
+
+                  if (_isOwnProfile) ...[
+                    _buildSectionHeader('MORE'),
+                    const SizedBox(height: 12),
+                    _buildMoreLinks(c),
+                    const SizedBox(height: 28),
+                  ],
 
                   // Best Subjects Section
                   _buildSectionHeader('STRENGTHS & GAPS'),
@@ -338,14 +349,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: const Color(0xFF10B981).withOpacity(0.2),
+                  color: context.prep.xp.withValues(alpha: 0.2),
                   width: 3.5,
                 ),
               ),
               child: CircularProgressIndicator(
                 value: progress,
                 strokeWidth: 3.5,
-                color: const Color(0xFF10B981),
+                color: context.prep.xp,
                 backgroundColor: Colors.transparent,
               ),
             ),
@@ -353,8 +364,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Container(
               width: 86,
               height: 86,
-              decoration: const BoxDecoration(
-                color: Color(0xFF10B981),
+              decoration: BoxDecoration(
+                color: context.prep.accent,
                 shape: BoxShape.circle,
               ),
               alignment: Alignment.center,
@@ -364,7 +375,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   color: Colors.white,
                   fontSize: 38,
                   fontWeight: FontWeight.bold,
-                  fontFamily: 'Plus Jakarta Sans',
                 ),
               ),
             ),
@@ -374,7 +384,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF047857),
+                  color: Color.lerp(context.prep.accent, Colors.black, 0.3),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
                     color: Theme.of(context).scaffoldBackgroundColor,
@@ -499,8 +509,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             xpStr,
             'Total XP',
             Icons.star_rounded,
-            const Color(0xFFF59E0B),
-            const Color(0xFFFEF3C7),
+            c.xpInk,
+            c.xp.withValues(alpha: 0.16),
             c,
           ),
           Container(width: 1, height: 36, color: c.line),
@@ -508,8 +518,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             '$streak',
             'Day streak',
             Icons.local_fire_department_rounded,
-            const Color(0xFFF97316),
-            const Color(0xFFFFEDD5),
+            c.flame,
+            c.flameWeak,
             c,
           ),
           Container(width: 1, height: 36, color: c.line),
@@ -517,8 +527,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             _bestMock != null ? '${(_bestMock! * 100).round()}%' : '—',
             'Best mock',
             Icons.check_box_outlined,
-            const Color(0xFF10B981),
-            const Color(0xFFD1FAE5),
+            c.good,
+            c.goodWeak,
             c,
           ),
         ],
@@ -620,6 +630,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     double progress,
     PrepColors c,
   ) {
+    final tone = badgeText.startsWith('↓') ? c.bad : c.good;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: prepCard(context, radius: R.card),
@@ -628,8 +639,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         children: [
           Text(
             badgeText,
-            style: const TextStyle(
-              color: Color(0xFF10B981),
+            style: TextStyle(
+              color: tone,
               fontSize: 10.5,
               fontWeight: FontWeight.w800,
               letterSpacing: 0.5,
@@ -660,7 +671,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: LinearProgressIndicator(
               value: progress,
               backgroundColor: c.line,
-              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF10B981)),
+              valueColor: AlwaysStoppedAnimation<Color>(tone),
               minHeight: 4,
             ),
           ),
@@ -690,13 +701,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: c.goodWeak,
+                  color: c.flameWeak,
                   borderRadius: BorderRadius.circular(R.pill),
                 ),
                 child: Text(
                   '${_stats?['streak'] ?? 0}-day streak',
-                  style: const TextStyle(
-                    color: Color(0xFF1F9D57),
+                  style: TextStyle(
+                    color: c.flame,
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
                   ),
@@ -717,13 +728,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       final intensity = _getGridIntensity(colIndex, rowIndex);
                       Color color = c.bg2;
                       if (intensity == 1) {
-                        color = const Color(0xFFFFEDD5);
+                        color = c.accent.withValues(alpha: 0.25);
                       } else if (intensity == 2) {
-                        color = const Color(0xFFFDBA74);
+                        color = c.accent.withValues(alpha: 0.5);
                       } else if (intensity == 3) {
-                        color = const Color(0xFFF97316);
+                        color = c.accent.withValues(alpha: 0.75);
                       } else if (intensity == 4) {
-                        color = const Color(0xFFEA580C);
+                        color = c.accent;
                       }
 
                       return Container(
@@ -749,13 +760,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(width: 4),
               _buildGridLegendBox(c.bg2),
               const SizedBox(width: 3),
-              _buildGridLegendBox(const Color(0xFFFFEDD5)),
+              _buildGridLegendBox(c.accent.withValues(alpha: 0.25)),
               const SizedBox(width: 3),
-              _buildGridLegendBox(const Color(0xFFFDBA74)),
+              _buildGridLegendBox(c.accent.withValues(alpha: 0.5)),
               const SizedBox(width: 3),
-              _buildGridLegendBox(const Color(0xFFF97316)),
+              _buildGridLegendBox(c.accent.withValues(alpha: 0.75)),
               const SizedBox(width: 3),
-              _buildGridLegendBox(const Color(0xFFEA580C)),
+              _buildGridLegendBox(c.accent),
               const SizedBox(width: 4),
               Text('More', style: TextStyle(color: c.ink3, fontSize: 11, fontWeight: FontWeight.w600)),
             ],
@@ -790,6 +801,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   List<Map<String, dynamic>> _achievements() {
+    final c = context.prep;
     final int streak = (_stats?['streak'] as num?)?.toInt() ?? 0;
     final int xp = _profile?.totalXp ?? 0;
     return [
@@ -797,36 +809,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
         'title': '7-day streak',
         'earned': streak >= 7,
         'icon': Icons.local_fire_department_rounded,
-        'color': const Color(0xFFF97316),
-        'bg': const Color(0xFFFFEDD5),
+        'color': c.flame,
+        'bg': c.flameWeak,
       },
       {
         'title': '30-day streak',
         'earned': streak >= 30,
         'icon': Icons.whatshot_rounded,
-        'color': const Color(0xFFEA580C),
-        'bg': const Color(0xFFFFEDD5),
+        'color': c.flame,
+        'bg': c.flameWeak,
       },
       {
         'title': '1k XP',
         'earned': xp >= 1000,
         'icon': Icons.star_rounded,
-        'color': const Color(0xFF7C3AED),
-        'bg': const Color(0xFFF3E8FF),
+        'color': c.xpInk,
+        'bg': c.xp.withValues(alpha: 0.16),
       },
       {
         'title': '90% mock',
         'earned': (_bestMock ?? 0) >= 0.9,
         'icon': Icons.check_rounded,
-        'color': const Color(0xFF10B981),
-        'bg': const Color(0xFFD1FAE5),
+        'color': c.good,
+        'bg': c.goodWeak,
       },
       {
         'title': 'First post',
         'earned': _postCount > 0,
         'icon': Icons.forum_rounded,
-        'color': const Color(0xFFEF4444),
-        'bg': const Color(0xFFFEE2E2),
+        'color': c.accent,
+        'bg': c.accentWeak,
       },
     ];
   }
@@ -991,6 +1003,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         );
       }).toList(),
+    );
+  }
+
+  /// Places that used to be tabs (Progress, Community) plus tools.
+  Widget _buildMoreLinks(PrepColors c) {
+    final links = [
+      (Icons.insights_rounded, 'Your progress', 'Readiness, accuracy and pace', '/analytics'),
+      (Icons.people_alt_rounded, 'Community', 'Ask, answer and share tips', '/forum'),
+      (Icons.event_note_rounded, 'Study planner', 'Your week, day by day', '/planner'),
+      (Icons.psychology_rounded, 'Medha Focus', 'Deep-focus sessions', '/focus/setup'),
+      (Icons.settings_rounded, 'Settings', 'Theme, goals and account', '/settings'),
+    ];
+    return Container(
+      decoration: prepCard(context, radius: R.card),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (var i = 0; i < links.length; i++) ...[
+            if (i > 0) Divider(height: 1, color: c.line),
+            ListTile(
+              leading: Icon(links[i].$1, color: c.accent),
+              title: Text(links[i].$2, style: TextStyle(color: c.ink, fontWeight: FontWeight.w800, fontSize: 15)),
+              subtitle: Text(links[i].$3, style: TextStyle(color: c.ink2, fontSize: 12.5)),
+              trailing: Icon(Icons.chevron_right_rounded, color: c.ink3),
+              onTap: () => context.push(links[i].$4),
+            ),
+          ],
+        ],
+      ),
     );
   }
 

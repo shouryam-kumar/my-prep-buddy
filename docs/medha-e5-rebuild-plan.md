@@ -88,28 +88,33 @@ Fix the audit blockers first, because every new screen sits on top of this code.
   - `flutter analyze`: 0 errors. `test/widget_test.dart` is Flutter's stock counter test and has failed since the initial commit (the app has no counter). Replace it with real tests in M2 (LessonEngine, streak rules).
   - Not exercised on the phone, to avoid writing into the real account: generating a 7-day plan (M0.9) and actually signing out (M0.7).
 
-### M1 · Design system (≈1 week)
-- Replace `lib/theme/app_theme.dart` and `design_system.dart` with **E5 tokens** as a `ThemeExtension`:
-  - **Surfaces:** `bg`, `bg2`, `ink`/`ink2`/`ink3`, `line`
-  - **Brand:** `brand`, `brandTint`, `onBrand`
-  - **Rewards:** `flame`, `flameTint`, `xp`, `xpInk`
-  - **Feedback:** `ok`, `okTint`, `bad`, `badTint`
-  - **Freeze:** `ice`
-  - **Subjects:** `geo`, `pol`, `his`, `eco`, `ca`
-  - Light and dark versions of each.
-- Font: **Figtree** (replacing Plus Jakarta Sans).
-- Shared widgets:
-  - `PressableButton` (with the 3px "lip" that sinks on press)
-  - `SoftCard`
-  - `Pill`
-  - `ProgressSegments`
-  - `FeedbackSheet`
-  - `StreakFlame`
-  - `XpPill`
-  - `Confetti`
-  - `TrophyLand`
-- Respect the system's reduced-motion setting, and test at 1.3× font size so the tab bar no longer breaks.
-- New 5-tab shell: **Home · Explore · Learn (centre) · Tests · Profile**. Forum, Focus, Planner and Analytics move under Profile or Tests, not deleted.
+### M1 · Design system (≈1 week) — ✅ done 19 Oct 2026
+Branch: `feat/m1-design-system`. Screens keep reading colours through `context.prep`, so swapping in the E5 values re-themes the whole app at once.
+
+- [x] **M1.1 E5 colour tokens.**
+  - `PrepColors` light and dark carry the E5 values: indigo brand, lilac-grey canvas.
+  - New tokens: `bad`, `flame`, `xp`, `ice`, and subject colours.
+  - The brand colour is fixed: the accent picker is removed from Settings.
+  - Theme follows the system by default.
+  - Settings now has an Auto / Light / Dark control. Checked in both themes on the phone.
+- [x] **M1.2 Figtree** replaces Plus Jakarta Sans, with the type scale from the mockup.
+  - [ ] Follow-up: `google_fonts` downloads Figtree on first launch and caches it. Bundle the font files so even a first launch offline uses Figtree.
+- [x] **M1.3 Shared widgets** in `lib/widgets/medha/` (import `medha.dart`; `ConfettiBurst` is the confetti):
+  - `PressableButton`, `SoftCard`, `Pill`, `ProgressSegments`, `FeedbackSheet`, `StreakFlame`, `XpPill`, `Confetti`, `TrophyLand`
+  - each respects reduced motion
+  - plus a hidden preview screen to check them: long-press the Settings title, or go to `/dev/design`. Checked on the phone.
+- [x] **M1.4 Hardcoded colours removed**, mainly in Profile, Auth, Home, Profile setup, Scaffold and Settings, so light and dark both work.
+  - Mapped to roles: errors and destructive actions = `bad`, streak = `flame`, XP and level = `xp`, mastery = `good`, activity and identity = brand.
+  - Fixed along the way: Profile's "Needs work" card was green, and the debug "ID: 1a2b3c4d" labels under questions are gone.
+- [x] **M1.5 New tab bar:** Home · Explore · **Learn** (centre) · Tests · Profile. The raised Learn button matches the mockup. Profile has a "More" list (Progress, Community, Planner, Focus, Settings), and Community and Progress open full screen with a back arrow. Checked on the phone.
+  - Explore = topic browser + search.
+  - Learn = an interim "today's topic" screen (read the cards, then practise), replaced by the real path in M2.
+  - Community and Progress move into Profile.
+  - Focus and Planner stay reachable from Home.
+- [x] **M1.6 Check on the phone** (light, dark, 1.3× font, reduced motion), then open a pull request.
+  - Dark: every new screen. Light: Home, Explore and Settings; the new tabs use the same tokens. At 1.3× font, Learn, Profile and the tab bar fit.
+  - Reduced motion: the code follows the OS setting, but the phone check was inconclusive (the UI-idle probe succeeded with animations on too).
+  - Also fixed during M1: the app-open XP bonus was awarded on every launch instead of once a day, and Community showed sample posts when the feed was empty.
 
 ### M2 · Learn path + lesson engine (≈2–3 weeks) ← the core
 **Backend:**
@@ -182,3 +187,4 @@ Fix the audit blockers first, because every new screen sits on top of this code.
 
 - [x] Start with M0 alone, one branch per milestone, a commit after each step (19 Oct 2026).
 - [ ] Launch the Learn path with GA & GS only? Still open; needed before M2.
+- [x] M1 uses an interim Learn tab (today's topic: cards, then practice) until the M2 path lands (19 Oct 2026).

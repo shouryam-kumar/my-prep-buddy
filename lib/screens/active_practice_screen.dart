@@ -327,10 +327,6 @@ class _ActivePracticeScreenState extends State<ActivePracticeScreen> {
                           const SizedBox(width: 4),
                           Text('$_secondsElapsed s', style: TextStyle(color: c.ink2)),
                           const SizedBox(width: 8),
-                          Text(
-                            'ID: ${question.id.length > 8 ? question.id.substring(0, 8) : question.id}',
-                            style: TextStyle(color: c.ink3.withValues(alpha: 0.5), fontSize: 10, fontFamily: 'Courier'),
-                          ),
                           const Spacer(),
                           Text(
                             _getDifficultyText(question.difficulty),

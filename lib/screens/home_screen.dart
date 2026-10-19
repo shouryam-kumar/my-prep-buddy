@@ -110,7 +110,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(width: 6),
           // User Avatar Button
           GestureDetector(
-            onTap: () => context.push('/profile'),
+            onTap: () => context.go('/me'),
             child: Container(
               width: 36,
               height: 36,
@@ -181,9 +181,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: prepCard(context, radius: R.card).copyWith(
-                      border: Border.all(color: c.accent.withOpacity(0.3), width: 1),
+                      border: Border.all(color: c.flame.withOpacity(0.3), width: 1),
                       gradient: LinearGradient(
-                        colors: [c.accent.withOpacity(0.06), c.accent.withOpacity(0.01)],
+                        colors: [c.flame.withOpacity(0.06), c.flame.withOpacity(0.01)],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
@@ -194,10 +194,10 @@ class _HomeScreenState extends State<HomeScreen> {
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: c.accentWeak,
+                            color: c.flameWeak,
                             shape: BoxShape.circle,
                           ),
-                          child: Icon(Icons.local_fire_department_rounded, color: c.accent, size: 24),
+                          child: Icon(Icons.local_fire_department_rounded, color: c.flame, size: 24),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -237,23 +237,23 @@ class _HomeScreenState extends State<HomeScreen> {
                     decoration: prepCard(context, radius: R.card).copyWith(
                       gradient: LinearGradient(
                         colors: [
-                          const Color(0xFF7C3AED).withOpacity(0.08),
-                          const Color(0xFF7C3AED).withOpacity(0.02),
+                          c.accent.withValues(alpha: 0.08),
+                          c.accent.withValues(alpha: 0.02),
                         ],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
-                      border: Border.all(color: const Color(0xFF7C3AED).withOpacity(0.2), width: 1),
+                      border: Border.all(color: c.accent.withValues(alpha: 0.2), width: 1),
                     ),
                     child: Row(
                       children: [
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF7C3AED).withOpacity(0.15),
+                            color: c.accent.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(R.sm),
                           ),
-                          child: const Icon(Icons.psychology_rounded, color: Color(0xFF7C3AED), size: 24),
+                          child: Icon(Icons.psychology_rounded, color: c.accent, size: 24),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -280,7 +280,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF7C3AED),
+                            color: c.accent,
                             borderRadius: BorderRadius.circular(R.pill),
                           ),
                           child: const Text(

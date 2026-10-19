@@ -21,6 +21,8 @@ import 'package:exam_prep_os/screens/active_practice_screen.dart';
 import 'package:exam_prep_os/screens/live_test_screen.dart';
 import 'package:exam_prep_os/screens/concept_deck_screen.dart';
 import 'package:exam_prep_os/screens/search_screen.dart';
+import 'package:exam_prep_os/screens/learn_screen.dart';
+import 'package:exam_prep_os/screens/dev/design_preview_screen.dart';
 import 'package:exam_prep_os/screens/notifications_screen.dart';
 
 import 'package:exam_prep_os/screens/profile_setup_screen.dart';
@@ -47,10 +49,10 @@ import 'package:exam_prep_os/screens/forum/post_detail_screen.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
 final GlobalKey<NavigatorState> _homeNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'home');
-final GlobalKey<NavigatorState> _forumNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'forum');
+final GlobalKey<NavigatorState> _learnNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'learn');
 final GlobalKey<NavigatorState> _practiceNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'practice');
 final GlobalKey<NavigatorState> _testsNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'tests');
-final GlobalKey<NavigatorState> _analyticsNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'analytics');
+final GlobalKey<NavigatorState> _meNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'me');
 
 /// Whether the user finished onboarding: true/false, or null when it can't be
 /// checked. A completed onboarding is remembered on the device, so the router
@@ -105,6 +107,10 @@ final GoRouter appRouter = GoRouter(
     return null;
   },
   routes: [
+    GoRoute(
+      path: '/dev/design',
+      builder: (context, state) => const DesignPreviewScreen(),
+    ),
     GoRoute(
       path: '/search',
       builder: (context, state) => const SearchScreen(),
@@ -179,6 +185,20 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) => const DiagnosticAssessmentScreen(),
     ),
     GoRoute(
+      path: '/forum',
+      builder: (context, state) => const ForumScreen(),
+    ),
+    GoRoute(
+      path: '/analytics',
+      builder: (context, state) => const AnalyticsScreen(),
+      routes: [
+        GoRoute(
+          path: 'strategy',
+          builder: (context, state) => const StrategyScreen(),
+        ),
+      ],
+    ),
+    GoRoute(
       path: '/settings',
       builder: (context, state) => const SettingsScreen(),
     ),
@@ -214,15 +234,6 @@ final GoRouter appRouter = GoRouter(
                   builder: (context, state) => const LeaderboardScreen(),
                 ),
               ],
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          navigatorKey: _forumNavigatorKey,
-          routes: [
-            GoRoute(
-              path: '/forum',
-              builder: (context, state) => const ForumScreen(),
             ),
           ],
         ),
@@ -298,6 +309,15 @@ final GoRouter appRouter = GoRouter(
           ],
         ),
         StatefulShellBranch(
+          navigatorKey: _learnNavigatorKey,
+          routes: [
+            GoRoute(
+              path: '/learn',
+              builder: (context, state) => const LearnScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
           navigatorKey: _testsNavigatorKey,
           routes: [
             GoRoute(
@@ -325,17 +345,11 @@ final GoRouter appRouter = GoRouter(
           ],
         ),
         StatefulShellBranch(
-          navigatorKey: _analyticsNavigatorKey,
+          navigatorKey: _meNavigatorKey,
           routes: [
             GoRoute(
-              path: '/analytics',
-              builder: (context, state) => const AnalyticsScreen(),
-              routes: [
-                GoRoute(
-                  path: 'strategy',
-                  builder: (context, state) => const StrategyScreen(),
-                ),
-              ],
+              path: '/me',
+              builder: (context, state) => const ProfileScreen(),
             ),
           ],
         ),

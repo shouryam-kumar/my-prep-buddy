@@ -131,7 +131,7 @@ class _TopicSelectionScreenState extends State<TopicSelectionScreen> {
     final title = widget.isMixedDrill
         ? 'Select Subject (Mixed)'
         : isRoot
-            ? 'Practice'
+            ? 'Explore'
             : _navigationBreadcrumbs.last.name;
 
     // The subject → topic → sub-topic levels live in this widget's state, so
@@ -163,6 +163,14 @@ class _TopicSelectionScreenState extends State<TopicSelectionScreen> {
                 onPressed: _navigateUp,
               )
             : null,
+        actions: [
+          IconButton(
+            icon: Icon(Icons.search_rounded, color: c.ink),
+            tooltip: 'Search',
+            onPressed: () => context.push('/search'),
+          ),
+          const SizedBox(width: 8),
+        ],
       ),
       body: _isLoading
           ? Center(child: CircularProgressIndicator(color: c.accent))

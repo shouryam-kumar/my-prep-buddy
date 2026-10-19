@@ -1406,6 +1406,38 @@ class SupabaseService {
     }
   }
 
+  /// The topic the Learn tab offers today: the weakest topic from today's
+  /// missions, otherwise any topic that has cards. Null when nothing loads.
+  Future<Topic?> getLearnTopic() async {
+    final missions = await getDailyMissions();
+    for (final mission in missions) {
+      final raw = mission['topic'];
+      if (raw is Map) return Topic.fromJson(Map<String, dynamic>.from(raw));
+    }
+    try {
+      final row = await _client
+          .from('knowledge_capsules')
+          .select('topics(id, name, parent_id, subject)')
+          .order('sort_order')
+          .limit(1)
+          .maybeSingle();
+      final topic = row?['topics'];
+      return topic is Map ? Topic.fromJson(Map<String, dynamic>.from(topic)) : null;
+    } catch (e) {
+      debugPrint('Error picking a learn topic: $e');
+      return null;
+    }
+  }
+
+  /// How many cards and active practice questions a topic has.
+  Future<({int cards, int questions})> getTopicContentCounts(String topicId) async {
+    final results = await Future.wait([
+      _client.from('knowledge_capsules').select('id').eq('topic_id', topicId).count(CountOption.exact),
+      _client.from('questions').select('id').eq('topic_id', topicId).eq('is_active', true).count(CountOption.exact),
+    ]);
+    return (cards: results[0].count, questions: results[1].count);
+  }
+
   /// Searches topic names and card titles/terms. Throws on network errors so
   /// the search screen can say it's offline instead of "no results".
   Future<({List<Topic> topics, List<Map<String, dynamic>> cards})> searchContent(String query) async {
@@ -1590,14 +1622,29 @@ class SupabaseService {
   /// Log a generic user activity event
   Future<void> logActivity(String type, {Map<String, dynamic>? metadata}) async {
     try {
+      // The app-open bonus is once a day: check before logging this open,
+      // otherwise every launch would award it again.
+      var firstOpenToday = false;
+      if (type == 'app_open') {
+        final now = DateTime.now();
+        final startOfDay = DateTime(now.year, now.month, now.day).toUtc().toIso8601String();
+        final earlier = await _client
+            .from('user_activity')
+            .select('id')
+            .eq('user_id', effectiveUserId)
+            .eq('activity_type', 'app_open')
+            .gte('created_at', startOfDay)
+            .limit(1);
+        firstOpenToday = (earlier as List).isEmpty;
+      }
+
       await _client.from('user_activity').insert({
         'user_id': effectiveUserId,
         'activity_type': type,
         'metadata': metadata ?? {},
       });
 
-      // Award small XP for daily app open (Hook)
-      if (type == 'app_open') {
+      if (firstOpenToday) {
         await awardXP(5);
       }
     } catch (e) {

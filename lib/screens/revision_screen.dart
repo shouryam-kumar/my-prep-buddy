@@ -181,7 +181,7 @@ class _RevisionScreenState extends State<RevisionScreen> {
                     child: ListView(
                       scrollDirection: Axis.horizontal,
                       children: [
-                        _buildIntervalNode(context, 'Day 1', 'Immediate Decay', _day1Memory, const Color(0xFFEF4444), _scheduledTasks.any((t) => t['cycle_count'] == 1)),
+                        _buildIntervalNode(context, 'Day 1', 'Immediate Decay', _day1Memory, context.prep.bad, _scheduledTasks.any((t) => t['cycle_count'] == 1)),
                         _buildIntervalNode(context, 'Day 3', 'Reinforcement', _day3Memory, c.warn, _scheduledTasks.any((t) => t['cycle_count'] == 3)),
                         _buildIntervalNode(context, 'Day 7', 'Stabilization', _day7Memory, c.accent, _scheduledTasks.any((t) => t['cycle_count'] == 7)),
                         _buildIntervalNode(context, 'Day 15', 'Long-Term Anchor', _day15Memory, c.good, _scheduledTasks.any((t) => t['cycle_count'] == 15)),

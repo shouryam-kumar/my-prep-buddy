@@ -21,6 +21,6 @@ class DesignSystem {
   static const double gap = Gap.gap; // 16.0
   static const double radius = R.card; // 22.0
 
-  // Typography - unified to Plus Jakarta Sans
-  static TextStyle get interFont => GoogleFonts.plusJakartaSans();
+  // Typography - unified to Figtree
+  static TextStyle get interFont => GoogleFonts.figtree();
 }

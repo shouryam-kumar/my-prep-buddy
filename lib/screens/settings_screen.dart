@@ -290,13 +290,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Scaffold(
       backgroundColor: c.bg,
       appBar: AppBar(
-        title: Text(
-          'Settings',
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: c.ink,
-                fontWeight: FontWeight.w800,
-                fontSize: 18,
-              ),
+        // Long-press opens the hidden design-system preview.
+        title: GestureDetector(
+          onLongPress: () => context.push('/dev/design'),
+          child: Text(
+            'Settings',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: c.ink,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 18,
+                ),
+          ),
         ),
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -317,14 +321,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
               
               _buildSettingTile(
                 context,
-                'Dark Mode',
-                'Always use a dark theme',
-                trailing: Switch(
-                  value: themeController.themeMode == ThemeMode.dark,
-                  onChanged: (val) {
-                    themeController.setThemeMode(val ? ThemeMode.dark : ThemeMode.light);
-                  },
-                  activeThumbColor: c.accent,
+                'Theme',
+                'Follow your phone, or pick one',
+                trailing: SegmentedButton<ThemeMode>(
+                  showSelectedIcon: false,
+                  style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                  segments: const [
+                    ButtonSegment(value: ThemeMode.system, label: Text('Auto')),
+                    ButtonSegment(value: ThemeMode.light, label: Text('Light')),
+                    ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
+                  ],
+                  selected: {themeController.themeMode},
+                  onSelectionChanged: (modes) => themeController.setThemeMode(modes.first),
                 ),
               ),
               
@@ -339,12 +347,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
 
-              // 1. BRAND ACCENT COLOR PANEL
-              _buildSwatchPickerPanel(themeController),
-              const SizedBox(height: 12),
-
-              // 2. CARD CORNER CONFIGURATION
-              _buildCornerConfigurationPanel(themeController),
               const SizedBox(height: 20),
 
               _buildSectionHeader('Study Preferences'),
@@ -419,9 +421,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ElevatedButton(
                 onPressed: () => _handleDeleteAccount(c),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.redAccent.withValues(alpha: 0.08),
-                  foregroundColor: Colors.redAccent,
-                  side: BorderSide(color: Colors.redAccent.withValues(alpha: 0.4), width: 1.5),
+                  backgroundColor: context.prep.bad.withValues(alpha: 0.08),
+                  foregroundColor: context.prep.bad,
+                  side: BorderSide(color: context.prep.bad.withValues(alpha: 0.4), width: 1.5),
                   minimumSize: const Size(double.infinity, 50),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
                   elevation: 0,
@@ -430,155 +432,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: 48),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSwatchPickerPanel(ThemeController controller) {
-    final c = context.prep;
-    
-    return Container(
-      margin: const EdgeInsets.only(bottom: Gap.gap),
-      decoration: prepCard(context),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Brand Accent Color',
-            style: TextStyle(color: c.ink, fontWeight: FontWeight.bold, fontSize: 14.5),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Personalize the accent across the interface',
-            style: TextStyle(color: c.ink3, fontSize: 12, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _buildSwatch(controller, kAccent, 'Orange'),
-              _buildSwatch(controller, kAccentIndigo, 'Indigo'),
-              _buildSwatch(controller, kAccentTeal, 'Teal'),
-              _buildSwatch(controller, kAccentViolet, 'Violet'),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSwatch(ThemeController controller, Color color, String name) {
-    final isSelected = controller.accent == color;
-    return GestureDetector(
-      onTap: () => controller.setAccent(color),
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: color,
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: isSelected ? Colors.white : Colors.transparent,
-            width: 3,
-          ),
-          boxShadow: [
-            if (isSelected)
-              BoxShadow(
-                color: color.withValues(alpha: 0.4),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-          ],
-        ),
-        child: isSelected
-            ? const Icon(Icons.check_rounded, color: Colors.white, size: 20)
-            : null,
-      ),
-    );
-  }
-
-  Widget _buildCornerConfigurationPanel(ThemeController controller) {
-    final c = context.prep;
-    final double radius = controller.cardRadius;
-    
-    String label = 'Default';
-    if (radius == 0.0) {
-      label = 'Sharp';
-    } else if (radius == 12.0) {
-      label = 'Compact';
-    } else if (radius == 32.0) {
-      label = 'Round';
-    }
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: Gap.gap),
-      decoration: prepCard(context),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Card Corner Style',
-                style: TextStyle(color: c.ink, fontWeight: FontWeight.bold, fontSize: 14.5),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: c.accentWeak,
-                  borderRadius: BorderRadius.circular(R.pill),
-                ),
-                child: Text(
-                  label,
-                  style: TextStyle(color: c.accent, fontWeight: FontWeight.w800, fontSize: 11.5),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Adjust corner roundness of elements',
-            style: TextStyle(color: c.ink3, fontSize: 12, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildCornerButton(controller, 0.0, 'Sharp'),
-              _buildCornerButton(controller, 12.0, 'Compact'),
-              _buildCornerButton(controller, 22.0, 'Default'),
-              _buildCornerButton(controller, 32.0, 'Round'),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCornerButton(ThemeController controller, double radiusVal, String name) {
-    final c = context.prep;
-    final isSelected = controller.cardRadius == radiusVal;
-    return GestureDetector(
-      onTap: () => controller.setCardRadius(radiusVal),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? c.accentWeak : c.bg2,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: isSelected ? c.accent : c.line),
-        ),
-        child: Text(
-          name,
-          style: TextStyle(
-            color: isSelected ? c.accent : c.ink2,
-            fontSize: 12,
-            fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
           ),
         ),
       ),
@@ -658,7 +511,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Couldn't sign out: $e"), backgroundColor: Colors.redAccent),
+        SnackBar(content: Text("Couldn't sign out: $e"), backgroundColor: context.prep.bad),
       );
     }
   }
@@ -720,7 +573,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Failed to reset: $e'),
-            backgroundColor: Colors.redAccent,
+            backgroundColor: context.prep.bad,
           ),
         );
       }
@@ -751,7 +604,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+            style: ElevatedButton.styleFrom(backgroundColor: context.prep.bad),
             child: const Text('Delete', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
@@ -761,9 +614,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (confirm == true) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Deleting account...'),
-          backgroundColor: Colors.redAccent,
+        SnackBar(
+          content: const Text('Deleting account...'),
+          backgroundColor: context.prep.bad,
         ),
       );
       
@@ -784,7 +637,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Failed to delete: $e'),
-            backgroundColor: Colors.redAccent,
+            backgroundColor: context.prep.bad,
           ),
         );
       }

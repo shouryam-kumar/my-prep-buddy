@@ -1,83 +1,104 @@
 // ============================================================
-//  Prep — app_theme.dart
-//  Paste this into lib/theme/app_theme.dart
-//  Tokens transcribed 1:1 from the HTML prototype's styles.css.
-//  Requires: google_fonts  (flutter pub add google_fonts)
+//  Medha — app_theme.dart
+//  Design tokens from Direction E5 (docs/design/medha-direction-e5.html).
+//  One colour system: indigo means "act", warm colours mean "reward",
+//  green/rose mean feedback, ice blue means the streak freeze.
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:provider/provider.dart';
 
-/// Brand accent. The prototype lets the user pick from 4 — orange is default.
-/// Swap this one value to re-theme the whole app (everything derives from it).
-const Color kAccent        = Color(0xFFF97316); // orange (default)
-const Color kAccentIndigo  = Color(0xFF4F46E5);
-const Color kAccentTeal    = Color(0xFF14B8A6);
-const Color kAccentViolet  = Color(0xFF7C3AED);
+/// Brand (actions). Fixed: the colour roles only work if every screen agrees.
+const Color kAccent = Color(0xFF5B4EE6);
 
 /// Fixed semantic colors (do NOT derive from accent).
-const Color kGood = Color(0xFF1F9D57); // mastery / correct — used sparingly
-const Color kWarn = Color(0xFFE0900F); // exam-trap / caution
+const Color kGood = Color(0xFF1FA36A); // correct
+const Color kWarn = Color(0xFFD9930D); // exam-trap / caution
+const Color kBad = Color(0xFFE5546B);  // wrong
 
-/// Deck & group gradients (cosmetic, per-subject).
-const List<Color> kDeckQuant     = [Color(0xFF5B53E8), Color(0xFF7A6BF0)];
-const List<Color> kDeckReasoning = [Color(0xFF159E63), Color(0xFF22B978)];
-const List<Color> kDeckEnglish   = [Color(0xFFDC7016), Color(0xFFF0993E)];
-const List<Color> kDeckViolet    = [Color(0xFF7C3AED), Color(0xFF9D6BF5)];
+/// Deck gradients (cosmetic, per-subject).
+const List<Color> kDeckQuant     = [Color(0xFF5B4EE6), Color(0xFF7C72FF)];
+const List<Color> kDeckReasoning = [Color(0xFF149E88), Color(0xFF3CC3AE)];
+const List<Color> kDeckEnglish   = [Color(0xFFCF5590), Color(0xFFE884B4)];
+const List<Color> kDeckViolet    = [Color(0xFF2F8AD8), Color(0xFF6AAEF0)];
 
 /// ---------------------------------------------------------------
-/// PrepColors — the full neutral ramp per brightness.
+/// PrepColors — the full colour set per brightness.
 /// Exposed as a ThemeExtension so widgets read `context.prep.surface2`
-/// etc. instead of hard-coding hexes (mirrors the CSS custom props).
+/// etc. instead of hard-coding hexes.
+///
+/// Roles: accent = actions · flame = streak & combo · xp/xpInk = XP, stars,
+/// trophy · good/bad = answer feedback · ice = streak freeze ·
+/// geo/pol/his/eco/ca = subject tags only (avatars, rings), never buttons.
 /// ---------------------------------------------------------------
 @immutable
 class PrepColors extends ThemeExtension<PrepColors> {
   final Color bg, bg2, surface, surface2, line, lineStrong, ink, ink2, ink3;
-  final Color accent, accentWeak, good, goodWeak, warn, warnWeak;
+  final Color accent, accentWeak, onAccent, good, goodWeak, warn, warnWeak, bad, badWeak;
+  final Color flame, flameWeak, xp, xpInk, ice, iceWeak;
+  final Color geo, pol, his, eco, ca;
 
   const PrepColors({
     required this.bg, required this.bg2, required this.surface,
     required this.surface2, required this.line, required this.lineStrong,
     required this.ink, required this.ink2, required this.ink3,
-    required this.accent, required this.accentWeak,
+    required this.accent, required this.accentWeak, required this.onAccent,
     required this.good, required this.goodWeak, required this.warn, required this.warnWeak,
+    required this.bad, required this.badWeak,
+    required this.flame, required this.flameWeak, required this.xp, required this.xpInk,
+    required this.ice, required this.iceWeak,
+    required this.geo, required this.pol, required this.his, required this.eco, required this.ca,
   });
 
-  static PrepColors light(Color accent) => PrepColors(
-        bg: const Color(0xFFFBFAF8),
-        bg2: const Color(0xFFF4F1EC),
-        surface: const Color(0xFFFFFFFF),
-        surface2: const Color(0xFFFAF8F5),
-        line: const Color(0xFFECE7E0),
-        lineStrong: const Color(0xFFE0D9CF),
-        ink: const Color(0xFF2A2724),
-        ink2: const Color(0xFF6B6359),
-        ink3: const Color(0xFF9A9087),
-        accent: accent,
-        accentWeak: accent.withOpacity(0.13),
-        good: kGood, goodWeak: kGood.withOpacity(0.12),
-        warn: kWarn, warnWeak: kWarn.withOpacity(0.14),
-      );
+  static const PrepColors light = PrepColors(
+    bg: Color(0xFFF3F2F9),        // lilac-grey canvas
+    bg2: Color(0xFFEAE8F4),
+    surface: Color(0xFFFFFFFF),   // cards
+    surface2: Color(0xFFF8F7FC),
+    line: Color(0xFFE7E5F0),
+    lineStrong: Color(0xFFD9D6E8),
+    ink: Color(0xFF1C1A2E),
+    ink2: Color(0xFF5F5B78),
+    ink3: Color(0xFF8B87A3),
+    accent: kAccent,
+    accentWeak: Color(0xFFEDEBFD),
+    onAccent: Color(0xFFFFFFFF),
+    good: kGood, goodWeak: Color(0xFFE3F5EC),
+    warn: kWarn, warnWeak: Color(0xFFFCF1DC),
+    bad: kBad, badWeak: Color(0xFFFDECEF),
+    flame: Color(0xFFFF7A2E), flameWeak: Color(0xFFFFF0E6),
+    xp: Color(0xFFE8A50E), xpInk: Color(0xFFB07A00),
+    ice: Color(0xFF3B9EE0), iceWeak: Color(0xFFE6F3FC),
+    geo: Color(0xFF2F8AD8), pol: Color(0xFFCF5590), his: Color(0xFF149E88),
+    eco: Color(0xFFC98A14), ca: Color(0xFFE0603F),
+  );
 
-  static PrepColors dark(Color accent) => PrepColors(
-        bg: const Color(0xFF1E1B18),
-        bg2: const Color(0xFF181512),
-        surface: const Color(0xFF272320),
-        surface2: const Color(0xFF2E2926),
-        line: const Color(0xFF38322D),
-        lineStrong: const Color(0xFF473F39),
-        ink: const Color(0xFFF6F3EF),
-        ink2: const Color(0xFFB6ADA3),
-        ink3: const Color(0xFF8A8077),
-        accent: accent,
-        accentWeak: accent.withOpacity(0.22),
-        good: const Color(0xFF4BBE7C), goodWeak: kGood.withOpacity(0.20),
-        warn: const Color(0xFFE7B23E), warnWeak: kWarn.withOpacity(0.22),
-      );
+  static const PrepColors dark = PrepColors(
+    bg: Color(0xFF121120),        // deep indigo-black canvas
+    bg2: Color(0xFF0D0C18),
+    surface: Color(0xFF1A1828),
+    surface2: Color(0xFF221F33),
+    line: Color(0xFF2A2740),
+    lineStrong: Color(0xFF383452),
+    ink: Color(0xFFEEEDF7),
+    ink2: Color(0xFFA9A6C2),
+    ink3: Color(0xFF807C99),
+    accent: Color(0xFF7B70F5),
+    accentWeak: Color(0xFF28244D),
+    onAccent: Color(0xFFFFFFFF),
+    good: Color(0xFF4FCE8F), goodWeak: Color(0xFF13301F),
+    warn: Color(0xFFF0B44A), warnWeak: Color(0xFF33270F),
+    bad: Color(0xFFFF7D90), badWeak: Color(0xFF3A1A22),
+    flame: Color(0xFFFF8F4A), flameWeak: Color(0xFF3A2216),
+    xp: Color(0xFFF5C04A), xpInk: Color(0xFFF5C04A),
+    ice: Color(0xFF6DBCF0), iceWeak: Color(0xFF15283A),
+    geo: Color(0xFF6AAEF0), pol: Color(0xFFEC86B5), his: Color(0xFF45C9B0),
+    eco: Color(0xFFE7B14A), ca: Color(0xFFF38A6E),
+  );
 
   @override
-  PrepColors copyWith({Color? accent}) => this; // extend as needed
+  PrepColors copyWith({Color? accent}) => this; // tokens are fixed
 
   @override
   PrepColors lerp(ThemeExtension<PrepColors>? other, double t) {
@@ -89,8 +110,15 @@ class PrepColors extends ThemeExtension<PrepColors> {
       lineStrong: l(lineStrong, other.lineStrong), ink: l(ink, other.ink),
       ink2: l(ink2, other.ink2), ink3: l(ink3, other.ink3),
       accent: l(accent, other.accent), accentWeak: l(accentWeak, other.accentWeak),
+      onAccent: l(onAccent, other.onAccent),
       good: l(good, other.good), goodWeak: l(goodWeak, other.goodWeak),
       warn: l(warn, other.warn), warnWeak: l(warnWeak, other.warnWeak),
+      bad: l(bad, other.bad), badWeak: l(badWeak, other.badWeak),
+      flame: l(flame, other.flame), flameWeak: l(flameWeak, other.flameWeak),
+      xp: l(xp, other.xp), xpInk: l(xpInk, other.xpInk),
+      ice: l(ice, other.ice), iceWeak: l(iceWeak, other.iceWeak),
+      geo: l(geo, other.geo), pol: l(pol, other.pol), his: l(his, other.his),
+      eco: l(eco, other.eco), ca: l(ca, other.ca),
     );
   }
 }
@@ -117,8 +145,8 @@ class Gap {
 
 /// Soft card shadow (light). Use elevation 0 + this boxShadow on Containers.
 const List<BoxShadow> kCardShadowLight = [
-  BoxShadow(color: Color(0x0A281E0F), blurRadius: 2, offset: Offset(0, 1)),
-  BoxShadow(color: Color(0x0F281E0F), blurRadius: 24, offset: Offset(0, 8)),
+  BoxShadow(color: Color(0x0A1C1A2E), blurRadius: 2, offset: Offset(0, 1)),
+  BoxShadow(color: Color(0x101C1A2E), blurRadius: 24, offset: Offset(0, 8)),
 ];
 const List<BoxShadow> kCardShadowDark = [
   BoxShadow(color: Color(0x4D000000), blurRadius: 2, offset: Offset(0, 1)),
@@ -127,14 +155,15 @@ const List<BoxShadow> kCardShadowDark = [
 
 /// ---------------------------------------------------------------
 /// Build a ThemeData for a given brightness + accent.
-/// Font: Plus Jakarta Sans (weights 400/500/600/700/800).
+/// Font: Figtree (weights 400–800), as in the E5 mockups.
 /// ---------------------------------------------------------------
-ThemeData buildPrepTheme({required Brightness brightness, Color accent = kAccent}) {
+ThemeData buildPrepTheme({required Brightness brightness}) {
   final isDark = brightness == Brightness.dark;
-  final c = isDark ? PrepColors.dark(accent) : PrepColors.light(accent);
+  final c = isDark ? PrepColors.dark : PrepColors.light;
+  final accent = c.accent;
 
   final base = ThemeData(brightness: brightness, useMaterial3: true);
-  final textTheme = GoogleFonts.plusJakartaSansTextTheme(base.textTheme).apply(
+  final textTheme = GoogleFonts.figtreeTextTheme(base.textTheme).apply(
     bodyColor: c.ink, displayColor: c.ink,
   );
 
@@ -160,7 +189,7 @@ ThemeData buildPrepTheme({required Brightness brightness, Color accent = kAccent
     // Primary filled button = the orange CTA.
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: accent, foregroundColor: Colors.white,
+        backgroundColor: accent, foregroundColor: c.onAccent,
         minimumSize: const Size(0, 52), padding: const EdgeInsets.symmetric(horizontal: 22),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
         textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
@@ -203,15 +232,14 @@ BoxDecoration prepCard(BuildContext ctx, {double? radius}) {
   );
 }
 
-/// Manages the theme mode and accent color state for the entire app.
+/// Manages the light/dark preference. Brand colour and card radius are fixed
+/// by the design system; `accent` and `cardRadius` remain for older callers.
 class ThemeController extends ChangeNotifier {
-  ThemeMode _themeMode = ThemeMode.dark; // Default to dark as per redesign guidelines
-  Color _accent = kAccent;
-  double _cardRadius = 22.0; // Default corner radius
+  ThemeMode _themeMode = ThemeMode.system;
 
   ThemeMode get themeMode => _themeMode;
-  Color get accent => _accent;
-  double get cardRadius => _cardRadius;
+  Color get accent => kAccent;
+  double get cardRadius => R.card;
 
   ThemeController() {
     _loadFromPrefs();
@@ -222,15 +250,11 @@ class ThemeController extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       final modeStr = prefs.getString('settings_theme_mode');
       if (modeStr != null) {
-        _themeMode = modeStr == 'dark' ? ThemeMode.dark : ThemeMode.light;
-      }
-      final accentVal = prefs.getInt('settings_theme_accent');
-      if (accentVal != null) {
-        _accent = Color(accentVal);
-      }
-      final radiusVal = prefs.getDouble('settings_card_radius');
-      if (radiusVal != null) {
-        _cardRadius = radiusVal;
+        _themeMode = modeStr == 'dark'
+            ? ThemeMode.dark
+            : modeStr == 'light'
+                ? ThemeMode.light
+                : ThemeMode.system;
       }
       notifyListeners();
     } catch (_) {}
@@ -242,29 +266,7 @@ class ThemeController extends ChangeNotifier {
       notifyListeners();
       try {
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('settings_theme_mode', mode == ThemeMode.dark ? 'dark' : 'light');
-      } catch (_) {}
-    }
-  }
-
-  Future<void> setAccent(Color accentColor) async {
-    if (_accent.value != accentColor.value) {
-      _accent = accentColor;
-      notifyListeners();
-      try {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setInt('settings_theme_accent', accentColor.value);
-      } catch (_) {}
-    }
-  }
-
-  Future<void> setCardRadius(double radius) async {
-    if (_cardRadius != radius) {
-      _cardRadius = radius;
-      notifyListeners();
-      try {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setDouble('settings_card_radius', radius);
+        await prefs.setString('settings_theme_mode', mode.name);
       } catch (_) {}
     }
   }
@@ -278,11 +280,11 @@ class AppTheme {
 
   static const Color primary = kAccent;
   static const Color success = kGood;
-  static const Color error = Color(0xFFEF4444);
+  static const Color error = kBad;
   static const Color warning = kWarn;
-  static const Color background = Color(0xFF1E1B18);
-  static const Color surface = Color(0xFF272320);
-  static const Color onSurface = Color(0xFFF6F3EF);
-  static const Color onSurfaceVariant = Color(0xFFB6ADA3);
+  static const Color background = Color(0xFF121120);
+  static const Color surface = Color(0xFF1A1828);
+  static const Color onSurface = Color(0xFFEEEDF7);
+  static const Color onSurfaceVariant = Color(0xFFA9A6C2);
 }
 
