@@ -8,8 +8,9 @@ import 'package:exam_prep_os/widgets/medha/motion.dart';
 class StreakFlame extends StatefulWidget {
   final int days;
   final double size;
+  final bool showCount;
 
-  const StreakFlame({super.key, required this.days, this.size = 20});
+  const StreakFlame({super.key, required this.days, this.size = 20, this.showCount = true});
 
   @override
   State<StreakFlame> createState() => _StreakFlameState();
@@ -58,9 +59,11 @@ class _StreakFlameState extends State<StreakFlame> with SingleTickerProviderStat
             child: Icon(Icons.local_fire_department_rounded,
                 size: widget.size, color: active ? c.flame : c.ink3),
           ),
-          const SizedBox(width: 3),
-          Text('${widget.days}',
-              style: TextStyle(color: c.ink, fontWeight: FontWeight.w800, fontSize: widget.size * 0.78)),
+          if (widget.showCount) ...[
+            const SizedBox(width: 3),
+            Text('${widget.days}',
+                style: TextStyle(color: c.ink, fontWeight: FontWeight.w800, fontSize: widget.size * 0.78)),
+          ],
         ],
       ),
     );

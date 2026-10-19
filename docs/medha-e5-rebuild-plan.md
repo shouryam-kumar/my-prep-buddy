@@ -193,7 +193,7 @@ Starting point:
   - Synced on app open.
   - Lessons, practice sessions and finished decks count the day.
   - Home, Learn, Profile and the sidebar all read the same numbers.
-- [ ] **M3.3 Streak freeze and streak states:**
+- [x] **M3.3 Streak freeze and streak states:** `StreakCard` on Home (done today ✓ / at risk with a "Keep my streak" button / not started / saved-by-freeze banner) and `StreakFreezeCard` on Profile (buy with a confirmation). Checked on the phone; buying itself was verified in the server dry run so your XP wasn't spent.
   - a freeze card on Profile (buy for 200 XP)
   - Home's streak card shows "done today" / "at risk" / "a freeze saved your streak"
 - [ ] **M3.4 Streak-at-risk reminder:**

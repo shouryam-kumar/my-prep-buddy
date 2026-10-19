@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:exam_prep_os/services/streak_service.dart';
 import 'package:intl/intl.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
+import 'package:exam_prep_os/widgets/medha/medha.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:exam_prep_os/models/profile.dart';
 
@@ -292,6 +293,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: 28),
 
                   if (_isOwnProfile) ...[
+                    const StreakFreezeCard(),
+                    const SizedBox(height: 28),
                     _buildSectionHeader('MORE'),
                     const SizedBox(height: 12),
                     _buildMoreLinks(c),

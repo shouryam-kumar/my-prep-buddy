@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
+import 'package:exam_prep_os/widgets/medha/medha.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:exam_prep_os/models/profile.dart';
 import 'package:exam_prep_os/models/topic.dart';
@@ -25,7 +26,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Profile? _profile;
-  Map<String, dynamic>? _stats;
   List<Map<String, dynamic>> _missions = [];
   List<Map<String, dynamic>> _revisions = [];
   bool _isLoading = true;
@@ -39,14 +39,15 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _loadDashboardData() async {
     final service = context.read<SupabaseService>();
     final profile = await service.getProfile();
-    final stats = await service.getDashboardStats();
+    // Streak/XP come from StreakService; pull-to-refresh syncs it too.
+    final streakSync = context.read<StreakService>().sync();
     final missions = await service.getDailyMissions();
     final revisions = await service.getScheduledRevisionTasks();
+    await streakSync;
     
     if (mounted) {
       setState(() {
         _profile = profile;
-        _stats = stats;
         _missions = missions;
         _revisions = revisions;
         _isLoading = false;
@@ -174,57 +175,10 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: Gap.gap),
 
-              // Streak Banner
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Gap.pad),
-                child: GestureDetector(
-                  onTap: () => context.push('/home/leaderboard'),
-                  child: Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: prepCard(context, radius: R.card).copyWith(
-                      border: Border.all(color: c.flame.withOpacity(0.3), width: 1),
-                      gradient: LinearGradient(
-                        colors: [c.flame.withOpacity(0.06), c.flame.withOpacity(0.01)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        // Flame icon inside circle
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: c.flameWeak,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(Icons.local_fire_department_rounded, color: c.flame, size: 24),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Text(
-                                    '$streakDays-day streak',
-                                    style: TextStyle(color: c.ink, fontWeight: FontWeight.w800, fontSize: 16),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Finish one lesson before midnight to keep it alive.',
-                                style: TextStyle(color: c.ink2, fontSize: 12.5, fontWeight: FontWeight.w500),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+              // Streak: done today / at risk / saved by a freeze
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: Gap.pad),
+                child: StreakCard(),
               ),
               const SizedBox(height: 24),
 
