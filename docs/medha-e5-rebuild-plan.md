@@ -131,7 +131,7 @@ Lessons are cut from the cards on the device, so new cards join automatically. O
   - Rows are written only by the `complete_lesson()` RPC. The server decides XP (first time: 10 + up to 5 for accuracy; replay: 3) and stars (3 at ≥95% first-try accuracy, 2 at ≥75%), and counts the day towards the streak.
   - Applied 19 Oct and verified with a rolled-back dry run: 7/8 → 2 stars, 14 XP. Anonymous users can't call it.
   - Hardened after a security review (`20261019160212_complete_lesson_validation.sql`). The server now checks that the lesson exists (topic has cards, index < round(cards/5)), caps attempts at 2×cards+2, and pays replay XP once per lesson per day. Dry runs: real lesson passes; fake index, non-lesson topic and inflated attempts are rejected. A follow-up review found a race (two simultaneous saves could both pay first-time XP). It is closed with a per-user, per-lesson advisory lock (`20261019160717_complete_lesson_lock.sql`) and re-verified.
-  - [ ] M3 note: the older `award_xp(p_amount)` RPC accepts any amount from the client. Restrict or remove it before leagues.
+  - [x] M3 note: the older `award_xp(p_amount)` RPC accepts any amount from the client. Restrict or remove it before leagues. Done in M3.1.
 - [x] **M2.2 `LessonEngine`** (pure Dart, unit-tested: `lib/learn/lesson_engine.dart`, `test/lesson_engine_test.dart`, 10 tests passing). It builds exercises from cards:
   - concept card
   - "which term fits this definition?"
@@ -179,7 +179,7 @@ Starting point:
 - Level is computed two ways (Profile "Level 1" vs Community "LVL 6").
 - There is no scheduler (no pg_cron), so weekly rollover is done lazily.
 
-- [ ] **M3.1 XP and streak on the server.**
+- [x] **M3.1 XP and streak on the server.** Applied 19 Oct (`20261019163138_xp_and_streak_on_server.sql`). A dry run as a real user confirmed that setting your own XP or streak, writing `user_streaks`, `award_xp` and `increment_streak` are all blocked; editing your name still works; and the new RPCs behave. Also: the day is counted in India's date (was UTC), focus-session XP is capped by real elapsed time and paid once, and the two test accounts are flagged `is_internal`.
   - All XP goes through one internal `grant_xp()` that logs to a new `xp_events` table (this enables weekly totals).
   - `user_streaks` is the single streak record, with streak freezes. `profiles` stays in sync for older screens.
   - New RPCs, all using the signed-in user only: `sync_streak()` (applies freezes or resets after missed days), `count_study_day()`, `buy_streak_freeze()` (200 XP, at most 2 owned), `claim_daily_bonus()` (5 XP, once a day).
