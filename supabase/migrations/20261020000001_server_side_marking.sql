@@ -110,6 +110,12 @@ begin
     raise exception 'Too many mocks started';
   end if;
 
+  -- One open mock at a time: starting a new one drops any unfinished one, so
+  -- submitting one mock can never reveal answers to another that is open.
+  delete from tests t
+  where t.user_id = v_user and coalesce(t.time_taken_seconds, 0) = 0
+    and not exists (select 1 from test_attempts ta where ta.test_id = t.id);
+
   insert into tests (user_id, title, total_questions)
   values (v_user, left(coalesce(nullif(trim(p_title), ''), 'Mock test'), 120), 0)
   returning id into v_test;
@@ -168,6 +174,11 @@ begin
   if not found then raise exception 'Unknown test'; end if;
   if coalesce(v_test.time_taken_seconds, 0) > 0 or exists (select 1 from test_attempts where test_id = p_test_id) then
     raise exception 'Test already submitted';
+  end if;
+  -- The same window as check_answer's "open mock": once check_answer would
+  -- answer this test's questions, the test can't be submitted any more.
+  if v_test.created_at <= now() - interval '4 hours' then
+    raise exception 'Test expired';
   end if;
 
   -- Every issued question gets a row; the first answer given for it counts,
