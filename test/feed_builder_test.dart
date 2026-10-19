@@ -86,5 +86,18 @@ void main() {
       expect(m.isDue(today), isFalse);
       expect(m.isDue(today.add(const Duration(days: 1))), isTrue);
     });
+
+    test('a miss counts as a mistake until the card is mastered', () {
+      var m = CardMemory(cardId: 'x', due: today).knew(today);
+      expect(m.isMistake, isFalse);
+      m = m.again(today);
+      expect(m.isMistake, isTrue);
+      expect(CardMemory.fromJson('x', m.toJson()).lapses, 1);
+      for (var i = 0; i < 5; i++) {
+        m = m.knew(today);
+      }
+      expect(m.mastered, isTrue);
+      expect(m.isMistake, isFalse);
+    });
   });
 }

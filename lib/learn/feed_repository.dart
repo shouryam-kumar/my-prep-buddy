@@ -92,28 +92,35 @@ class FeedRepository {
   /// Cards due for revision, with their topic names. Cached for offline use.
   Future<List<FeedCard>> _dueCards({bool cachedOnly = false}) async {
     final ids = await RevisionStore.instance.dueIds();
+    return cardsByIds(ids, cachedOnly: cachedOnly);
+  }
+
+  /// Cards by id, in the order given, with their topic names. Each card is
+  /// kept on the device once fetched; ones never fetched are skipped offline.
+  Future<List<FeedCard>> cardsByIds(List<String> ids, {bool cachedOnly = false}) async {
     if (ids.isEmpty) return const [];
     final prefs = await SharedPreferences.getInstance();
     const key = 'feed_due_cards';
-    List<Map<String, dynamic>> rows = [];
     final saved = Map<String, dynamic>.from(jsonDecode(prefs.getString(key) ?? '{}') as Map);
     final missing = ids.where((id) => !saved.containsKey(id)).toList();
     if (missing.isNotEmpty && !cachedOnly) {
       try {
-        final res = await _client
-            .from('knowledge_capsules')
-            .select('id, title, subtitle, glossary_term, glossary_definition, tip_text, image_url, topic_id, topics(name)')
-            .inFilter('id', missing.take(60).toList())
-            .timeout(const Duration(seconds: 8));
-        for (final r in res as List) {
-          saved[r['id'] as String] = r;
+        for (var i = 0; i < missing.length; i += 60) {
+          final res = await _client
+              .from('knowledge_capsules')
+              .select('id, title, subtitle, glossary_term, glossary_definition, tip_text, image_url, topic_id, topics(name)')
+              .inFilter('id', missing.skip(i).take(60).toList())
+              .timeout(const Duration(seconds: 8));
+          for (final r in res as List) {
+            saved[r['id'] as String] = r;
+          }
         }
         await prefs.setString(key, jsonEncode(saved));
       } catch (e) {
-        debugPrint('Feed: due cards offline ($e)');
+        debugPrint('Feed: cards offline ($e)');
       }
     }
-    rows = [for (final id in ids) if (saved[id] != null) Map<String, dynamic>.from(saved[id] as Map)];
+    final rows = [for (final id in ids) if (saved[id] != null) Map<String, dynamic>.from(saved[id] as Map)];
     return [
       for (final r in rows)
         FeedCard(

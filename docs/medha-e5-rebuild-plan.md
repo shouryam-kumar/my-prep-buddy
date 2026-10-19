@@ -234,7 +234,7 @@ Branch: `feat/m4-feed`. The screens follow the E5 mockup (Row 2).
   - fast true/false from recent cards, with a combo meter, a timer and a results screen
   - a small XP reward through the server, within the daily activity cap
 - [x] **M4.5 Explore:** search on top, subject chips, a strict 3-column grid of topics with their illustrations. `lib/learn/explore_repository.dart` loads the topic tree in one request (cover image and card/question counts per topic) and keeps a copy for offline; `lib/screens/explore_screen.dart` shows each subject's sections (first two rows, "Open" for all), topic pages at `/practice/explore`, and a sheet with "Learn the cards" / "Practise questions" for a topic. Tests: 21/21.
-- [ ] **M4.6 Profile:** subject-mastery rings, plus Saved / Mistakes / Mastered tabs in the same 3-column grid.
+- [x] **M4.6 Profile:** subject-mastery rings, plus Saved / Mistakes / Mastered tabs in the same 3-column grid. `lib/screens/profile/my_cards_section.dart` (own profile only): one ring per Learn subject (lessons finished), and the card shelves from the RevisionStore. A card opens a revision story starting with it. Cards now count their misses (`lapses`), so Mistakes holds missed cards until they are mastered; misses recorded before this are not counted. `FeedRepository.cardsByIds` shares the feed's on-device card cache, and `RevisionStore.changes` keeps the Profile tab current. Tests: 22/22.
 - [ ] **M4.7 Phone check** (light, dark, 1.3× font, offline), then open a pull request.
 
 ### M5 · Polish and v2 content (ongoing)

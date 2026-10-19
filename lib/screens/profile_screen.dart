@@ -8,6 +8,7 @@ import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/widgets/medha/medha.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:exam_prep_os/models/profile.dart';
+import 'package:exam_prep_os/screens/profile/my_cards_section.dart';
 
 class ProfileScreen extends StatefulWidget {
   final String? targetUserId;
@@ -29,6 +30,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   List<Map<String, dynamic>> _posts = [];
   int _postCount = 0;
   DateTime? _joinedAt;
+  int _refreshes = 0; // rebuilds the on-device sections on pull-to-refresh
 
   static const int _heatmapWeeks = 17;
 
@@ -39,7 +41,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _loadProfileData() async {
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = _profile == null;
+      _refreshes++;
+    });
     try {
       final service = context.read<SupabaseService>();
       final currentUser = service.effectiveUserId;
@@ -294,6 +299,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: 28),
 
                   if (_isOwnProfile) ...[
+                    _buildSectionHeader('SUBJECT MASTERY'),
+                    const SizedBox(height: 12),
+                    SubjectMasteryRings(key: ValueKey('rings$_refreshes')),
+                    const SizedBox(height: 24),
+                    _buildSectionHeader('MY CARDS'),
+                    const SizedBox(height: 12),
+                    MyCardsSection(key: ValueKey('cards$_refreshes')),
+                    const SizedBox(height: 24),
                     const StreakFreezeCard(),
                     const SizedBox(height: 28),
                     _buildSectionHeader('MORE'),
