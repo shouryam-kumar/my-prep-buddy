@@ -131,7 +131,7 @@ Lessons are cut from the cards on the device, so new cards join automatically. O
   - Rows are written only by the `complete_lesson()` RPC. The server decides XP (first time: 10 + up to 5 for accuracy; replay: 3) and stars (3 at ≥95% first-try accuracy, 2 at ≥75%), and counts the day towards the streak.
   - Applied 19 Oct and verified with a rolled-back dry run: 7/8 → 2 stars, 14 XP. Anonymous users can't call it.
   - [ ] M3 note: the older `award_xp(p_amount)` RPC accepts any amount from the client. Restrict or remove it before leagues.
-- [ ] **M2.2 `LessonEngine`** (pure Dart, unit-tested). It builds exercises from cards:
+- [x] **M2.2 `LessonEngine`** (pure Dart, unit-tested: `lib/learn/lesson_engine.dart`, `test/lesson_engine_test.dart`, 10 tests passing). It builds exercises from cards:
   - concept card
   - "which term fits this definition?"
   - match the pairs (term ↔ definition)
