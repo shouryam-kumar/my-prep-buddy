@@ -235,13 +235,16 @@ Branch: `feat/m4-feed`. The screens follow the E5 mockup (Row 2).
   - a small XP reward through the server, within the daily activity cap
 - [x] **M4.5 Explore:** search on top, subject chips, a strict 3-column grid of topics with their illustrations. `lib/learn/explore_repository.dart` loads the topic tree in one request (cover image and card/question counts per topic) and keeps a copy for offline; `lib/screens/explore_screen.dart` shows each subject's sections (first two rows, "Open" for all), topic pages at `/practice/explore`, and a sheet with "Learn the cards" / "Practise questions" for a topic. Tests: 21/21.
 - [x] **M4.6 Profile:** subject-mastery rings, plus Saved / Mistakes / Mastered tabs in the same 3-column grid. `lib/screens/profile/my_cards_section.dart` (own profile only): one ring per Learn subject (lessons finished), and the card shelves from the RevisionStore. A card opens a revision story starting with it. Cards now count their misses (`lapses`), so Mistakes holds missed cards until they are mastered; misses recorded before this are not counted. `FeedRepository.cardsByIds` shares the feed's on-device card cache, and `RevisionStore.changes` keeps the Profile tab current. Tests: 22/22.
-- [ ] **M4.7 Phone check** (light, dark, 1.3× font, offline), then open a pull request.
+- [x] **M4.7 Phone check** (light, dark, 1.3× font, offline), then open a pull request.
+  - Checked Home, the story, the 90-sec dash, Explore and Profile in light and dark, at 1.3× font, and offline after a cold start.
+  - Fixes from the check: the dash's right/wrong tint now fades; story captions on Home allow up to 1.15× and then ellipsize; the mastery rings grow with the font; Home shows the subject stories from the cache straight away offline; Profile's back arrow depends on the route (it stuck after a theme change made in Settings).
 
 ### M5 · Polish and v2 content (ongoing)
 - [ ] **Rewrite the 1,490 deactivated GA & GS questions:** write real options, check the answers against the cards and explanations, then re-activate them. Until then most GA & GS topics have 0–4 questions.
 - [ ] Clean up the cards flagged in `docs/data/learn_content_check.md`. Many duplicate terms are the same card entered twice (e.g. two "Mahayana Buddhism" cards).
 - [ ] Logical Reasoning has 582 questions on its root topic. Build a reasoning topic tree and file them, as was done for Quant.
 - [ ] 8 garbled or unclassifiable questions remain on the Quant and GA & GS roots. Fix or delete them.
+- [ ] Profile's header, stats and posts wait on the network (offline it shows "Aspirant" until it times out). Cache them like the Learn path.
 - [ ] Home "Today's focus" and goals can pick topics with no questions. Prefer topics with questions (M2 replaces this anyway).
 - [x] Leaderboard shows test accounts ("Dev User", "Prep Soldier"), and its back arrow didn't respond in testing. Replaced by leagues in M3.5.
 - Authoring for **Put in order** and **Tap the map** (a small admin script and hotspot JSON per image).

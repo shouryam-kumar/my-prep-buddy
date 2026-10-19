@@ -375,7 +375,7 @@ final GoRouter appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/me',
-              builder: (context, state) => const ProfileScreen(),
+              builder: (context, state) => const ProfileScreen(isTab: true),
             ),
           ],
         ),

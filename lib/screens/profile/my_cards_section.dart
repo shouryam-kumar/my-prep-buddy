@@ -45,8 +45,10 @@ class _SubjectMasteryRingsState extends State<SubjectMasteryRings> {
   Widget build(BuildContext context) {
     final c = context.prep;
     if (_courses.isEmpty) return const SizedBox.shrink();
+    // The ring plus two lines of text, which grow with the font size.
+    final text = MediaQuery.textScalerOf(context);
     return SizedBox(
-      height: 112,
+      height: 68 + 8 + text.scale(12) * 1.4 + text.scale(11) * 1.4 + 4,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: _courses.length,
@@ -58,7 +60,7 @@ class _SubjectMasteryRingsState extends State<SubjectMasteryRings> {
           return Semantics(
             label: '${course.name}: $pct% of lessons done',
             child: SizedBox(
-              width: 72,
+              width: 80,
               child: Column(children: [
                 SizedBox(
                   width: 68,

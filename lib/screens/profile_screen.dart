@@ -12,7 +12,10 @@ import 'package:exam_prep_os/screens/profile/my_cards_section.dart';
 
 class ProfileScreen extends StatefulWidget {
   final String? targetUserId;
-  const ProfileScreen({super.key, this.targetUserId});
+  /// The Profile tab, which has nothing to go back to (as opposed to a pushed
+  /// /profile page).
+  final bool isTab;
+  const ProfileScreen({super.key, this.targetUserId, this.isTab = false});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -249,9 +252,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        // Profile is also a tab, where there is nothing to go back to.
         automaticallyImplyLeading: false,
-        leading: context.canPop()
+        leading: !widget.isTab
             ? IconButton(
                 icon: Icon(Icons.arrow_back_ios_new_rounded, color: c.ink, size: 20),
                 onPressed: () => context.pop(),

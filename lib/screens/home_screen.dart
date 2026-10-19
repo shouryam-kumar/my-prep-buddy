@@ -44,6 +44,10 @@ class _HomeScreenState extends State<HomeScreen> {
         final saved = await _feedRepo.load(cachedOnly: true);
         if (mounted && saved.items.isNotEmpty) await _show(saved);
       } catch (_) {}
+      try {
+        final courses = await _learn.courses(cachedOnly: true);
+        if (mounted) setState(() => _courses = courses);
+      } catch (_) {}
     }
     try {
       final fresh = await _feedRepo.load();
@@ -226,46 +230,51 @@ class _StoriesRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.prep;
-    return SizedBox(
-      height: 104,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(Gap.pad - 4, 12, Gap.pad, 8),
-        children: [
-          _Story(
-            label: 'Due today',
-            ring: dueCount > 0 ? [c.accent, c.accent] : [c.line, c.line],
-            onTap: dueCount > 0 ? onDue : null,
-            child: Text('$dueCount',
-                style: TextStyle(color: dueCount > 0 ? c.accent : c.ink3, fontWeight: FontWeight.w800, fontSize: 18)),
-          ),
-          _Story(
-            label: '90-sec dash',
-            ring: [c.flame, c.xp, c.accent],
-            onTap: onDash,
-            child: Icon(Icons.bolt_rounded, color: c.xp, size: 28),
-          ),
-          for (final course in courses)
+    // Captions under the circles: allow some growth with the font size, then
+    // let them ellipsize.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.15,
+      child: SizedBox(
+        height: 108,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(Gap.pad - 4, 12, Gap.pad, 8),
+          children: [
             _Story(
-              label: course.name.replaceFirst('Indian ', ''),
-              ring: [courseColor(c, course.name), courseColor(c, course.name)],
-              onTap: () => onCourse(course),
-              child: Text(courseInitial(course.name),
-                  style: TextStyle(color: courseColor(c, course.name), fontWeight: FontWeight.w800, fontSize: 20)),
+              label: 'Due today',
+              ring: dueCount > 0 ? [c.accent, c.accent] : [c.line, c.line],
+              onTap: dueCount > 0 ? onDue : null,
+              child: Text('$dueCount',
+                  style: TextStyle(color: dueCount > 0 ? c.accent : c.ink3, fontWeight: FontWeight.w800, fontSize: 18)),
             ),
-          _Story(
-            label: 'Focus',
-            ring: [c.line, c.line],
-            onTap: () => context.push('/focus/setup'),
-            child: Icon(Icons.psychology_rounded, color: c.accent),
-          ),
-          _Story(
-            label: 'Coach',
-            ring: [c.line, c.line],
-            onTap: () => context.push('/home/ai-assistant'),
-            child: Icon(Icons.auto_awesome, color: c.accent),
-          ),
-        ],
+            _Story(
+              label: '90-sec dash',
+              ring: [c.flame, c.xp, c.accent],
+              onTap: onDash,
+              child: Icon(Icons.bolt_rounded, color: c.xp, size: 28),
+            ),
+            for (final course in courses)
+              _Story(
+                label: course.name.replaceFirst('Indian ', ''),
+                ring: [courseColor(c, course.name), courseColor(c, course.name)],
+                onTap: () => onCourse(course),
+                child: Text(courseInitial(course.name),
+                    style: TextStyle(color: courseColor(c, course.name), fontWeight: FontWeight.w800, fontSize: 20)),
+              ),
+            _Story(
+              label: 'Focus',
+              ring: [c.line, c.line],
+              onTap: () => context.push('/focus/setup'),
+              child: Icon(Icons.psychology_rounded, color: c.accent),
+            ),
+            _Story(
+              label: 'Coach',
+              ring: [c.line, c.line],
+              onTap: () => context.push('/home/ai-assistant'),
+              child: Icon(Icons.auto_awesome, color: c.accent),
+            ),
+          ],
+        ),
       ),
     );
   }
