@@ -233,7 +233,7 @@ Branch: `feat/m4-feed`. The screens follow the E5 mockup (Row 2).
 - [x] **M4.4 90-sec dash:** `lib/screens/feed/dash_screen.dart`, route `/home/dash`. XP comes through `claim_activity_xp('dash')`: a flat 10 for the first game of the day, inside the 150 cap (migration `20261019171912_dash_xp.sql`; dry run: 10 then 0). The phone check happens with the Home feed.
   - fast true/false from recent cards, with a combo meter, a timer and a results screen
   - a small XP reward through the server, within the daily activity cap
-- [ ] **M4.5 Explore:** search on top, subject chips, a strict 3-column grid of topics with their illustrations.
+- [x] **M4.5 Explore:** search on top, subject chips, a strict 3-column grid of topics with their illustrations. `lib/learn/explore_repository.dart` loads the topic tree in one request (cover image and card/question counts per topic) and keeps a copy for offline; `lib/screens/explore_screen.dart` shows each subject's sections (first two rows, "Open" for all), topic pages at `/practice/explore`, and a sheet with "Learn the cards" / "Practise questions" for a topic. Tests: 21/21.
 - [ ] **M4.6 Profile:** subject-mastery rings, plus Saved / Mistakes / Mastered tabs in the same 3-column grid.
 - [ ] **M4.7 Phone check** (light, dark, 1.3× font, offline), then open a pull request.
 

@@ -4,7 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:exam_prep_os/screens/main_scaffold.dart';
 import 'package:exam_prep_os/screens/home_screen.dart';
 import 'package:exam_prep_os/screens/planner_screen.dart';
-import 'package:exam_prep_os/screens/practice_screen.dart';
+import 'package:exam_prep_os/learn/explore_repository.dart';
+import 'package:exam_prep_os/screens/explore_screen.dart';
 import 'package:exam_prep_os/screens/tests_screen.dart';
 import 'package:exam_prep_os/screens/analytics_screen.dart';
 import 'package:exam_prep_os/screens/revision_screen.dart';
@@ -256,8 +257,12 @@ final GoRouter appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/practice',
-              builder: (context, state) => const PracticeScreen(),
+              builder: (context, state) => const ExploreScreen(),
               routes: [
+                GoRoute(
+                  path: 'explore',
+                  builder: (context, state) => ExploreTopicScreen(node: state.extra as ExploreNode),
+                ),
                 GoRoute(
                   path: 'topics',
                   builder: (context, state) {
