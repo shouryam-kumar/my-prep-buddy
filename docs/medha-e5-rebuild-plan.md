@@ -217,19 +217,34 @@ Starting point:
   - `lib/learn/levels.dart` uses Community's curve (level n from 25·(n-1)² XP, with titles), so Profile now matches ("Level 6" at 654 XP). `flutter test`: 13/13. `flutter analyze`: 0 errors.
 
 ### M4 · Home feed, Instagram layer (≈2 weeks)
-- Fixed regions: the app bar (wordmark, streak, XP, goal ring), the stories rail, the feed and the tab bar.
-- **Today's lesson** pinned at the top of the feed.
-- Exactly 3 post templates: card (double-tap = "Got it", carousel), quiz poll, and league/continue. Then "You're all caught up" at the end.
-- Stories = cards due for revision, from SRS. Swipe right = knew it, left = again.
-- 90-sec dash: true/false built from glossary pairs, with a combo meter.
-- Explore: a 3-column grid by subject, with search.
-- Profile: the streak freeze card, badges, and Saved / Mistakes / Mastered tabs.
+Branch: `feat/m4-feed`. The screens follow the E5 mockup (Row 2).
+
+- [x] **M4.1 Revision store and feed builder.** `lib/learn/revision_store.dart` (gaps grow 1 → 3 → 7 → 16 → 37 days; "mastered" at 3+ weeks; absorbs the M2 lesson mistakes), `lib/learn/feed_builder.dart` (pure, tested) and `lib/learn/feed_repository.dart` (pinned lesson, due / learned / fresh cards from the cached Learn path). `LessonEngine.quizFor` makes quiz posts. Tests: 19/19.
+  - A device-side spaced-repetition store for cards: due date and interval, saved, mastered. It absorbs the lesson mistakes saved in M2.
+  - `FeedBuilder` makes the feed: today's lesson pinned, then a fixed rhythm of card posts and quiz posts (built from cards), one league nudge, and "You're all caught up" after about 20 posts.
+  - Unit-tested.
+- [x] **M4.2 Home feed:**
+  - app bar (wordmark, streak, XP, daily-goal ring)
+  - stories rail: Due today, 90-sec dash, subjects, then Focus and Coach
+  - post templates with the same header and action row: double-tap or "Got it" with a burst, Save, Practise
+  - the caught-up end card
+  - the old Home sections move into the rail and the feed's end
+- [x] **M4.3 Revision story:** `lib/screens/feed/story_screen.dart`, route `/home/story`. The phone check happens with the Home feed (M4.2). drag right = knew it, left = again (with stamps), or use the buttons. Each choice reschedules the card.
+- [x] **M4.4 90-sec dash:** `lib/screens/feed/dash_screen.dart`, route `/home/dash`. XP comes through `claim_activity_xp('dash')`: a flat 10 for the first game of the day, inside the 150 cap (migration `20261019171912_dash_xp.sql`; dry run: 10 then 0). The phone check happens with the Home feed.
+  - fast true/false from recent cards, with a combo meter, a timer and a results screen
+  - a small XP reward through the server, within the daily activity cap
+- [x] **M4.5 Explore:** search on top, subject chips, a strict 3-column grid of topics with their illustrations. `lib/learn/explore_repository.dart` loads the topic tree in one request (cover image and card/question counts per topic) and keeps a copy for offline; `lib/screens/explore_screen.dart` shows each subject's sections (first two rows, "Open" for all), topic pages at `/practice/explore`, and a sheet with "Learn the cards" / "Practise questions" for a topic. Tests: 21/21.
+- [x] **M4.6 Profile:** subject-mastery rings, plus Saved / Mistakes / Mastered tabs in the same 3-column grid. `lib/screens/profile/my_cards_section.dart` (own profile only): one ring per Learn subject (lessons finished), and the card shelves from the RevisionStore. A card opens a revision story starting with it. Cards now count their misses (`lapses`), so Mistakes holds missed cards until they are mastered; misses recorded before this are not counted. `FeedRepository.cardsByIds` shares the feed's on-device card cache, and `RevisionStore.changes` keeps the Profile tab current. Tests: 22/22.
+- [x] **M4.7 Phone check** (light, dark, 1.3× font, offline), then open a pull request.
+  - Checked Home, the story, the 90-sec dash, Explore and Profile in light and dark, at 1.3× font, and offline after a cold start.
+  - Fixes from the check: the dash's right/wrong tint now fades; story captions on Home allow up to 1.15× and then ellipsize; the mastery rings grow with the font; Home shows the subject stories from the cache straight away offline; Profile's back arrow depends on the route (it stuck after a theme change made in Settings).
 
 ### M5 · Polish and v2 content (ongoing)
 - [ ] **Rewrite the 1,490 deactivated GA & GS questions:** write real options, check the answers against the cards and explanations, then re-activate them. Until then most GA & GS topics have 0–4 questions.
 - [ ] Clean up the cards flagged in `docs/data/learn_content_check.md`. Many duplicate terms are the same card entered twice (e.g. two "Mahayana Buddhism" cards).
 - [ ] Logical Reasoning has 582 questions on its root topic. Build a reasoning topic tree and file them, as was done for Quant.
 - [ ] 8 garbled or unclassifiable questions remain on the Quant and GA & GS roots. Fix or delete them.
+- [ ] Profile's header, stats and posts wait on the network (offline it shows "Aspirant" until it times out). Cache them like the Learn path.
 - [ ] Home "Today's focus" and goals can pick topics with no questions. Prefer topics with questions (M2 replaces this anyway).
 - [x] Leaderboard shows test accounts ("Dev User", "Prep Soldier"), and its back arrow didn't respond in testing. Replaced by leagues in M3.5.
 - Authoring for **Put in order** and **Tap the map** (a small admin script and hotspot JSON per image).

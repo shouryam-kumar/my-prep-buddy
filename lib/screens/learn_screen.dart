@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:exam_prep_os/learn/course_style.dart';
 import 'package:exam_prep_os/learn/learn_repository.dart';
 import 'package:exam_prep_os/learn/lesson_engine.dart';
 import 'package:exam_prep_os/services/streak_service.dart';
@@ -258,14 +259,6 @@ class _LearnScreenState extends State<LearnScreen> {
   }
 }
 
-Color _courseColor(PrepColors c, String name) {
-  final n = name.toLowerCase();
-  if (n.contains('geograph')) return c.geo;
-  if (n.contains('polity')) return c.pol;
-  if (n.contains('histor')) return c.his;
-  if (n.contains('econom')) return c.eco;
-  return c.accent;
-}
 
 class _CourseBadge extends StatelessWidget {
   final String name;
@@ -274,13 +267,13 @@ class _CourseBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = _courseColor(context.prep, name);
+    final color = courseColor(context.prep, name);
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(size * 0.3)),
-      child: Text(name.isEmpty ? '?' : name.replaceFirst('Indian ', '')[0],
+      child: Text(courseInitial(name),
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: size * 0.45)),
     );
   }
@@ -294,7 +287,7 @@ class _CourseHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.prep;
-    final color = _courseColor(c, course.name);
+    final color = courseColor(c, course.name);
     final left = course.lessonCount - course.lessonsDone;
     return Container(
       padding: const EdgeInsets.all(18),

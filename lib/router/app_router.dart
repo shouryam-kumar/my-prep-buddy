@@ -4,7 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:exam_prep_os/screens/main_scaffold.dart';
 import 'package:exam_prep_os/screens/home_screen.dart';
 import 'package:exam_prep_os/screens/planner_screen.dart';
-import 'package:exam_prep_os/screens/practice_screen.dart';
+import 'package:exam_prep_os/learn/explore_repository.dart';
+import 'package:exam_prep_os/screens/explore_screen.dart';
 import 'package:exam_prep_os/screens/tests_screen.dart';
 import 'package:exam_prep_os/screens/analytics_screen.dart';
 import 'package:exam_prep_os/screens/revision_screen.dart';
@@ -29,6 +30,9 @@ import 'package:exam_prep_os/screens/notifications_screen.dart';
 import 'package:exam_prep_os/screens/profile_setup_screen.dart';
 import 'package:exam_prep_os/screens/generating_plan_screen.dart';
 import 'package:exam_prep_os/screens/league_screen.dart';
+import 'package:exam_prep_os/screens/feed/story_screen.dart';
+import 'package:exam_prep_os/screens/feed/dash_screen.dart';
+import 'package:exam_prep_os/learn/feed_builder.dart';
 import 'package:exam_prep_os/screens/focus/focus_setup_screen.dart';
 import 'package:exam_prep_os/screens/focus/focus_active_screen.dart';
 import 'package:exam_prep_os/screens/focus/focus_completion_screen.dart';
@@ -234,6 +238,16 @@ final GoRouter appRouter = GoRouter(
                   path: 'league',
                   builder: (context, state) => const LeagueScreen(),
                 ),
+                GoRoute(
+                  path: 'dash',
+                  parentNavigatorKey: _rootNavigatorKey,
+                  builder: (context, state) => DashScreen(cards: state.extra as List<FeedCard>),
+                ),
+                GoRoute(
+                  path: 'story',
+                  parentNavigatorKey: _rootNavigatorKey,
+                  builder: (context, state) => StoryScreen(args: state.extra as StoryArgs),
+                ),
               ],
             ),
           ],
@@ -243,8 +257,12 @@ final GoRouter appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/practice',
-              builder: (context, state) => const PracticeScreen(),
+              builder: (context, state) => const ExploreScreen(),
               routes: [
+                GoRoute(
+                  path: 'explore',
+                  builder: (context, state) => ExploreTopicScreen(node: state.extra as ExploreNode),
+                ),
                 GoRoute(
                   path: 'topics',
                   builder: (context, state) {
@@ -357,7 +375,7 @@ final GoRouter appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/me',
-              builder: (context, state) => const ProfileScreen(),
+              builder: (context, state) => const ProfileScreen(isTab: true),
             ),
           ],
         ),

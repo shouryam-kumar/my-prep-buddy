@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:exam_prep_os/learn/lesson_engine.dart';
+import 'package:exam_prep_os/learn/revision_store.dart';
 
 /// Card images are stored as paths in the `capsule_graphics` bucket (some
 /// rows hold a full URL instead); this returns a loadable URL either way.
@@ -307,19 +308,8 @@ class LearnRepository {
     }
   }
 
-  /// Cards the learner got wrong, to come back in revision (used by the feed
-  /// in M4). Due the next day.
-  Future<void> addMistakes(Iterable<String> cardIds) async {
-    if (cardIds.isEmpty) return;
-    final prefs = await _prefs;
-    final key = 'learn_mistakes_$_userId';
-    final due = DateTime.now().add(const Duration(days: 1)).toIso8601String().split('T').first;
-    final saved = Map<String, dynamic>.from(jsonDecode(prefs.getString(key) ?? '{}') as Map);
-    for (final id in cardIds) {
-      saved[id] = due;
-    }
-    await prefs.setString(key, jsonEncode(saved));
-  }
+  /// Cards the learner got wrong come back in revision tomorrow.
+  Future<void> addMistakes(Iterable<String> cardIds) => RevisionStore.instance.mistakes(cardIds);
 
   /// Network first; on failure fall back to the last copy saved on the device.
   Future<T> _cached<T>(String key, T Function(dynamic json) decode, Future<Object?> Function() fetch,
