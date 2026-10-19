@@ -34,10 +34,12 @@ class NotificationService extends ChangeNotifier {
     tz_init.initializeTimeZones();
     
     const androidSettings = AndroidInitializationSettings('ic_notification');
+    // Don't prompt on iOS at launch either: requestPermission() asks after
+    // the first finished lesson, as on Android.
     const iosSettings = DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestBadgePermission: true,
-      requestSoundPermission: true,
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
     );
     
     const initSettings = InitializationSettings(
