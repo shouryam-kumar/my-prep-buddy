@@ -128,7 +128,7 @@ class _TestsScreenState extends State<TestsScreen> {
                     _buildFormatTile(
                       context,
                       title: 'Full-length test',
-                      subtitle: '200 questions · 2 hours · matches real exam',
+                      subtitle: '100 questions · 60 min · like the real Tier 1',
                       icon: Icons.assignment_rounded,
                       onTap: () => _launchMockSimulation(context, isFull: true),
                     ),
@@ -412,7 +412,7 @@ class _TestsScreenState extends State<TestsScreen> {
       extra: {
         'title': title ?? (isFull ? 'Official Full Mock' : 'Sectional Mock'),
         'questionCount': isFull ? 100 : questionCount,
-        'timeLimit': isFull ? 120 : timeLimit,
+        'timeLimit': isFull ? 60 : timeLimit, // SSC CGL Tier 1: 100 questions in 60 min
         'subject': subject,
         'strategy': 'Balanced Precision',
         'tag': 'SSC CGL 2025', // Assuming this was intended or needed

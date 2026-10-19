@@ -888,14 +888,22 @@ class SupabaseService {
       final prefs = await SharedPreferences.getInstance();
       final strategyPriority = prefs.getString('strategy_priority') ?? 'Balanced Verbal Anchor';
       
-      // 1. Fetch active leaf topics
+      // 1. Fetch active topics with something to study: cards for a theory
+      // block, questions for a practice block. Group topics (e.g. "Ancient
+      // History") have neither and are left out.
       final topicsRes = await _client
           .from('topics')
-          .select()
+          .select('*, cards:knowledge_capsules(count), questions(count)')
           .not('parent_id', 'is', null)
-          .eq('is_active', true);
-      
-      final List<Map<String, dynamic>> leafTopics = List<Map<String, dynamic>>.from(topicsRes as List);
+          .eq('is_active', true)
+          .eq('questions.is_active', true);
+
+      int count(Object? embedded) =>
+          embedded is List && embedded.isNotEmpty ? (embedded.first['count'] as num? ?? 0).toInt() : 0;
+      final List<Map<String, dynamic>> leafTopics = [
+        for (final t in List<Map<String, dynamic>>.from(topicsRes as List))
+          {...t, 'card_count': count(t['cards']), 'question_count': count(t['questions'])},
+      ].where((t) => (t['card_count'] as int) > 0 || (t['question_count'] as int) > 0).toList();
       if (leafTopics.isEmpty) return;
 
       // 2. Fetch current performance
@@ -971,7 +979,7 @@ class SupabaseService {
           
           final topicId = rev['topic_id'] as String;
           final topic = leafTopics.firstWhere((t) => t['id'] == topicId, orElse: () => {});
-          if (topic.isNotEmpty) {
+          if (topic.isNotEmpty && (topic['question_count'] as int) > 0) {
             int taskTime = isRecoveryMode ? 10 : 15;
             plansToInsert.add({
               'user_id': userId,
@@ -1006,8 +1014,8 @@ class SupabaseService {
           int theoryTime = (isRecoveryMode ? 10 : (accuracy < 0.4 ? 25 : 15) * velocityFactor).toInt();
           int practiceTime = (isRecoveryMode ? 15 : (accuracy < 0.4 ? 20 : 35) * velocityFactor).toInt();
 
-          // Theory Block
-          if (allocatedMins + theoryTime <= dailyLimitMins) {
+          // Theory Block (needs cards)
+          if ((topic['card_count'] as int) > 0 && allocatedMins + theoryTime <= dailyLimitMins) {
             plansToInsert.add({
               'user_id': userId,
               'topic_id': topicId,
@@ -1022,8 +1030,8 @@ class SupabaseService {
             allocatedMins += theoryTime;
           }
 
-          // Practice Block
-          if (allocatedMins + practiceTime <= dailyLimitMins) {
+          // Practice Block (needs questions)
+          if ((topic['question_count'] as int) > 0 && allocatedMins + practiceTime <= dailyLimitMins) {
             plansToInsert.add({
               'user_id': userId,
               'topic_id': topicId,
