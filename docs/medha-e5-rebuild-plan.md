@@ -219,7 +219,7 @@ Starting point:
 ### M4 · Home feed, Instagram layer (≈2 weeks)
 Branch: `feat/m4-feed`. The screens follow the E5 mockup (Row 2).
 
-- [ ] **M4.1 Revision store and feed builder.**
+- [x] **M4.1 Revision store and feed builder.** `lib/learn/revision_store.dart` (gaps grow 1 → 3 → 7 → 16 → 37 days; "mastered" at 3+ weeks; absorbs the M2 lesson mistakes), `lib/learn/feed_builder.dart` (pure, tested) and `lib/learn/feed_repository.dart` (pinned lesson, due / learned / fresh cards from the cached Learn path). `LessonEngine.quizFor` makes quiz posts. Tests: 19/19.
   - A device-side spaced-repetition store for cards: due date and interval, saved, mastered. It absorbs the lesson mistakes saved in M2.
   - `FeedBuilder` makes the feed: today's lesson pinned, then a fixed rhythm of card posts and quiz posts (built from cards), one league nudge, and "You're all caught up" after about 20 posts.
   - Unit-tested.

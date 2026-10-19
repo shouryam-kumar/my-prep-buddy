@@ -161,6 +161,11 @@ class LessonEngine {
     return exercises;
   }
 
+  /// A single fair multiple-choice question about [card] (for the feed's
+  /// quiz posts), or null when the topic can't supply fair wrong options.
+  static ChoiceExercise? quizFor(LessonCard card, List<LessonCard> pool, Random rnd) =>
+      _termForDefinition(card, pool, rnd) ?? _fillBlank(card, pool, rnd);
+
   static ChoiceExercise? _termForDefinition(LessonCard card, List<LessonCard> pool, Random rnd) {
     if (!card.hasPair || _contains(card.definition, card.term)) return null; // definition gives it away
     final distractors = _distractors(card, pool, rnd);
