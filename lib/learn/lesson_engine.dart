@@ -52,7 +52,7 @@ class ConceptExercise extends Exercise {
   Exercise asRetry() => this;
 }
 
-/// "Which of these fits: <definition>?" — or, for fill-the-blank, the card's
+/// "Which of these fits: `definition`?" — or, for fill-the-blank, the card's
 /// sentence with the term blanked out.
 class ChoiceExercise extends Exercise {
   final ChoiceKind kind;
@@ -70,7 +70,7 @@ class ChoiceExercise extends Exercise {
 
 enum ChoiceKind { termForDefinition, fillBlank }
 
-/// "<term>: <definition>. True or false?"
+/// "`term`: `definition`. True or false?"
 class TrueFalseExercise extends Exercise {
   final String statement;
   final bool isTrue;

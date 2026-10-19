@@ -22,6 +22,7 @@ import 'package:exam_prep_os/screens/live_test_screen.dart';
 import 'package:exam_prep_os/screens/concept_deck_screen.dart';
 import 'package:exam_prep_os/screens/search_screen.dart';
 import 'package:exam_prep_os/screens/learn_screen.dart';
+import 'package:exam_prep_os/screens/lesson_screen.dart';
 import 'package:exam_prep_os/screens/dev/design_preview_screen.dart';
 import 'package:exam_prep_os/screens/notifications_screen.dart';
 
@@ -314,6 +315,13 @@ final GoRouter appRouter = GoRouter(
             GoRoute(
               path: '/learn',
               builder: (context, state) => const LearnScreen(),
+              routes: [
+                GoRoute(
+                  path: 'lesson',
+                  parentNavigatorKey: _rootNavigatorKey,
+                  builder: (context, state) => LessonScreen(args: state.extra as LessonArgs),
+                ),
+              ],
             ),
           ],
         ),

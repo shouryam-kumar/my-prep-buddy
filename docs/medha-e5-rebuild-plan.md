@@ -143,23 +143,26 @@ Lessons are cut from the cards on the device, so new cards join automatically. O
 - [x] **M2.3 Content check script.** It flags lessons whose generated exercises could be ambiguous (near-identical definitions, terms missing from their sentence).
   - Run `dart run tool/content_check.dart docs/data/learn_content_check.md`. It is read-only and uses the public key.
   - Results: 164 topics, 2,745 cards, 562 lessons. Every card gets a graded check. 56 duplicate terms and 181 near-identical definition pairs are kept apart by the engine.
-- [ ] **M2.4 Learn path screen:**
+- [x] **M2.4 Learn path screen:**
   - course picker and course header with progress
   - finished units collapsed
   - the current unit as a timeline (done / current / next)
   - this replaces the interim Learn tab
   - **Suggest, don't lock** (owner, 19 Oct): every unit is open, and the path only highlights the suggested next lesson. Lessons inside a unit stay in order.
   - [x] Curriculum order: `topics.sort_order` for the 198 GA & GS courses, sections and units (migration `20261019154052_topic_sort_order.sql`, applied and verified with no gaps or duplicates).
-- [ ] **M2.5 Lesson screen:**
+- [x] **M2.5 Lesson screen:**
   - segmented progress and a combo counter
   - the feedback sheet
   - exercise widgets for all 5 types
   - closing mid-lesson asks first
-- [ ] **M2.6 Lesson complete:**
+- [x] **M2.6 Lesson complete:**
   - trophy, XP, accuracy, time
   - progress saved and XP awarded
   - mistakes added to revision
   - "Next lesson" button
+  - Checked on the phone (owner OK'd a real completion): History › Stone Age, Lesson 1 played end to end with every exercise type, a deliberate mistake that came back at the end, and a match slip. Result: 86%, 2 stars, +14 XP, streak 1 → 2. The path then showed Lesson 1 done and Lesson 2 next.
+  - Offline: a result that can't be sent is queued on the phone and sent on the next path load.
+  - Fixed during testing: lessons opened in reverse (Supabase Dart `.order()` defaults to descending), and card images used raw storage paths.
 - [ ] **M2.7 Offline:** the course structure and the current unit's cards are cached. Images are cached to disk.
 - [ ] **M2.8 Replace the stock counter test** with LessonEngine tests. Check on the phone, then open a pull request.
 
