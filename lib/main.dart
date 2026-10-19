@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/router/app_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -11,6 +13,11 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Figtree ships with the app (assets/google_fonts); list its licence.
+  LicenseRegistry.addLicense(() async* {
+    final license = await rootBundle.loadString('assets/google_fonts/OFL.txt');
+    yield LicenseEntryWithLineBreaks(['Figtree'], license);
+  });
 
   // Load environment variables
   try {

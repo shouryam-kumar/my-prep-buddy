@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:exam_prep_os/learn/levels.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:exam_prep_os/services/streak_service.dart';
 import 'package:intl/intl.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
@@ -48,42 +51,75 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _isLoading = _profile == null;
       _refreshes++;
     });
-    try {
-      final service = context.read<SupabaseService>();
-      final currentUser = service.effectiveUserId;
-      _isOwnProfile = widget.targetUserId == null || widget.targetUserId == currentUser;
+    final service = context.read<SupabaseService>();
+    final currentUser = service.effectiveUserId;
+    _isOwnProfile = widget.targetUserId == null || widget.targetUserId == currentUser;
+    final userId = widget.targetUserId ?? currentUser;
+    final cacheKey = 'profile_view_$userId';
+    final prefs = await SharedPreferences.getInstance();
 
-      final userId = widget.targetUserId ?? currentUser;
+    // The saved copy first, so Profile opens instantly and works offline.
+    if (_profile == null) {
+      try {
+        final saved = prefs.getString(cacheKey);
+        if (saved != null && mounted) _apply(Map<String, dynamic>.from(jsonDecode(saved) as Map));
+      } catch (_) {}
+    }
+
+    try {
       final results = await Future.wait([
         service.getPublicProfileData(userId),
         service.getActivityHeatmap(userId, days: _heatmapWeeks * 7),
         service.getUserForumPosts(userId),
         service.getBestMockScore(userId),
-      ]);
+      ]).timeout(const Duration(seconds: 10));
       final pubData = results[0] as Map<String, dynamic>;
       final posts = results[2] as ({List<Map<String, dynamic>> posts, int total});
-
-      if (mounted) {
-        setState(() {
-          _profile = pubData['profile'] as Profile?;
-          _stats = {
-            'streak': pubData['streak'],
-            'mockTestsCount': pubData['mockCount'],
-          };
-          _topStrength = pubData['topStrength'];
-          _topWeakness = pubData['topWeakness'];
-          _joinedAt = DateTime.tryParse(pubData['created_at']?.toString() ?? '');
-          _heatmap = results[1] as Map<String, double>;
-          _posts = posts.posts;
-          _postCount = posts.total;
-          _bestMock = results[3] as double?;
-          _isLoading = false;
-        });
+      final snapshot = <String, dynamic>{
+        'profile': (pubData['profile'] as Profile?)?.toJson(),
+        'streak': pubData['streak'],
+        'mockCount': pubData['mockCount'],
+        'created_at': pubData['created_at']?.toString(),
+        'topStrength': pubData['topStrength'],
+        'topWeakness': pubData['topWeakness'],
+        'heatmap': results[1] as Map<String, double>,
+        'posts': posts.posts,
+        'postTotal': posts.total,
+        'bestMock': results[3] as double?,
+      };
+      if (mounted) _apply(snapshot);
+      try {
+        await prefs.setString(cacheKey, jsonEncode(snapshot));
+      } catch (e) {
+        debugPrint('Profile: not cached ($e)');
       }
     } catch (e) {
       debugPrint('Error loading profile: $e');
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  /// Shows a profile snapshot: fresh from the server or the saved copy.
+  void _apply(Map<String, dynamic> data) {
+    final profileJson = data['profile'];
+    setState(() {
+      _profile = profileJson is Map ? Profile.fromJson(Map<String, dynamic>.from(profileJson)) : null;
+      _stats = {
+        'streak': data['streak'],
+        'mockTestsCount': data['mockCount'],
+      };
+      _topStrength = data['topStrength'] == null ? null : Map<String, dynamic>.from(data['topStrength'] as Map);
+      _topWeakness = data['topWeakness'] == null ? null : Map<String, dynamic>.from(data['topWeakness'] as Map);
+      _joinedAt = DateTime.tryParse(data['created_at']?.toString() ?? '');
+      _heatmap = {
+        for (final e in Map<String, dynamic>.from(data['heatmap'] as Map? ?? const {}).entries)
+          e.key: (e.value as num).toDouble(),
+      };
+      _posts = [for (final p in data['posts'] as List? ?? const []) Map<String, dynamic>.from(p as Map)];
+      _postCount = (data['postTotal'] as num?)?.toInt() ?? _posts.length;
+      _bestMock = (data['bestMock'] as num?)?.toDouble();
+      _isLoading = false;
+    });
   }
 
   void _showEditNameDialog() {

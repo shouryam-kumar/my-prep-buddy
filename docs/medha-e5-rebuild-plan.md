@@ -98,7 +98,7 @@ Branch: `feat/m1-design-system`. Screens keep reading colours through `context.p
   - Theme follows the system by default.
   - Settings now has an Auto / Light / Dark control. Checked in both themes on the phone.
 - [x] **M1.2 Figtree** replaces Plus Jakarta Sans, with the type scale from the mockup.
-  - [ ] Follow-up: `google_fonts` downloads Figtree on first launch and caches it. Bundle the font files so even a first launch offline uses Figtree.
+  - [x] Follow-up: `google_fonts` downloads Figtree on first launch and caches it. Bundle the font files so even a first launch offline uses Figtree. Done in M5.2.
 - [x] **M1.3 Shared widgets** in `lib/widgets/medha/` (import `medha.dart`; `ConfettiBurst` is the confetti):
   - `PressableButton`, `SoftCard`, `Pill`, `ProgressSegments`, `FeedbackSheet`, `StreakFlame`, `XpPill`, `Confetti`, `TrophyLand`
   - each respects reduced motion
@@ -258,14 +258,20 @@ Branch: `feat/m5-polish`. Order chosen 20 Oct 2026: security first, then app pol
     - the AI tutor gets the revealed answer
     - Quick quiz: 2/100 graded on the server, 102 s stored, 2 XP
   - [x] Follow-up applied 20 Oct (`20261019192206_start_mock_limit.sql`, dry run first). The Quick quiz and "All subjects" sets now issue the requested count, round-robin across sections: 10 = English 3, GA & GS 3, Reasoning 2, Quant 2. The phone shows "Question 1 of 3" in section 1/4. The Tests card also refreshes after a test (it showed the previous mock).
-  - [ ] Copy: the Full-length test card says "200 questions · 2 hours", but it issues 100 (25 per section). Fix in the polish round.
+  - [x] Copy: the Full-length test card says "200 questions · 2 hours", but it issues 100 (25 per section). Fixed in M5.2.
   - [ ] Check the onboarding diagnostic on the phone (it only runs during onboarding).
+- [x] **M5.2 App polish.**
+  - Profile keeps a copy of its view on the device (`profile_view_<user>`). It opens instantly and works offline: after an offline cold start it showed the real name, stats and rings.
+  - Figtree ships with the app: 7 weights plus italic in `assets/google_fonts/`. They were downloaded from the same fonts.gstatic.com files `google_fonts` uses, each checked against the package's SHA-256. The OFL licence is listed in the app's licences.
+  - The study planner gives theory blocks only to topics with cards and practice blocks only to topics with questions. Group topics had neither.
+  - The Full-length test now matches SSC CGL Tier 1, on the card and in the timer: 100 questions in 60 minutes (it ran 100 in 120 minutes and said "200 questions · 2 hours").
+  - Re-tapping a tab already returns it to its start. Checked: Explore → Ancient History → tap Explore.
 - [ ] **Rewrite the 1,490 deactivated GA & GS questions:** write real options, check the answers against the cards and explanations, then re-activate them. Until then most GA & GS topics have 0–4 questions.
 - [ ] Clean up the cards flagged in `docs/data/learn_content_check.md`. Many duplicate terms are the same card entered twice (e.g. two "Mahayana Buddhism" cards).
 - [ ] Logical Reasoning has 582 questions on its root topic. Build a reasoning topic tree and file them, as was done for Quant.
 - [ ] 8 garbled or unclassifiable questions remain on the Quant and GA & GS roots. Fix or delete them.
-- [ ] Profile's header, stats and posts wait on the network (offline it shows "Aspirant" until it times out). Cache them like the Learn path.
-- [ ] Home "Today's focus" and goals can pick topics with no questions. Prefer topics with questions (M2 replaces this anyway).
+- [x] Profile's header, stats and posts wait on the network (offline it shows "Aspirant" until it times out). Cache them like the Learn path. Done in M5.2.
+- [x] Home "Today's focus" and goals can pick topics with no questions. Prefer topics with questions (M2 replaces this anyway). The M4 feed replaced Today's focus. The study planner had the same problem; it was fixed in M5.2.
 - [x] Leaderboard shows test accounts ("Dev User", "Prep Soldier"), and its back arrow didn't respond in testing. Replaced by leagues in M3.5.
 - Authoring for **Put in order** and **Tap the map** (a small admin script and hotspot JSON per image).
 - Quant, Reasoning and English broken into topics, so they can join the Learn path.
