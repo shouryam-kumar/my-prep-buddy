@@ -171,11 +171,38 @@ Lessons are cut from the cards on the device, so new cards join automatically. O
   - `flutter test`: 10/10 passing. `flutter analyze`: 0 errors.
 
 ### M3 · Habit loop (≈1–2 weeks)
-- Streak rules: one lesson or 10 feed actions counts as a day.
-- Streak freeze: buy it for 200 XP, and it is used automatically when a day is missed.
-- **Streak-at-risk notification** at the student's usual study time (`flutter_local_notifications` is already a dependency).
-- Weekly league: groups of about 30 students sorted by XP, and a "you were passed" nudge. This needs a small `league_weeks` table and a scheduled function.
-- Fold `profiles.streak_count`/`total_xp` and `user_streaks` into **one** source of truth (the audit found inconsistent numbers).
+Branch: `feat/m3-habit-loop`. Order chosen 19 Oct 2026: M3 before M4.
+
+Starting point:
+- XP and streak are stored twice (`profiles` and `user_streaks`).
+- `award_xp(amount)` accepts any amount from the app, and `increment_streak(user_id)` can bump anyone's streak.
+- Level is computed two ways (Profile "Level 1" vs Community "LVL 6").
+- There is no scheduler (no pg_cron), so weekly rollover is done lazily.
+
+- [ ] **M3.1 XP and streak on the server.**
+  - All XP goes through one internal `grant_xp()` that logs to a new `xp_events` table (this enables weekly totals).
+  - `user_streaks` is the single streak record, with streak freezes. `profiles` stays in sync for older screens.
+  - New RPCs, all using the signed-in user only: `sync_streak()` (applies freezes or resets after missed days), `count_study_day()`, `buy_streak_freeze()` (200 XP, at most 2 owned), `claim_daily_bonus()` (5 XP, once a day).
+  - `award_xp` and `increment_streak` can no longer be called from the app.
+  - `complete_lesson` uses `grant_xp` and also returns the streak.
+- [ ] **M3.2 App uses one streak/XP state.**
+  - Synced on app open.
+  - Lessons, practice sessions and finished decks count the day.
+  - Home, Learn, Profile and the sidebar all read the same numbers.
+- [ ] **M3.3 Streak freeze and streak states:**
+  - a freeze card on Profile (buy for 200 XP)
+  - Home's streak card shows "done today" / "at risk" / "a freeze saved your streak"
+- [ ] **M3.4 Streak-at-risk reminder:**
+  - a local notification at the reminder time, only if today isn't done yet; it is cancelled as soon as the day counts
+  - the reminder time is set in Settings
+  - notification permission is asked after the first finished lesson, not at launch
+- [ ] **M3.5 Weekly leagues:**
+  - tiers Bronze → Silver → Gold → Sapphire → Ruby, in groups of up to 30
+  - the top 7 move up and the bottom 5 move down when the next week starts
+  - one `get_my_league()` RPC does it all, lazily
+  - a League screen replaces the leaderboard
+  - test accounts are excluded
+- [ ] **M3.6 One level formula** everywhere. Phone check, then open a pull request.
 
 ### M4 · Home feed, Instagram layer (≈2 weeks)
 - Fixed regions: the app bar (wordmark, streak, XP, goal ring), the stories rail, the feed and the tab bar.
