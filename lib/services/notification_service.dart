@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz_init;
+import 'package:timezone/timezone.dart' as tz;
 
 class LocalNotification {
   final String title;
@@ -51,11 +52,52 @@ class NotificationService extends ChangeNotifier {
       },
     );
 
-    if (defaultTargetPlatform == TargetPlatform.android) {
-      final androidImplementation = _localNotifications.resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>();
-      await androidImplementation?.requestNotificationsPermission();
-    }
+    // Permission is asked after the first finished lesson (see
+    // requestPermission), not on first launch.
+  }
+
+  /// Asks for notification permission once (Android 13+/iOS); later calls do
+  /// nothing. Returns whether notifications are allowed.
+  Future<bool> requestPermission() async {
+    if (kIsWeb) return false;
+    final android = _localNotifications
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    if (android != null) return await android.requestNotificationsPermission() ?? false;
+    final ios = _localNotifications
+        .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
+    return await ios?.requestPermissions(alert: true, badge: true, sound: true) ?? false;
+  }
+
+  static const _streakReminderId = 4201;
+
+  /// Schedules the streak reminder for [at] (replacing any earlier one).
+  Future<void> scheduleStreakReminder({required DateTime at, required String title, required String body}) async {
+    if (kIsWeb) return;
+    await _localNotifications.cancel(id: _streakReminderId);
+    if (!at.isAfter(DateTime.now())) return;
+    await _localNotifications.zonedSchedule(
+      id: _streakReminderId,
+      title: title,
+      body: body,
+      scheduledDate: tz.TZDateTime.from(at, tz.UTC),
+      notificationDetails: const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'streak_reminder',
+          'Streak reminder',
+          channelDescription: 'One evening nudge when you haven\'t studied yet today',
+          importance: Importance.high,
+          priority: Priority.high,
+        ),
+        iOS: DarwinNotificationDetails(),
+      ),
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      payload: 'streak_reminder',
+    );
+  }
+
+  Future<void> cancelStreakReminder() async {
+    if (kIsWeb) return;
+    await _localNotifications.cancel(id: _streakReminderId);
   }
 
   Future<void> showRealNotification({

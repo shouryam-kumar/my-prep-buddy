@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:provider/provider.dart';
+import 'package:exam_prep_os/services/notification_service.dart';
+import 'package:exam_prep_os/services/streak_service.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:exam_prep_os/models/profile.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:exam_prep_os/widgets/content_cards.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -17,9 +18,6 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _isLoading = true;
   Profile? _profile;
-  bool _morningReminders = true;
-  bool _mockAlerts = false;
-  bool _glassEffects = true;
 
   @override
   void initState() {
@@ -29,8 +27,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _loadSettings() async {
     final service = context.read<SupabaseService>();
-    final prefs = await SharedPreferences.getInstance();
-    
     try {
       final userId = service.currentUser?.id;
       if (userId != null) {
@@ -44,9 +40,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       
       if (mounted) {
         setState(() {
-          _morningReminders = prefs.getBool('settings_morning_reminders') ?? true;
-          _mockAlerts = prefs.getBool('settings_mock_alerts') ?? false;
-          _glassEffects = prefs.getBool('settings_glass_effects') ?? true;
           _isLoading = false;
         });
       }
@@ -58,41 +51,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         });
       }
     }
-  }
-
-  Future<void> _toggleMorningReminders(bool value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('settings_morning_reminders', value);
-    setState(() {
-      _morningReminders = value;
-    });
-    
-    if (mounted) {
-      final c = context.prep;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(value ? 'Morning reminders enabled!' : 'Morning reminders disabled!'),
-          backgroundColor: c.accent,
-          duration: const Duration(seconds: 1),
-        ),
-      );
-    }
-  }
-
-  Future<void> _toggleMockAlerts(bool value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('settings_mock_alerts', value);
-    setState(() {
-      _mockAlerts = value;
-    });
-  }
-
-  Future<void> _toggleGlassEffects(bool value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('settings_glass_effects', value);
-    setState(() {
-      _glassEffects = value;
-    });
   }
 
   Future<void> _showTargetExamPicker() async {
@@ -336,16 +294,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               
-              _buildSettingTile(
-                context,
-                'Glassmorphism Effects',
-                'Blur effects on cards',
-                trailing: Switch(
-                  value: _glassEffects,
-                  onChanged: _toggleGlassEffects,
-                  activeThumbColor: c.accent,
-                ),
-              ),
 
               const SizedBox(height: 20),
 
@@ -367,25 +315,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SizedBox(height: 20),
 
               _buildSectionHeader('Notifications'),
-              _buildSettingTile(
-                context,
-                'Morning Reminders',
-                'Plan your day at 8:00 AM',
-                trailing: Switch(
-                  value: _morningReminders,
-                  onChanged: _toggleMorningReminders,
-                  activeThumbColor: c.accent,
-                ),
-              ),
-              _buildSettingTile(
-                context,
-                'Mock Test Alerts',
-                'New mock tests release',
-                trailing: Switch(
-                  value: _mockAlerts,
-                  onChanged: _toggleMockAlerts,
-                  activeThumbColor: c.accent,
-                ),
+              Consumer<StreakService>(
+                builder: (context, streak, _) {
+                  final time = TimeOfDay(hour: streak.reminderMinutes ~/ 60, minute: streak.reminderMinutes % 60);
+                  return _buildSettingTile(
+                    context,
+                    'Streak reminder',
+                    streak.reminderOn
+                        ? '${time.format(context)}, only if you haven\'t studied yet'
+                        : 'Off',
+                    icon: Icons.notifications_active_outlined,
+                    onTap: streak.reminderOn
+                        ? () async {
+                            final picked = await showTimePicker(context: context, initialTime: time);
+                            if (picked != null) {
+                              await streak.setReminder(minutes: picked.hour * 60 + picked.minute);
+                            }
+                          }
+                        : null,
+                    trailing: Switch(
+                      value: streak.reminderOn,
+                      onChanged: (on) async {
+                        if (on) await NotificationService().requestPermission();
+                        await streak.setReminder(on: on);
+                      },
+                      activeThumbColor: c.accent,
+                    ),
+                  );
+                },
               ),
               const SizedBox(height: 32),
 

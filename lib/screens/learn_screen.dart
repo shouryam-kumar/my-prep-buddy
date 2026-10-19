@@ -4,8 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:exam_prep_os/learn/learn_repository.dart';
 import 'package:exam_prep_os/learn/lesson_engine.dart';
-import 'package:exam_prep_os/models/profile.dart';
-import 'package:exam_prep_os/services/supabase_service.dart';
+import 'package:exam_prep_os/services/streak_service.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/widgets/medha/medha.dart';
 
@@ -35,7 +34,6 @@ class _LearnScreenState extends State<LearnScreen> {
   LearnCourse? _course;
   int _focused = 0;
   List<LessonCard>? _focusedCards;
-  Profile? _profile;
 
   @override
   void initState() {
@@ -44,7 +42,6 @@ class _LearnScreenState extends State<LearnScreen> {
   }
 
   Future<void> _load({String? courseId}) async {
-    final service = context.read<SupabaseService>();
     setState(() {
       _loading = _course == null;
       _error = null;
@@ -52,17 +49,14 @@ class _LearnScreenState extends State<LearnScreen> {
     // Paint the saved path at once (instant offline), then refresh it.
     if (_course == null) await _loadSaved(courseId);
     try {
-      final profileFuture = service.getProfile().catchError((_) => null);
       _courses = await _repo.courses();
       if (_courses.isEmpty) throw 'No courses with cards';
       final wanted = courseId ?? await _repo.selectedCourseId();
       final summary = _courses.firstWhere((c) => c.id == wanted, orElse: () => _courses.first);
       final course = await _repo.loadCourse(summary);
-      final profile = await profileFuture;
       if (!mounted) return;
       setState(() {
         _course = course;
-        _profile = profile;
         _focused = course.suggestedUnit;
         _loading = false;
       });
@@ -196,12 +190,10 @@ class _LearnScreenState extends State<LearnScreen> {
                 ),
               ),
         actions: [
-          if (_profile != null) ...[
-            StreakFlame(days: _profile!.streakCount),
-            const SizedBox(width: 12),
-            XpPill(xp: _profile!.totalXp),
-            const SizedBox(width: Gap.pad),
-          ],
+          StreakFlame(days: context.watch<StreakService>().state.streak),
+          const SizedBox(width: 12),
+          XpPill(xp: context.watch<StreakService>().state.totalXp),
+          const SizedBox(width: Gap.pad),
         ],
       ),
       body: _loading

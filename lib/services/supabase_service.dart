@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'streak_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/profile.dart';
 import '../models/topic.dart';
@@ -86,7 +87,9 @@ class SupabaseService {
 
   Future<void> updateProfile(Profile profile) async {
     try {
-      await _client.from('profiles').upsert(profile.toJson());
+      // XP and streak are server-owned; send only the editable columns.
+      final json = profile.toJson()..remove('streak_count')..remove('total_xp');
+      await _client.from('profiles').upsert(json);
     } catch (e) {
       debugPrint('ERROR in updateProfile: $e');
     }
@@ -403,22 +406,6 @@ class SupabaseService {
         'streak': 0,
         'mockTestsCount': 0,
       };
-    }
-  }
-
-  /// Fetch top profiles for the global leaderboard
-  Future<List<Profile>> getLeaderboardProfiles() async {
-    try {
-      final response = await _client
-          .from('profiles')
-          .select()
-          .order('total_xp', ascending: false)
-          .limit(20);
-      
-      return (response as List).map((row) => Profile.fromJson(row)).toList();
-    } catch (e) {
-      debugPrint('ERROR in getLeaderboardProfiles: $e');
-      return [];
     }
   }
 
@@ -1221,8 +1208,7 @@ class SupabaseService {
 
       if (totalCount >= 5) {
         // Award XP for drill completion (20 base + accuracy bonus)
-        final xpBonus = (accuracy * 20).toInt();
-        await awardXP(20 + xpBonus);
+        await claimActivityXp('practice', topicId);
       }
       await logActivity('practice_complete', metadata: {
         'topic_id': topicId,
@@ -1281,7 +1267,7 @@ class SupabaseService {
       await incrementStreakLoop();
 
       if (progress >= 1.0) {
-        await awardXP(30);
+        await claimActivityXp('deck', topicId);
       }
     } catch (err) {
       debugPrint('Error executing learning progress gamification hooks: $err');
@@ -1516,117 +1502,37 @@ class SupabaseService {
     }
   }
 
-  /// Increments streak loops dynamically updating active timeline properties
+  /// Counts today as a study day. The server keeps the streak (no client
+  /// fallback: the app can't write streaks any more).
   Future<void> incrementStreakLoop() async {
-    final user = currentUser;
-    if (user == null) return;
+    if (currentUser == null) return;
+    await StreakService.instance?.countDay();
+  }
 
+  /// Asks the server for XP for an activity (it checks the evidence and the
+  /// limits; see claim_activity_xp), then refreshes the shared XP/streak.
+  Future<int> claimActivityXp(String kind, String ref) async {
+    if (currentUser == null) return 0;
     try {
-      // 1. Try calling the database RPC for atomic streak calculation
-      await _client.rpc('increment_streak', params: {'p_user_id': user.id});
-      debugPrint('DEBUG: Streak updated via RPC.');
+      final xp = await _client.rpc('claim_activity_xp', params: {'p_kind': kind, 'p_ref': ref});
+      await StreakService.instance?.sync();
+      return (xp as num?)?.toInt() ?? 0;
     } catch (e) {
-      debugPrint('Warning: RPC increment_streak failed, falling back to Dart calculation: $e');
-      
-      // 2. Fallback: Perform calculation client-side in Dart
-      try {
-        final todayStr = DateTime.now().toIso8601String().split('T').first;
-        final today = DateTime.parse(todayStr);
-
-        // Fetch current streak info
-        final streakRes = await _client
-            .from('user_streaks')
-            .select('current_streak, max_streak, last_active_date')
-            .eq('user_id', user.id)
-            .maybeSingle();
-
-        int currentStreak = 1;
-        int maxStreak = 1;
-
-        if (streakRes != null) {
-          final lastActiveStr = streakRes['last_active_date'] as String?;
-          final int dbCurrent = (streakRes['current_streak'] as num?)?.toInt() ?? 0;
-          final int dbMax = (streakRes['max_streak'] as num?)?.toInt() ?? 0;
-
-          if (lastActiveStr != null) {
-            final lastActive = DateTime.parse(lastActiveStr);
-            final difference = today.difference(lastActive).inDays;
-
-            if (difference == 0) {
-              // Already active today, no further action needed
-              return;
-            } else if (difference == 1) {
-              // Consecutive day
-              currentStreak = dbCurrent + 1;
-              maxStreak = currentStreak > dbMax ? currentStreak : dbMax;
-            } else {
-              // Streak broken (gap > 1 day)
-              currentStreak = 1;
-              maxStreak = dbMax;
-            }
-          }
-        }
-
-        // Upsert to user_streaks
-        await _client.from('user_streaks').upsert({
-          'user_id': user.id,
-          'current_streak': currentStreak,
-          'max_streak': maxStreak,
-          'last_active_date': todayStr,
-        });
-
-        // Sync with profiles table
-        await _client.from('profiles').update({
-          'streak_count': currentStreak,
-        }).eq('id', user.id);
-
-        debugPrint('DEBUG: Streak updated via Dart fallback. Streak: $currentStreak');
-      } catch (err) {
-        debugPrint('Error in Dart fallback streak calculation: $err');
-      }
+      debugPrint('XP claim ($kind) failed: $e');
+      return 0;
     }
   }
 
   /// Log a generic user activity event
   Future<void> logActivity(String type, {Map<String, dynamic>? metadata}) async {
     try {
-      // The app-open bonus is once a day: check before logging this open,
-      // otherwise every launch would award it again.
-      var firstOpenToday = false;
-      if (type == 'app_open') {
-        final now = DateTime.now();
-        final startOfDay = DateTime(now.year, now.month, now.day).toUtc().toIso8601String();
-        final earlier = await _client
-            .from('user_activity')
-            .select('id')
-            .eq('user_id', effectiveUserId)
-            .eq('activity_type', 'app_open')
-            .gte('created_at', startOfDay)
-            .limit(1);
-        firstOpenToday = (earlier as List).isEmpty;
-      }
-
       await _client.from('user_activity').insert({
         'user_id': effectiveUserId,
         'activity_type': type,
         'metadata': metadata ?? {},
       });
-
-      if (firstOpenToday) {
-        await awardXP(5);
-      }
     } catch (e) {
       debugPrint('Error logging activity ($type): $e');
-    }
-  }
-
-  /// Atomically award XP to the current user
-  Future<void> awardXP(int amount) async {
-    try {
-      await _client.rpc('award_xp', params: {'p_amount': amount});
-      debugPrint('DEBUG: Awarded $amount XP to user.');
-    } catch (e) {
-      debugPrint('ERROR in awardXP: $e');
     }
   }
 
@@ -1672,16 +1578,16 @@ class SupabaseService {
   Future<void> createForumPost(String title, String content, String tag, {String? questionId}) async {
     final userId = effectiveUserId;
     try {
-      await _client.from('forum_posts').insert({
+      final post = await _client.from('forum_posts').insert({
         'user_id': userId,
         'title': title,
         'content': content,
         'tag': tag,
         'embedded_question_id': questionId,
-      });
+      }).select('id').single();
       // Reward user for contributing to the community
       await logActivity('forum_post_created');
-      await awardXP(10);
+      await claimActivityXp('post', post['id'] as String);
     } catch (e) {
       debugPrint('ERROR creating forum post: $e');
       rethrow;
@@ -1718,14 +1624,14 @@ class SupabaseService {
   Future<void> addForumComment(String postId, String content) async {
     final userId = effectiveUserId;
     try {
-      await _client.from('forum_comments').insert({
+      final comment = await _client.from('forum_comments').insert({
         'post_id': postId,
         'user_id': userId,
         'content': content,
-      });
+      }).select('id').single();
       // Reward user for participating
       await logActivity('forum_comment_created');
-      await awardXP(5);
+      await claimActivityXp('comment', comment['id'] as String);
     } catch (e) {
       debugPrint('ERROR adding forum comment: $e');
       rethrow;
@@ -1942,8 +1848,8 @@ class SupabaseService {
         'time_taken': timeTaken,
       });
 
-      // Award XP for Mock Test based strictly on marks achieved
-      await awardXP(score.toInt());
+      // XP for correct answers, counted by the server from test_attempts
+      await claimActivityXp('mock', testId);
 
       // Increment daily streak for completing a mock test
       await incrementStreakLoop();

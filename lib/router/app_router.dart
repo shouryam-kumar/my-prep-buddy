@@ -28,7 +28,7 @@ import 'package:exam_prep_os/screens/notifications_screen.dart';
 
 import 'package:exam_prep_os/screens/profile_setup_screen.dart';
 import 'package:exam_prep_os/screens/generating_plan_screen.dart';
-import 'package:exam_prep_os/screens/leaderboard_screen.dart';
+import 'package:exam_prep_os/screens/league_screen.dart';
 import 'package:exam_prep_os/screens/focus/focus_setup_screen.dart';
 import 'package:exam_prep_os/screens/focus/focus_active_screen.dart';
 import 'package:exam_prep_os/screens/focus/focus_completion_screen.dart';
@@ -231,8 +231,8 @@ final GoRouter appRouter = GoRouter(
                   builder: (context, state) => const AIAssistantScreen(),
                 ),
                 GoRoute(
-                  path: 'leaderboard',
-                  builder: (context, state) => const LeaderboardScreen(),
+                  path: 'league',
+                  builder: (context, state) => const LeagueScreen(),
                 ),
               ],
             ),

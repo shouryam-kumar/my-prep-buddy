@@ -131,7 +131,7 @@ Lessons are cut from the cards on the device, so new cards join automatically. O
   - Rows are written only by the `complete_lesson()` RPC. The server decides XP (first time: 10 + up to 5 for accuracy; replay: 3) and stars (3 at ≥95% first-try accuracy, 2 at ≥75%), and counts the day towards the streak.
   - Applied 19 Oct and verified with a rolled-back dry run: 7/8 → 2 stars, 14 XP. Anonymous users can't call it.
   - Hardened after a security review (`20261019160212_complete_lesson_validation.sql`). The server now checks that the lesson exists (topic has cards, index < round(cards/5)), caps attempts at 2×cards+2, and pays replay XP once per lesson per day. Dry runs: real lesson passes; fake index, non-lesson topic and inflated attempts are rejected. A follow-up review found a race (two simultaneous saves could both pay first-time XP). It is closed with a per-user, per-lesson advisory lock (`20261019160717_complete_lesson_lock.sql`) and re-verified.
-  - [ ] M3 note: the older `award_xp(p_amount)` RPC accepts any amount from the client. Restrict or remove it before leagues.
+  - [x] M3 note: the older `award_xp(p_amount)` RPC accepts any amount from the client. Restrict or remove it before leagues. Done in M3.1.
 - [x] **M2.2 `LessonEngine`** (pure Dart, unit-tested: `lib/learn/lesson_engine.dart`, `test/lesson_engine_test.dart`, 10 tests passing). It builds exercises from cards:
   - concept card
   - "which term fits this definition?"
@@ -170,12 +170,51 @@ Lessons are cut from the cards on the device, so new cards join automatically. O
 - [x] **M2.8 Replace the stock counter test** with LessonEngine tests. Check on the phone, then open a pull request.
   - `flutter test`: 10/10 passing. `flutter analyze`: 0 errors.
 
-### M3 · Habit loop (≈1–2 weeks)
-- Streak rules: one lesson or 10 feed actions counts as a day.
-- Streak freeze: buy it for 200 XP, and it is used automatically when a day is missed.
-- **Streak-at-risk notification** at the student's usual study time (`flutter_local_notifications` is already a dependency).
-- Weekly league: groups of about 30 students sorted by XP, and a "you were passed" nudge. This needs a small `league_weeks` table and a scheduled function.
-- Fold `profiles.streak_count`/`total_xp` and `user_streaks` into **one** source of truth (the audit found inconsistent numbers).
+### M3 · Habit loop (≈1–2 weeks) — ✅ done 19 Oct 2026
+Branch: `feat/m3-habit-loop`. Order chosen 19 Oct 2026: M3 before M4.
+
+Starting point:
+- XP and streak are stored twice (`profiles` and `user_streaks`).
+- `award_xp(amount)` accepts any amount from the app, and `increment_streak(user_id)` can bump anyone's streak.
+- Level is computed two ways (Profile "Level 1" vs Community "LVL 6").
+- There is no scheduler (no pg_cron), so weekly rollover is done lazily.
+
+- [x] **M3.1 XP and streak on the server.** Applied 19 Oct (`20261019163138_xp_and_streak_on_server.sql`). A dry run as a real user confirmed that setting your own XP or streak, writing `user_streaks`, `award_xp` and `increment_streak` are all blocked; editing your name still works; and the new RPCs behave. Also: the day is counted in India's date (was UTC), focus-session XP is capped by real elapsed time and paid once, and the two test accounts are flagged `is_internal`.
+  - All XP goes through one internal `grant_xp()` that logs to a new `xp_events` table (this enables weekly totals).
+  - `user_streaks` is the single streak record, with streak freezes. `profiles` stays in sync for older screens.
+  - New RPCs, all using the signed-in user only: `sync_streak()` (applies freezes or resets after missed days), `count_study_day()`, `buy_streak_freeze()` (200 XP, at most 2 owned), `claim_daily_bonus()` (5 XP, once a day).
+  - `award_xp` and `increment_streak` can no longer be called from the app.
+  - `complete_lesson` uses `grant_xp` and also returns the streak.
+- [x] **M3.2 App uses one streak/XP state.** `StreakService` (a provider) is cached on the device, claims the daily bonus and syncs on app open, and Home, Learn, Profile, the sidebar and lesson-complete all read it.
+  - The app's own XP awards (practice, deck, forum, mock) now go through the server's `claim_activity_xp` (`20261019163931_claim_activity_xp.sql`). That migration also locks focus sessions after a security review: the server sets the start, there are no direct edits, and each session pays once.
+  - Checked on the phone: the daily bonus 649 → 654 came from the server, and the streak shows 2 everywhere.
+  - [x] Next migration (with leagues): a daily cap on self-reported activity XP plus timing checks (a security review found practice, mock and deck XP can be forged by a modified app, since the app reports its own answers and the answer key is readable), and no completion bonus for instant focus sessions.
+  - [ ] M5: server-side marking (hide `correct_option`, grade on the server) to close answer forgery properly.
+  - Synced on app open.
+  - Lessons, practice sessions and finished decks count the day.
+  - Home, Learn, Profile and the sidebar all read the same numbers.
+- [x] **M3.3 Streak freeze and streak states:** `StreakCard` on Home (done today ✓ / at risk with a "Keep my streak" button / not started / saved-by-freeze banner) and `StreakFreezeCard` on Profile (buy with a confirmation). Checked on the phone; buying itself was verified in the server dry run so your XP wasn't spent.
+  - a freeze card on Profile (buy for 200 XP)
+  - Home's streak card shows "done today" / "at risk" / "a freeze saved your streak"
+- [x] **M3.4 Streak-at-risk reminder:**
+  - Re-planned on every streak update: tonight's nudge if today isn't done, otherwise tomorrow's.
+  - Settings has a real "Streak reminder" switch and time picker. The fake "Morning Reminders", "Mock Test Alerts" and "Glassmorphism" switches, which saved a setting nothing read, are removed.
+  - Permission is asked after the first finished lesson.
+  - Checked on the phone: an alarm is set for 20 Oct, 8:30 PM (today was already done). Android may deliver it up to 1 h late to save battery. It has not been seen to fire yet.
+  - a local notification at the reminder time, only if today isn't done yet; it is cancelled as soon as the day counts
+  - the reminder time is set in Settings
+  - notification permission is asked after the first finished lesson, not at launch
+- [x] **M3.5 Weekly leagues:** migration `20261019165953_leagues_and_xp_limits.sql`.
+  - Dry runs passed: you join Bronze, rejoining doesn't add you twice, 1st of 2 in Silver promotes to Gold, and test accounts are excluded. The same migration adds the XP limits from the security review (150/day self-reported activity, server timestamps, timing checks, no instant-focus bonus).
+  - `LeagueScreen` replaces the all-time leaderboard (which listed test accounts and ranked lifetime XP). It is reached from the Home streak card.
+  - Checked on the phone: Bronze League, "Ends in 6d 1h", you first.
+  - tiers Bronze → Silver → Gold → Sapphire → Ruby, in groups of up to 30
+  - the top 7 move up and the bottom 5 move down when the next week starts
+  - one `get_my_league()` RPC does it all, lazily
+  - a League screen replaces the leaderboard
+  - test accounts are excluded
+- [x] **M3.6 One level formula** everywhere. Phone check, then open a pull request.
+  - `lib/learn/levels.dart` uses Community's curve (level n from 25·(n-1)² XP, with titles), so Profile now matches ("Level 6" at 654 XP). `flutter test`: 13/13. `flutter analyze`: 0 errors.
 
 ### M4 · Home feed, Instagram layer (≈2 weeks)
 - Fixed regions: the app bar (wordmark, streak, XP, goal ring), the stories rail, the feed and the tab bar.
@@ -192,7 +231,7 @@ Lessons are cut from the cards on the device, so new cards join automatically. O
 - [ ] Logical Reasoning has 582 questions on its root topic. Build a reasoning topic tree and file them, as was done for Quant.
 - [ ] 8 garbled or unclassifiable questions remain on the Quant and GA & GS roots. Fix or delete them.
 - [ ] Home "Today's focus" and goals can pick topics with no questions. Prefer topics with questions (M2 replaces this anyway).
-- [ ] Leaderboard shows test accounts ("Dev User", "Prep Soldier"), and its back arrow didn't respond in testing.
+- [x] Leaderboard shows test accounts ("Dev User", "Prep Soldier"), and its back arrow didn't respond in testing. Replaced by leagues in M3.5.
 - Authoring for **Put in order** and **Tap the map** (a small admin script and hotspot JSON per image).
 - Quant, Reasoning and English broken into topics, so they can join the Learn path.
 - Sounds, haptics, and onboarding that drops the student into a first lesson within 60 seconds.

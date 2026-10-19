@@ -7,6 +7,9 @@ import 'package:go_router/go_router.dart';
 import 'package:exam_prep_os/learn/learn_repository.dart';
 import 'package:exam_prep_os/learn/lesson_engine.dart';
 import 'package:exam_prep_os/screens/learn_screen.dart';
+import 'package:exam_prep_os/services/notification_service.dart';
+import 'package:exam_prep_os/services/streak_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/widgets/medha/medha.dart';
 
@@ -97,12 +100,24 @@ class _LessonScreenState extends State<LessonScreen> {
       correct: session.correct,
       attempts: max(1, session.answers),
     );
+    StreakService.instance?.sync(); // streak and XP changed on the server
+    _askNotificationsOnce();
     if (!mounted) return;
     setState(() {
       _result = result;
       _savedOffline = result == null;
       _confetti++;
     });
+  }
+
+  /// After the first finished lesson (not at launch), ask once whether the
+  /// app may send the evening streak reminder.
+  Future<void> _askNotificationsOnce() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool('asked_notifications') == true) return;
+    await prefs.setBool('asked_notifications', true);
+    await NotificationService().requestPermission();
+    await StreakService.instance?.setReminder(); // schedule with the new permission
   }
 
   Future<bool> _confirmQuit() async {
@@ -432,8 +447,11 @@ class _LessonScreenState extends State<LessonScreen> {
               icon: Icons.local_fire_department_rounded,
               color: c.flame,
               background: c.flameWeak,
-              title: _result!.firstTime ? 'Lesson done for today' : 'Practised again',
-              subtitle: 'This counts towards your streak · ${'★' * _result!.stars}${'☆' * (3 - _result!.stars)}',
+              title: _result!.streak > 0
+                  ? '${_result!.streak}-day streak!'
+                  : (_result!.firstTime ? 'Lesson done' : 'Practised again'),
+              subtitle: '${_result!.xpAwarded == 0 ? 'Already practised today · ' : ''}'
+                  '${'★' * _result!.stars}${'☆' * (3 - _result!.stars)}',
             ),
           if (_savedOffline)
             _InfoRow(
