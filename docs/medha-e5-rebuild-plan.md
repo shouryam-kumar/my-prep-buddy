@@ -116,17 +116,59 @@ Branch: `feat/m1-design-system`. Screens keep reading colours through `context.p
   - Reduced motion: the code follows the OS setting, but the phone check was inconclusive (the UI-idle probe succeeded with animations on too).
   - Also fixed during M1: the app-open XP bonus was awarded on every launch instead of once a day, and Community showed sample posts when the feed was empty.
 
-### M2 · Learn path + lesson engine (≈2–3 weeks) ← the core
-**Backend:**
-- New tables `lessons` (topic_id, index, capsule_ids[]) and `lesson_progress` (user_id, lesson_id, stars, accuracy, completed_at).
-- A migration fills `lessons` for GA & GS.
-- Mistakes go into the existing SRS so they show up in tomorrow's stories.
+### M2 · Learn path + lesson engine (≈2–3 weeks) ← the core — ✅ done 19 Oct 2026
+Branch: `feat/m2-learn-path`. GA & GS only (decided 19 Oct 2026).
 
-**App:**
-- `LearnScreen`: the course header, finished units collapsed, the current unit as a timeline (done / current, which pulses / locked), a Quick revise checkpoint, and the unit test.
-- `LessonScreen`: a `LessonEngine` (a pure Dart class with unit tests) that builds the 5 v1 exercise types. A queue puts wrong answers back at the end, with "Mistake · try again". There are segmented progress bars and a combo counter.
-- `LessonCompleteScreen`: the trophy, XP, accuracy, time, streak +1, and "N cards added to revision".
-- It works offline. Lessons and their images are cached before a commute.
+**Structure:**
+- Course = a GA & GS subject: Geography, History, Polity or Economy.
+- Section = the subject's sub-group (e.g. "Dams, Lakes and Waterfalls").
+- Unit = a leaf topic.
+- Lesson = about 5 of that topic's cards, in `sort_order`.
+
+Lessons are cut from the cards on the device, so new cards join automatically. Only progress is stored.
+
+- [x] **M2.1 `lesson_progress` table** (user, topic, lesson index, stars, accuracy, XP, completed_at) with row-level security, so users see only their own rows. Shown to the owner before it is applied.
+  - Rows are written only by the `complete_lesson()` RPC. The server decides XP (first time: 10 + up to 5 for accuracy; replay: 3) and stars (3 at ≥95% first-try accuracy, 2 at ≥75%), and counts the day towards the streak.
+  - Applied 19 Oct and verified with a rolled-back dry run: 7/8 → 2 stars, 14 XP. Anonymous users can't call it.
+  - Hardened after a security review (`20261019160212_complete_lesson_validation.sql`). The server now checks that the lesson exists (topic has cards, index < round(cards/5)), caps attempts at 2×cards+2, and pays replay XP once per lesson per day. Dry runs: real lesson passes; fake index, non-lesson topic and inflated attempts are rejected. A follow-up review found a race (two simultaneous saves could both pay first-time XP). It is closed with a per-user, per-lesson advisory lock (`20261019160717_complete_lesson_lock.sql`) and re-verified.
+  - [ ] M3 note: the older `award_xp(p_amount)` RPC accepts any amount from the client. Restrict or remove it before leagues.
+- [x] **M2.2 `LessonEngine`** (pure Dart, unit-tested: `lib/learn/lesson_engine.dart`, `test/lesson_engine_test.dart`, 10 tests passing). It builds exercises from cards:
+  - concept card
+  - "which term fits this definition?"
+  - match the pairs (term ↔ definition)
+  - fill the blank (term removed from its sentence)
+  - true/false (a real definition vs. a sibling's)
+
+  Distractors that are too similar to the right answer are filtered out. A wrong answer is re-queued at the end of the lesson.
+- [x] **M2.3 Content check script.** It flags lessons whose generated exercises could be ambiguous (near-identical definitions, terms missing from their sentence).
+  - Run `dart run tool/content_check.dart docs/data/learn_content_check.md`. It is read-only and uses the public key.
+  - Results: 164 topics, 2,745 cards, 562 lessons. Every card gets a graded check. 56 duplicate terms and 181 near-identical definition pairs are kept apart by the engine.
+- [x] **M2.4 Learn path screen:**
+  - course picker and course header with progress
+  - finished units collapsed
+  - the current unit as a timeline (done / current / next)
+  - this replaces the interim Learn tab
+  - **Suggest, don't lock** (owner, 19 Oct): every unit is open, and the path only highlights the suggested next lesson. Lessons inside a unit stay in order.
+  - [x] Curriculum order: `topics.sort_order` for the 198 GA & GS courses, sections and units (migration `20261019154052_topic_sort_order.sql`, applied and verified with no gaps or duplicates).
+- [x] **M2.5 Lesson screen:**
+  - segmented progress and a combo counter
+  - the feedback sheet
+  - exercise widgets for all 5 types
+  - closing mid-lesson asks first
+- [x] **M2.6 Lesson complete:**
+  - trophy, XP, accuracy, time
+  - progress saved and XP awarded
+  - mistakes added to revision
+  - "Next lesson" button
+  - Checked on the phone (owner OK'd a real completion): History › Stone Age, Lesson 1 played end to end with every exercise type, a deliberate mistake that came back at the end, and a match slip. Result: 86%, 2 stars, +14 XP, streak 1 → 2. The path then showed Lesson 1 done and Lesson 2 next.
+  - Offline: a result that can't be sent is queued on the phone and sent on the next path load.
+  - Fixed during testing: lessons opened in reverse (Supabase Dart `.order()` defaults to descending), and card images used raw storage paths.
+- [x] **M2.7 Offline:** the course structure and the current unit's cards are cached. Images are cached to disk.
+  - The path and cards load from the device first, then refresh. Images use `cached_network_image`, and the next lesson's images are downloaded ahead of time.
+  - Checked on the phone with Wi-Fi and data off: the path appeared within 3 s and Lesson 2 opened within 3 s, image included (it was about 30 s before cache-first).
+  - Finishing a lesson offline queues the result, which is sent on the next path load. That path was not exercised on the phone, to avoid another real completion.
+- [x] **M2.8 Replace the stock counter test** with LessonEngine tests. Check on the phone, then open a pull request.
+  - `flutter test`: 10/10 passing. `flutter analyze`: 0 errors.
 
 ### M3 · Habit loop (≈1–2 weeks)
 - Streak rules: one lesson or 10 feed actions counts as a day.
@@ -146,6 +188,7 @@ Branch: `feat/m1-design-system`. Screens keep reading colours through `context.p
 
 ### M5 · Polish and v2 content (ongoing)
 - [ ] **Rewrite the 1,490 deactivated GA & GS questions:** write real options, check the answers against the cards and explanations, then re-activate them. Until then most GA & GS topics have 0–4 questions.
+- [ ] Clean up the cards flagged in `docs/data/learn_content_check.md`. Many duplicate terms are the same card entered twice (e.g. two "Mahayana Buddhism" cards).
 - [ ] Logical Reasoning has 582 questions on its root topic. Build a reasoning topic tree and file them, as was done for Quant.
 - [ ] 8 garbled or unclassifiable questions remain on the Quant and GA & GS roots. Fix or delete them.
 - [ ] Home "Today's focus" and goals can pick topics with no questions. Prefer topics with questions (M2 replaces this anyway).
@@ -186,5 +229,5 @@ Branch: `feat/m1-design-system`. Screens keep reading colours through `context.p
 ## 6. Decisions
 
 - [x] Start with M0 alone, one branch per milestone, a commit after each step (19 Oct 2026).
-- [ ] Launch the Learn path with GA & GS only? Still open; needed before M2.
+- [x] Launch the Learn path with GA & GS only: yes (19 Oct 2026).
 - [x] M1 uses an interim Learn tab (today's topic: cards, then practice) until the M2 path lands (19 Oct 2026).
