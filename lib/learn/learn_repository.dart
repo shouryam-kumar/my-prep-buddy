@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -105,8 +106,8 @@ class LearnRepository {
   Future<void> selectCourse(String id) async => (await _prefs).setString('learn_course_$_userId', id);
 
   /// GA & GS subjects that have cards, in curriculum order.
-  Future<List<CourseSummary>> courses() async {
-    return _cached('learn_courses', (json) => (json as List).map((c) => CourseSummary(c['id'], c['name'])).toList(),
+  Future<List<CourseSummary>> courses({bool cachedOnly = false}) async {
+    return _cached('learn_courses', cachedOnly: cachedOnly, (json) => (json as List).map((c) => CourseSummary(c['id'], c['name'])).toList(),
         () async {
       final root = await _client.from('topics').select('id').eq('name', _gaGsName).isFilter('parent_id', null).single();
       final rows = await _client
@@ -143,9 +144,9 @@ class LearnRepository {
   }
 
   /// A course's units in curriculum order with the learner's progress.
-  Future<LearnCourse> loadCourse(CourseSummary course) async {
-    await flushPending();
-    final structure = await _cached('learn_course_${course.id}', (json) => List<Map<String, dynamic>>.from(json as List),
+  Future<LearnCourse> loadCourse(CourseSummary course, {bool cachedOnly = false}) async {
+    if (!cachedOnly) await flushPending();
+    final structure = await _cached('learn_course_${course.id}', cachedOnly: cachedOnly, (json) => List<Map<String, dynamic>>.from(json as List),
         () async {
       final children = List<Map<String, dynamic>>.from(await _client
           .from('topics')
@@ -188,7 +189,7 @@ class LearnRepository {
       ];
     });
 
-    final progress = await _progress(structure.map((u) => u['id'] as String).toList());
+    final progress = await _progress(structure.map((u) => u['id'] as String).toList(), cachedOnly: cachedOnly);
     return LearnCourse(
       id: course.id,
       name: course.name,
@@ -212,9 +213,9 @@ class LearnRepository {
     );
   }
 
-  Future<List<Map<String, dynamic>>> _progress(List<String> topicIds) async {
+  Future<List<Map<String, dynamic>>> _progress(List<String> topicIds, {bool cachedOnly = false}) async {
     if (topicIds.isEmpty) return const [];
-    return _cached('learn_progress_${_userId}_${topicIds.first}', (json) => List<Map<String, dynamic>>.from(json as List),
+    return _cached('learn_progress_${_userId}_${topicIds.first}', cachedOnly: cachedOnly, (json) => List<Map<String, dynamic>>.from(json as List),
         () async {
       final rows = await _client
           .from('lesson_progress')
@@ -226,7 +227,20 @@ class LearnRepository {
   }
 
   /// A unit's cards in order (cached, so a started unit works offline).
+  /// Cards rarely change, so a saved copy is used straight away (and quietly
+  /// refreshed); the network is only awaited the first time.
   Future<List<LessonCard>> unitCards(String topicId) async {
+    try {
+      final saved = await _cached('learn_cards_$topicId', (json) => List<Map<String, dynamic>>.from(json as List),
+          () async => null, cachedOnly: true);
+      unawaited(_fetchUnitCards(topicId).catchError((_) => const <LessonCard>[]));
+      return saved.map(LessonCard.fromCapsule).toList();
+    } catch (_) {
+      return _fetchUnitCards(topicId);
+    }
+  }
+
+  Future<List<LessonCard>> _fetchUnitCards(String topicId) async {
     final rows = await _cached('learn_cards_$topicId', (json) => List<Map<String, dynamic>>.from(json as List), () async {
       final res = await _client
           .from('knowledge_capsules')
@@ -306,8 +320,14 @@ class LearnRepository {
   }
 
   /// Network first; on failure fall back to the last copy saved on the device.
-  Future<T> _cached<T>(String key, T Function(dynamic json) decode, Future<Object?> Function() fetch) async {
+  Future<T> _cached<T>(String key, T Function(dynamic json) decode, Future<Object?> Function() fetch,
+      {bool cachedOnly = false}) async {
     final prefs = await _prefs;
+    if (cachedOnly) {
+      final saved = prefs.getString(key);
+      if (saved == null) throw StateError('Nothing saved for $key');
+      return decode(jsonDecode(saved));
+    }
     try {
       final fresh = await fetch().timeout(const Duration(seconds: 8));
       await prefs.setString(key, jsonEncode(fresh));

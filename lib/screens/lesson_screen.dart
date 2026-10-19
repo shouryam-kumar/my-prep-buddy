@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -235,10 +236,10 @@ class _LessonScreenState extends State<LessonScreen> {
             color: c.surface2,
             height: 210,
             width: double.infinity,
-            child: Image.network(
-              capsuleImageUrl(card.imageUrl!),
+            child: CachedNetworkImage(
+              imageUrl: capsuleImageUrl(card.imageUrl!),
               fit: BoxFit.contain,
-              errorBuilder: (_, _, _) => Icon(Icons.image_not_supported_outlined, color: c.ink3),
+              errorWidget: (_, _, _) => Icon(Icons.image_not_supported_outlined, color: c.ink3),
             ),
           ),
         ),

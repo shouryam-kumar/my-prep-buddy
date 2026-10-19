@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -43,12 +44,14 @@ class _LearnScreenState extends State<LearnScreen> {
   }
 
   Future<void> _load({String? courseId}) async {
+    final service = context.read<SupabaseService>();
     setState(() {
       _loading = _course == null;
       _error = null;
     });
+    // Paint the saved path at once (instant offline), then refresh it.
+    if (_course == null) await _loadSaved(courseId);
     try {
-      final service = context.read<SupabaseService>();
       final profileFuture = service.getProfile().catchError((_) => null);
       _courses = await _repo.courses();
       if (_courses.isEmpty) throw 'No courses with cards';
@@ -69,8 +72,28 @@ class _LearnScreenState extends State<LearnScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = "Couldn't load your path. Check your connection and pull down to retry.";
+        // With a saved path on screen, a failed refresh changes nothing.
+        if (_course == null) _error = "Couldn't load your path. Check your connection and pull down to retry.";
       });
+    }
+  }
+
+  Future<void> _loadSaved(String? courseId) async {
+    try {
+      final courses = await _repo.courses(cachedOnly: true);
+      final wanted = courseId ?? await _repo.selectedCourseId();
+      final summary = courses.firstWhere((c) => c.id == wanted, orElse: () => courses.first);
+      final course = await _repo.loadCourse(summary, cachedOnly: true);
+      if (!mounted) return;
+      setState(() {
+        _courses = courses;
+        _course = course;
+        _focused = course.suggestedUnit;
+        _loading = false;
+      });
+      _loadFocusedCards();
+    } catch (_) {
+      // Nothing saved yet: the network load below shows the spinner.
     }
   }
 
@@ -82,9 +105,22 @@ class _LearnScreenState extends State<LearnScreen> {
       final cards = await _repo.unitCards(unit.topicId);
       if (mounted && _course?.units.elementAtOrNull(_focused)?.topicId == unit.topicId) {
         setState(() => _focusedCards = cards);
+        _precacheNextLesson(unit, cards);
       }
     } catch (_) {
       // Preview text is optional; the lesson screen reports real failures.
+    }
+  }
+
+  /// Downloads the next lesson's images to disk so it also works offline.
+  void _precacheNextLesson(LearnUnit unit, List<LessonCard> cards) {
+    final lessons = LessonEngine.splitIntoLessons(cards);
+    if (lessons.isEmpty) return;
+    final next = lessons[unit.isDone ? 0 : unit.nextLesson.clamp(0, lessons.length - 1)];
+    for (final card in next) {
+      final path = card.imageUrl;
+      if (path == null || path.isEmpty) continue;
+      precacheImage(CachedNetworkImageProvider(capsuleImageUrl(path)), context).catchError((_) {});
     }
   }
 

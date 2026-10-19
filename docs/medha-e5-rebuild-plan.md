@@ -163,7 +163,10 @@ Lessons are cut from the cards on the device, so new cards join automatically. O
   - Checked on the phone (owner OK'd a real completion): History › Stone Age, Lesson 1 played end to end with every exercise type, a deliberate mistake that came back at the end, and a match slip. Result: 86%, 2 stars, +14 XP, streak 1 → 2. The path then showed Lesson 1 done and Lesson 2 next.
   - Offline: a result that can't be sent is queued on the phone and sent on the next path load.
   - Fixed during testing: lessons opened in reverse (Supabase Dart `.order()` defaults to descending), and card images used raw storage paths.
-- [ ] **M2.7 Offline:** the course structure and the current unit's cards are cached. Images are cached to disk.
+- [x] **M2.7 Offline:** the course structure and the current unit's cards are cached. Images are cached to disk.
+  - The path and cards load from the device first, then refresh. Images use `cached_network_image`, and the next lesson's images are downloaded ahead of time.
+  - Checked on the phone with Wi-Fi and data off: the path appeared within 3 s and Lesson 2 opened within 3 s, image included (it was about 30 s before cache-first).
+  - Finishing a lesson offline queues the result, which is sent on the next path load. That path was not exercised on the phone, to avoid another real completion.
 - [ ] **M2.8 Replace the stock counter test** with LessonEngine tests. Check on the phone, then open a pull request.
 
 ### M3 · Habit loop (≈1–2 weeks)
