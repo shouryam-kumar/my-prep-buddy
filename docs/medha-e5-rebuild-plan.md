@@ -286,6 +286,8 @@ Branch: `feat/m5-polish`. Order chosen 20 Oct 2026: security first, then app pol
   - Misfiled questions moved to their subjects: 69 GA & GS across 28 topics, 2 Quant (Percentages), 4 English.
   - 19 deactivated, not deleted: 13 need a missing figure or table, 4 have broken text or options, 2 have ambiguous answers.
   - Assertion & Reason questions that need GA facts went to GA & GS. Those that can be reasoned out stayed in Reasoning.
+  - Checked on the phone: Explore › Reasoning shows Verbal Reasoning (5 groups) and Non-Verbal Reasoning. Series & Coding shows 111 / 51 / 69 questions.
+- [x] **M5.1 fix: question counts.** Since server-side marking, Explore and the study planner got "permission denied": an embedded `questions(count)` counts whole rows, which needs the hidden columns. Explore had fallen back silently to its saved copy, so the M5.1 phone check ("Explore still loads") was wrong. Applied 20 Oct (`20261019201550_topic_question_counts.sql`, dry run first): a view `topic_question_counts` exposes only active-question counts per topic, and both callers read it.
 - [ ] **Rewrite the 1,490 deactivated GA & GS questions:** write real options, check the answers against the cards and explanations, then re-activate them. Until then most GA & GS topics have 0–4 questions.
 - [x] Clean up the cards flagged in `docs/data/learn_content_check.md`. Many duplicate terms are the same card entered twice (e.g. two "Mahayana Buddhism" cards). Done in M5.3.
 - [x] Logical Reasoning has 582 questions on its root topic. Build a reasoning topic tree and file them, as was done for Quant. Done in M5.4.

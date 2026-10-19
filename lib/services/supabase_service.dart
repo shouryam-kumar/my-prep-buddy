@@ -18,6 +18,17 @@ class SupabaseService {
   /// are hidden; [checkAnswer] and [submitMock] return them after grading.
   static const questionColumns = 'id, topic_id, question_text, options, difficulty, tags';
 
+  /// Active questions per topic id, from the `topic_question_counts` view.
+  /// (Embedding `questions(count)` counts whole rows, which needs the hidden
+  /// columns, so it is refused.)
+  static Future<Map<String, int>> questionCounts(SupabaseClient client) async {
+    final rows = await client.from('topic_question_counts').select('topic_id, questions');
+    return {
+      for (final r in List<Map<String, dynamic>>.from(rows as List))
+        r['topic_id'] as String: (r['questions'] as num).toInt(),
+    };
+  }
+
   // Local cache for optimistic updates
   final Map<String, double> _performanceCache = {};
   Map<String, double> get performanceCache => _performanceCache;
@@ -893,16 +904,16 @@ class SupabaseService {
       // History") have neither and are left out.
       final topicsRes = await _client
           .from('topics')
-          .select('*, cards:knowledge_capsules(count), questions(count)')
+          .select('*, cards:knowledge_capsules(count)')
           .not('parent_id', 'is', null)
-          .eq('is_active', true)
-          .eq('questions.is_active', true);
+          .eq('is_active', true);
+      final questionCounts = await SupabaseService.questionCounts(_client);
 
       int count(Object? embedded) =>
           embedded is List && embedded.isNotEmpty ? (embedded.first['count'] as num? ?? 0).toInt() : 0;
       final List<Map<String, dynamic>> leafTopics = [
         for (final t in List<Map<String, dynamic>>.from(topicsRes as List))
-          {...t, 'card_count': count(t['cards']), 'question_count': count(t['questions'])},
+          {...t, 'card_count': count(t['cards']), 'question_count': questionCounts[t['id']] ?? 0},
       ].where((t) => (t['card_count'] as int) > 0 || (t['question_count'] as int) > 0).toList();
       if (leafTopics.isEmpty) return;
 
