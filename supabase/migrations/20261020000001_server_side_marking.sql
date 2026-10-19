@@ -9,11 +9,24 @@
 --   * The answer key and explanation are hidden from the app (column grants).
 --   * check_answer(question, option) grades one answer, logs the attempt
 --     itself, and only then returns the right option and the explanation.
---   * submit_mock(test, answers, seconds) grades a whole mock once, saves the
---     attempts and the score, and returns the review.
+--   * start_mock(...) creates the test and issues its questions (recorded in
+--     test_questions); submit_mock(test, answers, seconds) grades only those,
+--     once, saves the attempts and the score, and returns the review. A mock
+--     can't be made of questions whose answers were learned elsewhere.
 --   * The app can no longer write attempts or scores directly.
 --   * Practice XP counts only the first try at each question.
 --   * The mock generators no longer return the key.
+
+-- 0. The questions issued for each mock (server-only) ---------------------------
+create table if not exists public.test_questions (
+  test_id uuid not null references public.tests(id) on delete cascade,
+  question_id uuid not null references public.questions(id) on delete cascade,
+  position int not null,
+  section_name text,
+  primary key (test_id, question_id)
+);
+alter table public.test_questions enable row level security;
+revoke all on public.test_questions from anon, authenticated;
 
 -- 1. Hide the answer key ------------------------------------------------------
 revoke select on public.questions from anon, authenticated;
@@ -49,6 +62,14 @@ begin
   if p_selected is null or p_selected < 0 or p_selected >= v_options then
     raise exception 'Invalid option';
   end if;
+  -- No peeking at a mock you're taking.
+  if exists (
+    select 1 from test_questions tq join tests t on t.id = tq.test_id
+    where tq.question_id = p_question_id and t.user_id = v_user
+      and coalesce(t.time_taken_seconds, 0) = 0 and t.created_at > now() - interval '4 hours'
+  ) then
+    raise exception 'Question is in an open mock';
+  end if;
 
   v_correct := p_selected = v_key;
   if not v_correct and p_mistake in ('concept', 'calculation', 'time_pressure', 'silly_error') then
@@ -69,8 +90,61 @@ grant execute on function public.check_answer(uuid, int, int, text) to authentic
 revoke insert, update on public.user_attempts from authenticated;
 
 -- 3. A whole mock at once ------------------------------------------------------
--- p_answers: [{"question_id": uuid, "selected_option": int | null}, ...] in the
--- order shown. Unanswered questions are sent with a null option.
+-- Start a mock: creates the test and issues its questions. p_subject null =
+-- a full mock (25 per section), else a sectional one of p_limit questions.
+create or replace function public.start_mock(p_title text, p_subject text, p_limit int, p_tag text)
+returns json
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_user uuid := auth.uid();
+  v_test uuid;
+  v_count int;
+  v_questions json;
+begin
+  if v_user is null then raise exception 'Not signed in'; end if;
+  -- At most 10 mocks started an hour.
+  if (select count(*) from tests where user_id = v_user and created_at > now() - interval '1 hour') >= 10 then
+    raise exception 'Too many mocks started';
+  end if;
+
+  insert into tests (user_id, title, total_questions)
+  values (v_user, left(coalesce(nullif(trim(p_title), ''), 'Mock test'), 120), 0)
+  returning id into v_test;
+
+  if p_subject is null then
+    insert into test_questions (test_id, question_id, position, section_name)
+    select v_test, m.id, row_number() over (), m.section_name from generate_full_mock(p_tag) m;
+  else
+    insert into test_questions (test_id, question_id, position, section_name)
+    select v_test, m.id, row_number() over (), m.section_name
+    from generate_sectional_mock(p_subject, greatest(1, least(coalesce(p_limit, 25), 200)), p_tag) m;
+  end if;
+
+  select count(*) into v_count from test_questions where test_id = v_test;
+  update tests set total_questions = v_count where id = v_test;
+
+  select json_agg(json_build_object(
+           'id', q.id, 'topic_id', q.topic_id, 'question_text', q.question_text, 'options', q.options,
+           'difficulty', q.difficulty, 'tags', q.tags, 'section_name', tq.section_name,
+           'topics', json_build_object('name', tp.name, 'subject', tq.section_name)) order by tq.position)
+  into v_questions
+  from test_questions tq
+  join questions q on q.id = tq.question_id
+  join topics tp on tp.id = q.topic_id
+  where tq.test_id = v_test;
+
+  return json_build_object('test_id', v_test, 'questions', coalesce(v_questions, '[]'::json));
+end;
+$$;
+revoke all on function public.start_mock(text, text, int, text) from public, anon;
+grant execute on function public.start_mock(text, text, int, text) to authenticated;
+
+-- p_answers: [{"question_id": uuid, "selected_option": int | null}, ...].
+-- Only the questions start_mock issued for this test are graded; ones not
+-- answered count as unanswered.
 create or replace function public.submit_mock(p_test_id uuid, p_answers jsonb, p_time_taken int)
 returns json
 language plpgsql
@@ -95,26 +169,28 @@ begin
   if coalesce(v_test.time_taken_seconds, 0) > 0 or exists (select 1 from test_attempts where test_id = p_test_id) then
     raise exception 'Test already submitted';
   end if;
-  if jsonb_array_length(p_answers) > v_test.total_questions then
-    raise exception 'More answers than questions';
-  end if;
 
-  -- One row per question, first occurrence wins; options outside the
-  -- question's range count as unanswered.
+  -- Every issued question gets a row; the first answer given for it counts,
+  -- and options outside its range count as unanswered.
   with given as (
-    select distinct on ((a->>'question_id')::uuid)
-      (a->>'question_id')::uuid as question_id,
-      case when jsonb_typeof(a->'selected_option') = 'number' then (a->>'selected_option')::int end as selected,
-      ord
+    select distinct on (a->>'question_id')
+      a->>'question_id' as question_id,
+      case when jsonb_typeof(a->'selected_option') = 'number' then (a->>'selected_option')::int end as selected
     from jsonb_array_elements(p_answers) with ordinality as e(a, ord)
-    order by (a->>'question_id')::uuid, ord
+    order by a->>'question_id', ord
+  ),
+  graded as (
+    select tq.question_id, tq.position, q.topic_id,
+           case when g.selected between 0 and jsonb_array_length(q.options) - 1 then g.selected end as selected,
+           q.correct_option
+    from test_questions tq
+    join questions q on q.id = tq.question_id
+    left join given g on g.question_id = tq.question_id::text
+    where tq.test_id = p_test_id
   )
   insert into test_attempts (test_id, question_id, topic_id, selected_option, is_correct, attempt_order)
-  select p_test_id, q.id, q.topic_id,
-         case when g.selected between 0 and jsonb_array_length(q.options) - 1 then g.selected end,
-         g.selected is not null and g.selected = q.correct_option,
-         g.ord
-  from given g join questions q on q.id = g.question_id;
+  select p_test_id, question_id, topic_id, selected, selected is not null and selected = correct_option, position
+  from graded;
 
   select count(*), count(*) filter (where is_correct) into v_total, v_score
   from test_attempts where test_id = p_test_id;
@@ -143,10 +219,8 @@ $$;
 revoke all on function public.submit_mock(uuid, jsonb, int) from public, anon;
 grant execute on function public.submit_mock(uuid, jsonb, int) to authenticated;
 
--- Mock results are only written by submit_mock now. The app still creates the
--- test row (title and question count); score and time start at their defaults.
+-- Tests are created by start_mock and finished by submit_mock only.
 revoke insert, update on public.tests from authenticated;
-grant insert (user_id, title, total_questions) on public.tests to authenticated;
 revoke insert, update on public.test_attempts from authenticated;
 
 -- 4. The mock generators without the key ---------------------------------------
@@ -202,10 +276,9 @@ begin
   limit p_limit;
 end;
 $$;
-revoke all on function public.generate_full_mock(text) from public, anon;
-revoke all on function public.generate_sectional_mock(text, integer, text) from public, anon;
-grant execute on function public.generate_full_mock(text) to authenticated;
-grant execute on function public.generate_sectional_mock(text, integer, text) to authenticated;
+-- Only start_mock uses them now.
+revoke all on function public.generate_full_mock(text) from public, anon, authenticated;
+revoke all on function public.generate_sectional_mock(text, integer, text) from public, anon, authenticated;
 
 -- 5. Practice XP counts first tries only ---------------------------------------
 -- Same as 20261019171912_dash_xp except the practice and mock branches.

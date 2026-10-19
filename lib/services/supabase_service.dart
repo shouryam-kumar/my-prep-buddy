@@ -1751,45 +1751,26 @@ class SupabaseService {
   // MOCK TESTS & SIMULATION
   // ==========================================
   
-  Future<List<Map<String, dynamic>>> generateMockTestQuestions(int count, {String? subject, String? tag}) async {
+  /// Starts a mock on the server, which creates the test and picks its
+  /// questions (without the key). A null [subject] is a full mock (25 per
+  /// section); otherwise a sectional one of [count] questions. Returns null
+  /// when it can't be started (e.g. offline).
+  Future<({String testId, List<Map<String, dynamic>> questions})?> startMock(String title, int count,
+      {String? subject, String? tag}) async {
     try {
-      if (subject == null || subject.isEmpty) {
-        // FULL MOCK via RPC: Natively handles 4x25 distribution and shuffling
-        final response = await _client.rpc('generate_full_mock', params: {
-          'p_tag': tag,
-        });
-        
-        final list = (response as List).map((e) => e as Map<String, dynamic>).toList();
-        return list;
-      } else {
-        // SECTIONAL / CUSTOM MOCK via RPC
-        final response = await _client.rpc('generate_sectional_mock', params: {
-          'p_subject': subject,
-          'p_limit': count,
-          'p_tag': tag,
-        });
-        
-        final list = (response as List).map((e) => e as Map<String, dynamic>).toList();
-        return list;
-      }
+      final res = await _client.rpc('start_mock', params: {
+        'p_title': title,
+        'p_subject': (subject == null || subject.isEmpty) ? null : subject,
+        'p_limit': count,
+        'p_tag': tag,
+      }).timeout(const Duration(seconds: 20));
+      final map = Map<String, dynamic>.from(res as Map);
+      return (
+        testId: map['test_id'] as String,
+        questions: [for (final q in map['questions'] as List) Map<String, dynamic>.from(q as Map)],
+      );
     } catch (e) {
-      debugPrint('Error generating mock test questions via RPC: $e');
-      return [];
-    }
-  }
-
-  Future<String?> createMockTestSession(String title, int totalQuestions) async {
-    final userId = effectiveUserId;
-    try {
-      final response = await _client.from('tests').insert({
-        'user_id': userId,
-        'title': title,
-        'total_questions': totalQuestions,
-      }).select('id').single();
-      
-      return response['id'] as String;
-    } catch (e) {
-      debugPrint('Error creating mock test session: $e');
+      debugPrint('Error starting mock: $e');
       return null;
     }
   }

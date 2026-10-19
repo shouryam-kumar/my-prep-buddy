@@ -65,12 +65,12 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
     final subject = widget.config['subject'] as String?;
     final tag = widget.config['tag'] as String?;
     
-    _testId = await service.createMockTestSession(title, _totalQuestions);
-    _mockQuestionsBundle = await service.generateMockTestQuestions(_totalQuestions, subject: subject, tag: tag);
+    final mock = await service.startMock(title, _totalQuestions, subject: subject, tag: tag);
+    _testId = mock?.testId;
+    _mockQuestionsBundle = mock?.questions ?? [];
     
-    if (_mockQuestionsBundle.length < _totalQuestions) {
-      _totalQuestions = _mockQuestionsBundle.length;
-    }
+    // The server grades every question it issued, so show exactly those.
+    _totalQuestions = _mockQuestionsBundle.length;
     
     if (_isFullMock) {
       for (var q in _mockQuestionsBundle) {
@@ -247,8 +247,6 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
     final service = context.read<SupabaseService>();
     final MockResult result;
     try {
-      _testId ??= await service.createMockTestSession(
-          widget.config['title'] as String? ?? 'Custom Mock Run', _totalQuestions);
       if (_testId == null) throw StateError('No test session');
       result = await service.submitMock(_testId!, answers, timeTaken);
     } catch (e) {
