@@ -86,7 +86,8 @@ class LessonResult {
   final int xpAwarded;
   final int stars;
   final bool firstTime;
-  const LessonResult({required this.xpAwarded, required this.stars, required this.firstTime});
+  final int streak;
+  const LessonResult({required this.xpAwarded, required this.stars, required this.firstTime, this.streak = 0});
 }
 
 /// Loads the Learn path from Supabase and keeps a copy on the device so the
@@ -286,6 +287,7 @@ class LearnRepository {
       xpAwarded: row['xp_awarded'] as int,
       stars: row['stars'] as int,
       firstTime: row['first_time'] as bool,
+      streak: (row['streak'] as num?)?.toInt() ?? 0,
     );
   }
 

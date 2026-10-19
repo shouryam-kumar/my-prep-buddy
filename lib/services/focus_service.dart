@@ -151,7 +151,7 @@ class FocusService extends ChangeNotifier {
             'user_id': userId,
             'planned_duration_minutes': durationMinutes,
             'background_sound': sound,
-            'start_time': DateTime.now().toUtc().toIso8601String(),
+            // start_time is set by the server so sessions can't be backdated.
           })
           .select()
           .single();

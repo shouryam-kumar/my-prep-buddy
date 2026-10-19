@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:exam_prep_os/services/streak_service.dart';
 import 'package:intl/intl.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
@@ -231,7 +232,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     final displayName = _profile?.fullName ?? 'Aspirant';
     // 1,000 XP per level
-    final int xp = _profile?.totalXp ?? 0;
+    final int xp = _isOwnProfile ? context.watch<StreakService>().state.totalXp : (_profile?.totalXp ?? 0);
     final int level = 1 + xp ~/ 1000;
     final double levelProgress = (xp % 1000) / 1000;
 
@@ -493,8 +494,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildKeyStatsCard(PrepColors c) {
-    final streak = _stats?['streak'] ?? 0;
-    final totalXp = _profile?.totalXp ?? 0;
+    final streak = _isOwnProfile ? context.watch<StreakService>().state.streak : (_stats?['streak'] ?? 0);
+    final totalXp = _isOwnProfile ? context.watch<StreakService>().state.totalXp : (_profile?.totalXp ?? 0);
 
     String xpStr = '${(totalXp / 1000).toStringAsFixed(1)}k';
     if (totalXp < 1000) xpStr = '$totalXp';
@@ -705,7 +706,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   borderRadius: BorderRadius.circular(R.pill),
                 ),
                 child: Text(
-                  '${_stats?['streak'] ?? 0}-day streak',
+                  '${_isOwnProfile ? context.watch<StreakService>().state.streak : (_stats?['streak'] ?? 0)}-day streak',
                   style: TextStyle(
                     color: c.flame,
                     fontSize: 11,
@@ -802,8 +803,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   List<Map<String, dynamic>> _achievements() {
     final c = context.prep;
-    final int streak = (_stats?['streak'] as num?)?.toInt() ?? 0;
-    final int xp = _profile?.totalXp ?? 0;
+    final int streak = _isOwnProfile ? context.read<StreakService>().state.streak : (_stats?['streak'] as num?)?.toInt() ?? 0;
+    final int xp = _isOwnProfile ? context.read<StreakService>().state.totalXp : (_profile?.totalXp ?? 0);
     return [
       {
         'title': '7-day streak',

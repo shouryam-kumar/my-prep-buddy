@@ -5,6 +5,7 @@ import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:exam_prep_os/models/profile.dart';
 import 'package:exam_prep_os/models/topic.dart';
 import 'package:provider/provider.dart';
+import 'package:exam_prep_os/services/streak_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -67,7 +68,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final userName = _profile?.fullName?.split(' ').first;
     final hour = DateTime.now().hour;
     final greeting = hour < 5 ? 'Up late' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-    final streakDays = _stats?['streak'] ?? 0;
+    final streakDays = context.watch<StreakService>().state.streak;
 
     return Scaffold(
       backgroundColor: c.bg,

@@ -5,6 +5,7 @@ import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:exam_prep_os/models/profile.dart';
 import 'package:provider/provider.dart';
+import 'package:exam_prep_os/services/streak_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
@@ -121,6 +122,8 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         context.read<SupabaseService>().logActivity('app_open');
+        // Once-a-day bonus, then the streak as the server sees it.
+        context.read<StreakService>().onAppOpen();
       }
     });
   }
@@ -296,7 +299,7 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Text(
-                                        '${_profile?.streakCount ?? 0}-day streak',
+                                        '${context.watch<StreakService>().state.streak}-day streak',
                                         style: TextStyle(
                                           color: c.accent,
                                           fontWeight: FontWeight.w800,
@@ -304,7 +307,7 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
                                         ),
                                       ),
                                       Text(
-                                        '${_profile?.totalXp ?? 0} XP',
+                                        '${context.watch<StreakService>().state.totalXp} XP',
                                         style: TextStyle(
                                           color: c.ink2,
                                           fontSize: 12,

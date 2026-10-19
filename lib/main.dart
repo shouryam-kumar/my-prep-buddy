@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:exam_prep_os/services/notification_service.dart';
 import 'package:exam_prep_os/services/focus_service.dart';
+import 'package:exam_prep_os/services/streak_service.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 void main() async {
@@ -34,6 +35,9 @@ void main() async {
   final focusService = FocusService();
   await focusService.init();
 
+  final streakService = StreakService();
+  await streakService.loadCached();
+
   runApp(
     MultiProvider(
       providers: [
@@ -41,6 +45,7 @@ void main() async {
         ChangeNotifierProvider<ThemeController>(create: (_) => ThemeController()),
         ChangeNotifierProvider<NotificationService>.value(value: notificationService),
         ChangeNotifierProvider<FocusService>.value(value: focusService),
+        ChangeNotifierProvider<StreakService>.value(value: streakService),
       ],
       child: const ExamPrepApp(),
     ),

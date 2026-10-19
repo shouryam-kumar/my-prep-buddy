@@ -185,7 +185,11 @@ Starting point:
   - New RPCs, all using the signed-in user only: `sync_streak()` (applies freezes or resets after missed days), `count_study_day()`, `buy_streak_freeze()` (200 XP, at most 2 owned), `claim_daily_bonus()` (5 XP, once a day).
   - `award_xp` and `increment_streak` can no longer be called from the app.
   - `complete_lesson` uses `grant_xp` and also returns the streak.
-- [ ] **M3.2 App uses one streak/XP state.**
+- [x] **M3.2 App uses one streak/XP state.** `StreakService` (a provider) is cached on the device, claims the daily bonus and syncs on app open, and Home, Learn, Profile, the sidebar and lesson-complete all read it.
+  - The app's own XP awards (practice, deck, forum, mock) now go through the server's `claim_activity_xp` (`20261019163931_claim_activity_xp.sql`). That migration also locks focus sessions after a security review: the server sets the start, there are no direct edits, and each session pays once.
+  - Checked on the phone: the daily bonus 649 → 654 came from the server, and the streak shows 2 everywhere.
+  - [ ] Next migration (with leagues): a daily cap on self-reported activity XP plus timing checks (a security review found practice, mock and deck XP can be forged by a modified app, since the app reports its own answers and the answer key is readable), and no completion bonus for instant focus sessions.
+  - [ ] M5: server-side marking (hide `correct_option`, grade on the server) to close answer forgery properly.
   - Synced on app open.
   - Lessons, practice sessions and finished decks count the day.
   - Home, Learn, Profile and the sidebar all read the same numbers.
