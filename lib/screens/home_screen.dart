@@ -1,13 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+import 'package:exam_prep_os/learn/course_style.dart';
+import 'package:exam_prep_os/learn/feed_builder.dart';
+import 'package:exam_prep_os/learn/feed_repository.dart';
+import 'package:exam_prep_os/learn/learn_repository.dart';
+import 'package:exam_prep_os/learn/lesson_engine.dart';
+import 'package:exam_prep_os/learn/revision_store.dart';
+import 'package:exam_prep_os/screens/feed/feed_posts.dart';
+import 'package:exam_prep_os/screens/feed/story_screen.dart';
+import 'package:exam_prep_os/screens/learn_screen.dart';
+import 'package:exam_prep_os/services/streak_service.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/widgets/medha/medha.dart';
-import 'package:exam_prep_os/services/supabase_service.dart';
-import 'package:exam_prep_os/models/profile.dart';
-import 'package:exam_prep_os/models/topic.dart';
-import 'package:provider/provider.dart';
-import 'package:exam_prep_os/services/streak_service.dart';
 
+/// Home (E5): a fixed top bar, a stories rail, then the feed: today's lesson
+/// pinned, card and quiz posts in a fixed rhythm, and a clear end.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -16,576 +24,289 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  // Missions hold the topic as raw JSON (they are cached in SharedPreferences),
-  // but the practice route expects a Topic.
-  Topic? _missionTopic(Map<String, dynamic> mission) {
-    final raw = mission['topic'];
-    if (raw is Topic) return raw;
-    if (raw is Map) return Topic.fromJson(Map<String, dynamic>.from(raw));
-    return null;
-  }
-
-  Profile? _profile;
-  List<Map<String, dynamic>> _missions = [];
-  List<Map<String, dynamic>> _revisions = [];
-  bool _isLoading = true;
+  final _feedRepo = FeedRepository();
+  final _learn = LearnRepository();
+  FeedData? _feed;
+  Map<String, CardMemory> _memory = const {};
+  List<CourseSummary> _courses = const [];
+  bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadDashboardData();
+    _load();
   }
 
-  Future<void> _loadDashboardData() async {
-    final service = context.read<SupabaseService>();
-    final profile = await service.getProfile();
-    // Streak/XP come from StreakService; pull-to-refresh syncs it too.
-    final streakSync = context.read<StreakService>().sync();
-    final missions = await service.getDailyMissions();
-    final revisions = await service.getScheduledRevisionTasks();
-    await streakSync;
-    
-    if (mounted) {
-      setState(() {
-        _profile = profile;
-        _missions = missions;
-        _revisions = revisions;
-        _isLoading = false;
-      });
+  Future<void> _load() async {
+    // Saved feed first (instant, works offline), then a fresh one.
+    if (_feed == null) {
+      try {
+        final saved = await _feedRepo.load(cachedOnly: true);
+        if (mounted && saved.items.isNotEmpty) await _show(saved);
+      } catch (_) {}
+    }
+    try {
+      final fresh = await _feedRepo.load();
+      if (mounted) await _show(fresh);
+    } catch (e) {
+      debugPrint('Feed failed to load: $e');
+      if (mounted) setState(() => _loading = false);
+    }
+    try {
+      final courses = await _learn.courses();
+      if (mounted) setState(() => _courses = courses);
+    } catch (_) {}
+  }
+
+  Future<void> _refresh() async {
+    await Future.wait([_load(), context.read<StreakService>().sync()]);
+  }
+
+  Future<void> _show(FeedData data) async {
+    final memory = await RevisionStore.instance.all();
+    if (!mounted) return;
+    setState(() {
+      _feed = data;
+      _memory = memory;
+      _loading = false;
+    });
+  }
+
+  List<FeedCard> get _feedCards => [
+        ...?_feed?.dueCards,
+        for (final item in _feed?.items ?? const <FeedItem>[])
+          if (item is CardPost) item.card else if (item is QuizPost) item.card,
+      ];
+
+  void _startPinned() {
+    final p = _feed?.pinned;
+    if (p == null) return;
+    context
+        .push('/learn/lesson', extra: LessonArgs(unit: p.unit, lessonIndex: p.lessonIndex, courseName: p.courseName))
+        .then((_) => _load());
+  }
+
+  Future<void> _openCourseStory(CourseSummary course) async {
+    try {
+      final loaded = await _learn.loadCourse(course, cachedOnly: false);
+      final unit = loaded.units[loaded.suggestedUnit];
+      final cards = await _learn.unitCards(unit.topicId);
+      final lessons = LessonEngine.splitIntoLessons(cards);
+      final pick = lessons.isEmpty ? cards : lessons[unit.isDone ? 0 : unit.nextLesson];
+      if (!mounted || pick.isEmpty) return;
+      context.push('/home/story',
+          extra: StoryArgs(
+            title: '${course.name} · ${unit.name}',
+            cards: [
+              for (final card in pick)
+                FeedCard(card: card, topicId: unit.topicId, topicName: unit.name, course: course.name),
+            ],
+          ));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Couldn't open this story offline yet. Open it once online.")),
+        );
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.prep;
-    
-    if (_isLoading) {
-      return Scaffold(
-        backgroundColor: c.bg,
-        body: Center(child: CircularProgressIndicator(color: c.accent)),
-      );
-    }
-
-    final userName = _profile?.fullName?.split(' ').first;
-    final hour = DateTime.now().hour;
-    final greeting = hour < 5 ? 'Up late' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-    final streakDays = context.watch<StreakService>().state.streak;
-
+    final streak = context.watch<StreakService>().state;
     return Scaffold(
       backgroundColor: c.bg,
-      appBar: MediaQuery.of(context).size.width > 850 ? null : AppBar(
-        backgroundColor: Colors.transparent,
+      appBar: AppBar(
+        backgroundColor: c.bg,
         elevation: 0,
         scrolledUnderElevation: 0,
-        title: Row(
-          children: [
-            // Graduation Cap/Prep Logo Icon
-            Icon(Icons.school_rounded, color: c.accent, size: 24),
-            const SizedBox(width: 8),
-            Text(
-              'Medha',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-                fontSize: 20,
-                color: c.ink,
-              ),
-            ),
-          ],
-        ),
+        titleSpacing: Gap.pad,
+        title: Text.rich(TextSpan(children: [
+          TextSpan(text: 'medha', style: TextStyle(color: c.ink, fontWeight: FontWeight.w800, fontSize: 25, letterSpacing: -1)),
+          TextSpan(text: '.', style: TextStyle(color: c.flame, fontWeight: FontWeight.w800, fontSize: 25)),
+        ])),
         actions: [
-          // Search Icon Button
-          IconButton(
-            icon: Icon(Icons.search_rounded, color: c.ink, size: 24),
-            onPressed: () => context.push('/search'),
-          ),
-          const SizedBox(width: 2),
-          // Notifications Icon Button with Badge
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              IconButton(
-                icon: Icon(Icons.notifications_none_rounded, color: c.ink, size: 24),
-                onPressed: () => context.push('/notifications'),
-              ),
-            ],
-          ),
-          const SizedBox(width: 6),
-          // User Avatar Button
-          GestureDetector(
-            onTap: () => context.go('/me'),
-            child: Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: c.accent,
-                shape: BoxShape.circle,
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                (userName?.isNotEmpty ?? false) ? userName![0].toUpperCase() : 'U',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 15,
-                ),
-              ),
-            ),
-          ),
+          StreakFlame(days: streak.streak),
+          const SizedBox(width: 12),
+          XpPill(xp: streak.totalXp),
+          const SizedBox(width: 10),
+          _GoalRing(done: streak.activeToday),
           const SizedBox(width: Gap.pad),
         ],
+        bottom: PreferredSize(preferredSize: const Size.fromHeight(1), child: Divider(height: 1, color: c.line)),
       ),
       body: RefreshIndicator(
-        onRefresh: _loadDashboardData,
+        onRefresh: _refresh,
         color: c.accent,
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.only(bottom: 32),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Greeting Section
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Gap.pad, vertical: 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      greeting,
-                      style: TextStyle(color: c.ink3, fontSize: 14, fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      userName == null ? 'Ready for today?' : 'Ready for today,\n$userName?',
-                      style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
-                        height: 1.15,
-                        color: c.ink,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      streakDays > 0
-                          ? 'You\'ve studied $streakDays ${streakDays == 1 ? 'day' : 'days'} in a row.'
-                          : 'Start a streak with one short session today.',
-                      style: TextStyle(color: c.ink2, fontSize: 14, fontWeight: FontWeight.w500),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: Gap.gap),
-
-              // Streak: done today / at risk / saved by a freeze
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: Gap.pad),
-                child: StreakCard(),
-              ),
-              const SizedBox(height: 24),
-
-              // Focus Quick Action Card
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Gap.pad),
-                child: GestureDetector(
-                  onTap: () => context.push('/focus/setup'),
-                  child: Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: prepCard(context, radius: R.card).copyWith(
-                      gradient: LinearGradient(
-                        colors: [
-                          c.accent.withValues(alpha: 0.08),
-                          c.accent.withValues(alpha: 0.02),
-                        ],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      border: Border.all(color: c.accent.withValues(alpha: 0.2), width: 1),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: c.accent.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(R.sm),
-                          ),
-                          child: Icon(Icons.psychology_rounded, color: c.accent, size: 24),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Medha Focus',
-                                style: TextStyle(
-                                  color: c.ink,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.1,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                'Build deep focus, one session at a time',
-                                style: TextStyle(color: c.ink2, fontSize: 13, fontWeight: FontWeight.w500),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: c.accent,
-                            borderRadius: BorderRadius.circular(R.pill),
-                          ),
-                          child: const Text(
-                            'Start',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+        child: _loading && _feed == null
+            ? ListView(children: [
+                const SizedBox(height: 120),
+                Center(child: CircularProgressIndicator(color: c.accent)),
+              ])
+            : ListView(
+                padding: const EdgeInsets.only(bottom: 24),
+                children: [
+                  _StoriesRail(
+                    dueCount: _feed?.dueCount ?? 0,
+                    courses: _courses,
+                    onDue: () => context
+                        .push('/home/story', extra: StoryArgs(title: 'Due today', cards: _feed!.dueCards))
+                        .then((_) => _load()),
+                    onDash: () => context.push('/home/dash', extra: _feedCards),
+                    onCourse: _openCourseStory,
                   ),
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // Today's Focus Section
-              _buildSectionHeader(context, "Today's focus"),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Gap.pad),
-                child: Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: prepCard(context, radius: R.card),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(11),
-                            decoration: BoxDecoration(
-                              color: c.accentWeak,
-                              borderRadius: BorderRadius.circular(R.sm),
-                            ),
-                            child: Icon(Icons.access_time_rounded, color: c.accent, size: 22),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  _missions.isNotEmpty ? _missions[0]['title'] as String : 'Pick a topic to start',
-                                  style: TextStyle(
-                                    color: c.ink,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: -0.1,
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  'A 5-card warm-up to find your level',
-                                  style: TextStyle(color: c.ink2, fontSize: 13, fontWeight: FontWeight.w600),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 48,
-                        child: FilledButton(
-                          onPressed: () {
-                            final topic = _missions.isNotEmpty ? _missionTopic(_missions[0]) : null;
-                            if (topic != null) {
-                              context.push('/practice/active', extra: topic);
-                            } else {
-                              context.push('/practice');
-                            }
-                          },
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Text('Start warm-up'),
-                              const SizedBox(width: 6),
-                              Icon(Icons.arrow_forward, size: 16, color: c.surface),
-                            ],
-                          ),
+                  if (streak.atRisk || streak.freezeUsedYesterday)
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(Gap.pad, 0, Gap.pad, 14),
+                      child: StreakCard(),
+                    ),
+                  if (_feed?.pinned != null) TodayLessonCard(lesson: _feed!.pinned!, onStart: _startPinned),
+                  if ((_feed?.items ?? const []).isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(Gap.pad),
+                      child: Text("Your feed fills up as you learn. Start today's lesson in Learn.",
+                          textAlign: TextAlign.center, style: TextStyle(color: c.ink2)),
+                    ),
+                  for (final item in _feed?.items ?? const <FeedItem>[])
+                    switch (item) {
+                      CardPost p => CardPostView(
+                          key: ValueKey('card-${p.card.card.id}'),
+                          post: p,
+                          saved: _memory[p.card.card.id]?.saved ?? false,
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // Spaced Repetition Review Queue Tracker
-              _buildReviewQueueTracker(context),
-              if (_revisions.isNotEmpty) const SizedBox(height: 24),
-
-              // Daily Goals / Missions
-              _buildSectionHeader(
-                context, 
-                "Today's goals",
-                actionText: "See plan",
-                onAction: () => context.push('/planner'),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Gap.pad),
-                child: Container(
-                  decoration: prepCard(context, radius: R.card),
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: _missions.length,
-                    separatorBuilder: (context, index) => Divider(height: 1, color: c.line),
-                    itemBuilder: (context, index) {
-                      final mission = _missions[index];
-                      const isCompleted = false; // Missions have no completion tracking yet
-                      return _buildTaskRow(
-                        context,
-                        mission['title'] as String,
-                        mission['subtitle'] as String,
-                        isCompleted,
-                        onTap: () {
-                          final topic = _missionTopic(mission);
-                          if (topic != null) {
-                            context.push('/practice/active', extra: topic);
-                          } else if (mission['title'] == 'Diagnostic Assessment') {
-                            context.push('/diagnostic-test');
-                          }
-                        },
-                      );
+                      QuizPost q => QuizPostView(key: ValueKey('quiz-${q.card.card.id}'), post: q),
+                      LeagueNudgePost _ => const LeagueNudgeView(),
+                      CaughtUpPost _ => CaughtUpView(pinned: _feed?.pinned),
                     },
-                  ),
-                ),
+                ],
               ),
-              const SizedBox(height: 24),
-
-              // Consult Coach Button
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Gap.pad),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: OutlinedButton(
-                    onPressed: () => context.push('/home/ai-assistant'),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.auto_awesome, size: 18, color: c.ink),
-                        const SizedBox(width: 8),
-                        const Text('Consult AI Coach'),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
+}
 
-  Widget _buildSectionHeader(BuildContext context, String title, {String? actionText, VoidCallback? onAction}) {
+/// Filled when today counts towards the streak.
+class _GoalRing extends StatelessWidget {
+  final bool done;
+  const _GoalRing({required this.done});
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.prep;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(Gap.pad, 0, Gap.pad, 12),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Tooltip(
+      message: done ? "Today's goal done" : "Today's goal: one lesson",
+      child: SizedBox(
+        width: 28,
+        height: 28,
+        child: Stack(alignment: Alignment.center, children: [
+          CircularProgressIndicator(value: done ? 1 : 0, strokeWidth: 3, color: c.good, backgroundColor: c.line),
+          Icon(done ? Icons.check_rounded : Icons.flag_outlined, size: 14, color: done ? c.good : c.ink3),
+        ]),
+      ),
+    );
+  }
+}
+
+class _StoriesRail extends StatelessWidget {
+  final int dueCount;
+  final List<CourseSummary> courses;
+  final VoidCallback onDue;
+  final VoidCallback onDash;
+  final void Function(CourseSummary) onCourse;
+
+  const _StoriesRail({
+    required this.dueCount,
+    required this.courses,
+    required this.onDue,
+    required this.onDash,
+    required this.onCourse,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.prep;
+    return SizedBox(
+      height: 104,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(Gap.pad - 4, 12, Gap.pad, 8),
         children: [
-          Text(
-            title.toUpperCase(),
-            style: TextStyle(
-              color: c.ink3,
-              fontWeight: FontWeight.w800,
-              fontSize: 11,
-              letterSpacing: 1.1,
-            ),
+          _Story(
+            label: 'Due today',
+            ring: dueCount > 0 ? [c.accent, c.accent] : [c.line, c.line],
+            onTap: dueCount > 0 ? onDue : null,
+            child: Text('$dueCount',
+                style: TextStyle(color: dueCount > 0 ? c.accent : c.ink3, fontWeight: FontWeight.w800, fontSize: 18)),
           ),
-          if (actionText != null && onAction != null)
-            GestureDetector(
-              onTap: onAction,
-              child: Text(
-                actionText,
-                style: TextStyle(
-                  color: c.accent,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 13,
-                ),
-              ),
+          _Story(
+            label: '90-sec dash',
+            ring: [c.flame, c.xp, c.accent],
+            onTap: onDash,
+            child: Icon(Icons.bolt_rounded, color: c.xp, size: 28),
+          ),
+          for (final course in courses)
+            _Story(
+              label: course.name.replaceFirst('Indian ', ''),
+              ring: [courseColor(c, course.name), courseColor(c, course.name)],
+              onTap: () => onCourse(course),
+              child: Text(courseInitial(course.name),
+                  style: TextStyle(color: courseColor(c, course.name), fontWeight: FontWeight.w800, fontSize: 20)),
             ),
+          _Story(
+            label: 'Focus',
+            ring: [c.line, c.line],
+            onTap: () => context.push('/focus/setup'),
+            child: Icon(Icons.psychology_rounded, color: c.accent),
+          ),
+          _Story(
+            label: 'Coach',
+            ring: [c.line, c.line],
+            onTap: () => context.push('/home/ai-assistant'),
+            child: Icon(Icons.auto_awesome, color: c.accent),
+          ),
         ],
       ),
     );
   }
-
-  Widget _buildTaskRow(BuildContext context, String title, String subtitle, bool isCompleted, {VoidCallback? onTap}) {
-    final c = context.prep;
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            // Check indicator circle
-            Container(
-              width: 20,
-              height: 20,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: isCompleted ? c.good : c.lineStrong,
-                  width: 2,
-                ),
-                color: isCompleted ? c.good : Colors.transparent,
-              ),
-              child: isCompleted
-                  ? const Icon(Icons.check, size: 12, color: Colors.white)
-                  : null,
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      color: isCompleted ? c.ink3 : c.ink,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 14.5,
-                      decoration: isCompleted ? TextDecoration.lineThrough : null,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: TextStyle(color: c.ink3, fontSize: 12, fontWeight: FontWeight.w500),
-                  ),
-                ],
-              ),
-            ),
-            if (!isCompleted)
-              Icon(Icons.chevron_right, size: 18, color: c.ink3),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildReviewQueueTracker(BuildContext context) {
-    final c = context.prep;
-    if (_revisions.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: Gap.pad),
-      child: _ReviewQueuePulse(
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: prepCard(context, radius: R.card).copyWith(
-            border: Border.all(color: c.accent.withOpacity(0.4), width: 1.5),
-            boxShadow: [
-              BoxShadow(
-                color: c.accent.withOpacity(0.08),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: c.accentWeak,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(Icons.alarm_on_rounded, color: c.accent, size: 24),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Review Queue',
-                      style: TextStyle(
-                        color: c.ink,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${_revisions.length} concepts are decaying! Review now to lock them in memory.',
-                      style: TextStyle(
-                        color: c.ink2,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              FilledButton(
-                onPressed: () => context.push('/home/revision'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: c.accent,
-                  foregroundColor: c.bg,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: const Text('Review'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
-class _ReviewQueuePulse extends StatefulWidget {
+class _Story extends StatelessWidget {
+  final String label;
+  final List<Color> ring;
   final Widget child;
-  const _ReviewQueuePulse({required this.child});
+  final VoidCallback? onTap;
+  const _Story({required this.label, required this.ring, required this.child, this.onTap});
 
-  @override
-  State<_ReviewQueuePulse> createState() => _ReviewQueuePulseState();
-}
-
-class _ReviewQueuePulseState extends State<_ReviewQueuePulse> {
-  double _scale = 1.0;
-  
   @override
   Widget build(BuildContext context) {
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(begin: _scale == 1.0 ? 0.98 : 1.0, end: _scale),
-      duration: const Duration(milliseconds: 1200),
-      curve: Curves.easeInOut,
-      onEnd: () {
-        setState(() {
-          _scale = _scale == 1.0 ? 0.98 : 1.0;
-        });
-      },
-      builder: (context, val, child) {
-        return Transform.scale(scale: val, child: widget.child);
-      },
+    final c = context.prep;
+    return GestureDetector(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: SizedBox(
+          width: 66,
+          child: Column(children: [
+            Container(
+              width: 60,
+              height: 60,
+              padding: const EdgeInsets.all(2.5),
+              decoration: BoxDecoration(shape: BoxShape.circle, gradient: SweepGradient(colors: [...ring, ring.first])),
+              child: Container(
+                decoration: BoxDecoration(shape: BoxShape.circle, color: c.surface, border: Border.all(color: c.bg, width: 2.5)),
+                alignment: Alignment.center,
+                child: child,
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: c.ink2, fontSize: 11.5, fontWeight: FontWeight.w600)),
+          ]),
+        ),
+      ),
     );
   }
 }

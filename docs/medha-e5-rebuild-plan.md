@@ -223,7 +223,7 @@ Branch: `feat/m4-feed`. The screens follow the E5 mockup (Row 2).
   - A device-side spaced-repetition store for cards: due date and interval, saved, mastered. It absorbs the lesson mistakes saved in M2.
   - `FeedBuilder` makes the feed: today's lesson pinned, then a fixed rhythm of card posts and quiz posts (built from cards), one league nudge, and "You're all caught up" after about 20 posts.
   - Unit-tested.
-- [ ] **M4.2 Home feed:**
+- [x] **M4.2 Home feed:**
   - app bar (wordmark, streak, XP, daily-goal ring)
   - stories rail: Due today, 90-sec dash, subjects, then Focus and Coach
   - post templates with the same header and action row: double-tap or "Got it" with a burst, Save, Practise

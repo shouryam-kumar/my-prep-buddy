@@ -51,8 +51,7 @@ class _DashScreenState extends State<DashScreen> {
     _deck
       ..clear()
       ..addAll([
-        for (final c in List.of(widget.cards)..shuffle(_rnd))
-          if (LessonEngine.trueFalseFor(c.card, _pool, _rnd) case final tf?) tf,
+        for (final c in List.of(widget.cards)..shuffle(_rnd)) ?LessonEngine.trueFalseFor(c.card, _pool, _rnd),
       ]);
     setState(() {
       _phase = _Phase.playing;
@@ -74,8 +73,7 @@ class _DashScreenState extends State<DashScreen> {
     if (_deck.isEmpty) {
       // Out of cards: build a new round from the same pool.
       _deck.addAll([
-        for (final c in widget.cards)
-          if (LessonEngine.trueFalseFor(c.card, _pool, _rnd) case final tf?) tf,
+        for (final c in widget.cards) ?LessonEngine.trueFalseFor(c.card, _pool, _rnd),
       ]..shuffle(_rnd));
     }
     _current = _deck.isEmpty ? null : _deck.removeLast();
@@ -98,6 +96,10 @@ class _DashScreenState extends State<DashScreen> {
       }
       _flash = right;
       _next();
+    });
+    final answered = _answered;
+    Future.delayed(const Duration(milliseconds: 300), () {
+      if (mounted && _answered == answered) setState(() => _flash = null);
     });
   }
 
