@@ -1,0 +1,30 @@
+-- M5.5 wave 7-b38a: real options for 13 placeholder GA & GS questions, written
+-- from each topic's cards and spot-checked. They are re-activated; 0 that
+-- couldn't become a sound single-answer question stay inactive. Only rows that
+-- still have placeholder options change, so re-running is a no-op.
+with v(id, question_text, options, correct_option, explanation) as (values
+('050ed915-0c91-4a3e-b014-f4dc742d9999'::uuid, 'Which of the following correctly lists the three zones of a biosphere reserve?', '["Core, buffer and transition zones", "Core, peripheral and tourism zones", "Sanctuary, park and reserve zones", "Inner, middle and outer forest zones"]'::jsonb, 0, 'A biosphere reserve has a strictly protected core zone, a buffer zone for research and limited activity, and a transition zone where sustainable human activities are allowed.'),
+('31cbb6e1-00f4-494b-b386-77e190a2139e'::uuid, 'Which was the first biosphere reserve established in India?', '["Nanda Devi Biosphere Reserve", "Nilgiri Biosphere Reserve", "Sundarbans Biosphere Reserve", "Gulf of Mannar Biosphere Reserve"]'::jsonb, 1, 'Nilgiri Biosphere Reserve, in the Western Ghats across Tamil Nadu, Kerala and Karnataka, was India''s first biosphere reserve.'),
+('3970bb3b-4916-4587-ad15-fe59e3624934'::uuid, 'Which statement correctly distinguishes a national park from a wildlife sanctuary in India?', '["Wildlife sanctuaries have stricter protection than national parks", "National parks can be declared only by UNESCO", "National parks have stricter protection, with fewer human activities allowed", "Only sanctuaries are covered by the Wildlife (Protection) Act, 1972"]'::jsonb, 2, 'National parks usually have stricter protection with very limited human activity, while wildlife sanctuaries may permit certain regulated human activities.'),
+('77489a4a-ec1d-46b0-a4ff-ea3b88c51b49'::uuid, 'Kaziranga National Park in Assam is famous for which animal?', '["Asiatic lion", "Snow leopard", "Great Indian bustard", "One-horned rhinoceros"]'::jsonb, 3, 'Kaziranga National Park in the Brahmaputra floodplain of Assam is famous for the Indian one-horned rhinoceros and is a UNESCO World Heritage Site.'),
+('a3f62e24-1e76-4d26-b394-a390993b7c4f'::uuid, 'Which factor is considered one of the biggest threats to endangered wildlife species in India?', '["Habitat loss and fragmentation", "Natural predation by apex predators", "Seasonal migration of species", "Competition among native species"]'::jsonb, 0, 'Habitat loss and fragmentation, along with poaching, pollution and climate change, are among the biggest threats pushing species towards extinction.'),
+('acb12559-cedc-45d4-90de-0b6eb0bc2fe1'::uuid, 'What is the main reason India has rich wildlife diversity?', '["Its location entirely within the tropical zone", "Its varied climate, landforms and habitats", "Its uniform monsoon climate across the country", "Most of its land being under national parks"]'::jsonb, 1, 'India''s wide range of habitats, from the Himalayas and deserts to forests, wetlands and coasts, and its varied climate make it a megadiverse country.'),
+('ba83aaaa-853a-4c16-b753-d7df64787001'::uuid, 'Under Project Elephant, what is the main purpose of elephant corridors?', '["To fence elephants permanently inside tiger reserves", "To provide routes for tourist elephant safaris", "To link habitats so elephants move safely, reducing conflict", "To shift wild elephants into zoos and training camps"]'::jsonb, 2, 'Elephant corridors connect forest patches so elephants can move safely between habitats, which reduces human-elephant conflict.'),
+('c47d4787-9e28-4b88-a0b7-c4a6324344ef'::uuid, 'The Sundarbans, home of the Royal Bengal tiger, is best described as which type of ecosystem?', '["Tropical evergreen rainforest", "Alpine meadow and grassland", "Tropical thorn scrub forest", "Mangrove forest in a tidal delta"]'::jsonb, 3, 'The Sundarbans is a vast mangrove region in the Ganga-Brahmaputra delta, shared by India and Bangladesh, that also shields the coast from cyclones.'),
+('d169dee7-c269-4d65-8989-cd1a5b68f26c'::uuid, 'Which national park is the natural home of the Asiatic lion?', '["Gir National Park", "Kanha National Park", "Jim Corbett National Park", "Ranthambore National Park"]'::jsonb, 0, 'Gir National Park in Gujarat is the only natural habitat of the Asiatic lion.'),
+('d385205e-6ee7-45f7-bc6e-f5d7c237dc91'::uuid, 'What is the main objective of Project Tiger in India?', '["Protecting elephants and their migration corridors", "Conserving tigers and their habitats through tiger reserves", "Conserving crocodiles in river sanctuaries", "Reintroducing cheetahs into Indian grasslands"]'::jsonb, 1, 'Project Tiger, launched in 1973, conserves tigers and their habitats through tiger reserves, anti-poaching measures and habitat management.'),
+('7378a087-b8ec-4b5b-8ad7-8c51b8c5e0ab'::uuid, 'The Durand Line forms the boundary between which two countries?', '["India and China", "India and Pakistan", "Afghanistan and Pakistan", "Pakistan and Iran"]'::jsonb, 2, 'The Durand Line is the boundary between Afghanistan and Pakistan; the McMahon Line separates India and China, and the Radcliffe Line India and Pakistan.'),
+('86d47f46-9033-4b15-b349-12c55644eb29'::uuid, 'Which of the following is an island country?', '["Myanmar", "Thailand", "Cambodia", "Indonesia"]'::jsonb, 3, 'Indonesia is an archipelagic island country made up of thousands of islands, while Myanmar, Thailand and Cambodia are on the Asian mainland.'),
+('9f25fd37-20d3-450d-ac7e-f5e2960fa022'::uuid, 'Which South American country is landlocked and depends on neighbours for sea trade?', '["Bolivia", "Peru", "Chile", "Ecuador"]'::jsonb, 0, 'Bolivia is landlocked, so like Paraguay in South America it depends on neighbouring countries for access to sea ports.')
+), u as (
+  update questions q set
+    question_text = v.question_text,
+    options = v.options,
+    correct_option = v.correct_option,
+    explanation = v.explanation,
+    is_active = true
+  from v
+  where q.id = v.id and not q.is_active and q.options::text ilike '%option a%'
+  returning q.id
+)
+select count(*) from u;
