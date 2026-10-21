@@ -60,7 +60,7 @@ class _DesignPreviewScreenState extends State<DesignPreviewScreen> {
               ]),
               _label(c, 'LOGO'),
               Row(children: [
-                KolamMark(key: ValueKey(_kolamKey), size: 72, motion: KolamMotion.drawOn),
+                KolamMark(key: ValueKey(_kolamKey), size: 72, motion: KolamMotion.drawOn, showName: true),
                 const SizedBox(width: 20),
                 const KolamMark(size: 72, motion: KolamMotion.loading, tile: false),
                 const SizedBox(width: 20),

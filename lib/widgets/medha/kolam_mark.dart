@@ -30,12 +30,17 @@ class KolamMark extends StatefulWidget {
   /// Line colour; defaults to white on a tile and the accent colour without.
   final Color? lineColor;
 
+  /// Writes "medha." under the mark. With [KolamMotion.drawOn] the name
+  /// rises in once the kolam is complete.
+  final bool showName;
+
   const KolamMark({
     super.key,
     this.size = 48,
     this.motion = KolamMotion.still,
     this.tile = true,
     this.lineColor,
+    this.showName = false,
   });
 
   @override
@@ -47,6 +52,7 @@ class _KolamMarkState extends State<KolamMark> with SingleTickerProviderStateMix
   bool _started = false;
 
   static const _drawOn = Duration(milliseconds: 1700);
+  static const _name = Duration(milliseconds: 600);
   static const _lap = Duration(milliseconds: 1600);
 
   @override
@@ -60,7 +66,7 @@ class _KolamMarkState extends State<KolamMark> with SingleTickerProviderStateMix
   @override
   void didUpdateWidget(KolamMark old) {
     super.didUpdateWidget(old);
-    if (old.motion != widget.motion) _start();
+    if (old.motion != widget.motion || old.showName != widget.showName) _start();
   }
 
   void _start() {
@@ -68,7 +74,7 @@ class _KolamMarkState extends State<KolamMark> with SingleTickerProviderStateMix
     if (Motion.reduced(context) || widget.motion == KolamMotion.still) {
       _c.value = 1;
     } else if (widget.motion == KolamMotion.drawOn) {
-      _c.duration = _drawOn;
+      _c.duration = widget.showName ? _drawOn + _name : _drawOn;
       _c.forward(from: 0);
     } else {
       _c.duration = _lap;
@@ -92,7 +98,7 @@ class _KolamMarkState extends State<KolamMark> with SingleTickerProviderStateMix
         builder: (context, _) => CustomPaint(
           size: Size.square(widget.size),
           painter: _KolamPainter(
-            t: _c.value,
+            t: _markT,
             motion: Motion.reduced(context) ? KolamMotion.still : widget.motion,
             line: line,
             dots: c.xp,
@@ -103,7 +109,46 @@ class _KolamMarkState extends State<KolamMark> with SingleTickerProviderStateMix
         ),
       ),
     );
-    if (!widget.tile) return mark;
+    final framed = widget.tile ? _tile(mark) : mark;
+    if (!widget.showName) return framed;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      framed,
+      SizedBox(height: widget.size * 0.14),
+      AnimatedBuilder(
+        animation: _c,
+        builder: (context, child) {
+          final t = Curves.easeOutCubic.transform(_nameT);
+          return Opacity(
+            opacity: t,
+            child: Transform.translate(offset: Offset(0, (1 - t) * widget.size * 0.15), child: child),
+          );
+        },
+        child: Text.rich(
+          TextSpan(text: 'medha', children: [TextSpan(text: '.', style: TextStyle(color: c.flame))]),
+          style: TextStyle(
+            color: c.ink,
+            fontSize: widget.size * 0.4,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -widget.size * 0.01,
+            height: 1,
+          ),
+        ),
+      ),
+    ]);
+  }
+
+  /// Progress of the kolam (0..1) and of the name rising in after it.
+  double get _markT => widget.motion == KolamMotion.drawOn && widget.showName
+      ? (_c.value * (_drawOn + _name).inMilliseconds / _drawOn.inMilliseconds).clamp(0.0, 1.0)
+      : _c.value;
+
+  double get _nameT {
+    if (widget.motion != KolamMotion.drawOn || Motion.reduced(context)) return 1;
+    final ms = _c.value * (_drawOn + _name).inMilliseconds;
+    return ((ms - _drawOn.inMilliseconds) / _name.inMilliseconds).clamp(0.0, 1.0);
+  }
+
+  Widget _tile(Widget mark) {
     return Container(
       width: widget.size,
       height: widget.size,

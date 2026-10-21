@@ -386,21 +386,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   children: [
                     const SizedBox(height: 40),
                     // App Branding
-                    Row(
-                      children: [
-                        const KolamMark(size: 52, motion: KolamMotion.drawOn),
-                        const SizedBox(width: 12),
-                        Text(
-                          'MEDHA',
-                          style: TextStyle(
-                            color: c.ink,
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 2,
-                          ),
-                        ),
-                      ],
-                    ),
+                    const KolamMark(size: 64, motion: KolamMotion.drawOn, showName: true),
                     const SizedBox(height: 32),
                     
                     // Headline Text
