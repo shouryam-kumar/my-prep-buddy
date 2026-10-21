@@ -28,7 +28,6 @@ import 'package:exam_prep_os/screens/dev/design_preview_screen.dart';
 import 'package:exam_prep_os/screens/notifications_screen.dart';
 
 import 'package:exam_prep_os/screens/profile_setup_screen.dart';
-import 'package:exam_prep_os/screens/generating_plan_screen.dart';
 import 'package:exam_prep_os/screens/league_screen.dart';
 import 'package:exam_prep_os/screens/feed/story_screen.dart';
 import 'package:exam_prep_os/screens/feed/dash_screen.dart';
@@ -37,7 +36,6 @@ import 'package:exam_prep_os/screens/focus/focus_setup_screen.dart';
 import 'package:exam_prep_os/screens/focus/focus_active_screen.dart';
 import 'package:exam_prep_os/screens/focus/focus_completion_screen.dart';
 import 'package:exam_prep_os/screens/focus/focus_analytics_screen.dart';
-import 'package:exam_prep_os/screens/diagnostic_assessment_screen.dart';
 import 'package:exam_prep_os/screens/question_feedback_screen.dart';
 import 'package:exam_prep_os/screens/session_summary_screen.dart';
 import 'package:exam_prep_os/models/topic.dart';
@@ -95,8 +93,6 @@ final GoRouter appRouter = GoRouter(
     
     if (session != null) {
       final isOnboardingScreen = state.matchedLocation == '/profile-setup' ||
-          state.matchedLocation == '/generating-plan' ||
-          state.matchedLocation == '/diagnostic-test' ||
           state.matchedLocation == '/onboarding';
 
       if (!isOnboardingScreen && state.matchedLocation != '/auth') {
@@ -160,10 +156,6 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) => const ProfileSetupScreen(),
     ),
     GoRoute(
-      path: '/generating-plan',
-      builder: (context, state) => const GeneratingPlanScreen(),
-    ),
-    GoRoute(
       path: '/focus/setup',
       builder: (context, state) => const FocusSetupScreen(),
     ),
@@ -184,10 +176,6 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/focus/analytics',
       builder: (context, state) => const FocusAnalyticsScreen(),
-    ),
-    GoRoute(
-      path: '/diagnostic-test',
-      builder: (context, state) => const DiagnosticAssessmentScreen(),
     ),
     GoRoute(
       path: '/forum',

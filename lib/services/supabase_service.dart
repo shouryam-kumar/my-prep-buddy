@@ -100,14 +100,10 @@ class SupabaseService {
     }
   }
 
-  Future<void> updateProfile(Profile profile) async {
-    try {
-      // XP and streak are server-owned; send only the editable columns.
-      final json = profile.toJson()..remove('streak_count')..remove('total_xp');
-      await _client.from('profiles').upsert(json);
-    } catch (e) {
-      debugPrint('ERROR in updateProfile: $e');
-    }
+  /// Changes only the given profile columns (e.g. target_exam,
+  /// study_hours_daily), leaving the rest of the profile as it is.
+  Future<void> updateProfileFields(Map<String, dynamic> fields) async {
+    await _client.from('profiles').update(fields).eq('id', effectiveUserId);
   }
 
   // Auth Operations
@@ -1632,23 +1628,6 @@ class SupabaseService {
 
   String get effectiveUserId => currentUser?.id ?? devUserId;
 
-  /// Fetch random questions for diagnostic baseline
-  Future<List<Question>> getDiagnosticQuestions() async {
-    try {
-      // Fallback: simple fetch if RPC is not available
-      final fallbackRes = await _client
-          .from('questions')
-          .select('$questionColumns, topics!inner(subject)')
-          .eq('is_active', true)
-          .limit(12);
-      
-      return (fallbackRes as List).map((json) => Question.fromJson(json)).toList();
-    } catch (e) {
-      debugPrint('Error fetching diagnostic questions: $e');
-      return [];
-    }
-  }
-
   /// Saves the onboarding answers, creating the profile row for a new user.
   /// [exam] is null for someone not preparing for an exam. Onboarding status
   /// is left alone (a new row starts unfinished); see [completeOnboarding].
@@ -1672,54 +1651,6 @@ class SupabaseService {
   /// Renames the user without touching anything else on their profile.
   Future<void> updateFullName(String fullName) async {
     await _client.from('profiles').update({'full_name': fullName}).eq('id', effectiveUserId);
-  }
-
-  /// Save diagnostic results and initialize topic performance
-  Future<void> saveDiagnosticResults(Map<String, double> subjectScores) async {
-    try {
-      final userId = effectiveUserId;
-
-      // 1. Mark onboarding as completed
-      await _client.from('profiles').update({
-        'onboarding_completed': true,
-      }).eq('id', userId);
-
-      // 2. Initialize performance for each subject based on diagnostic
-      for (var entry in subjectScores.entries) {
-        final subject = entry.key;
-        final accuracy = entry.value;
-
-        // Get all topics for this subject
-        final topicsRes = await _client
-            .from('topics')
-            .select('id')
-            .eq('subject', subject);
-        
-        if ((topicsRes as List).isNotEmpty) {
-          for (var topic in (topicsRes as List)) {
-            await _client.from('user_topic_performance').upsert({
-              'user_id': userId,
-              'topic_id': topic['id'],
-              'accuracy': accuracy,
-              'total_attempts': 0,
-              'correct_attempts': 0,
-              'last_updated': DateTime.now().toIso8601String(),
-              'last_studied_at': DateTime.now().toIso8601String(),
-            });
-            
-            // Update local cache
-            _performanceCache[topic['id']] = accuracy;
-            _performanceCache['${topic['id']}-attempts'] = 0.0;
-          }
-        }
-      }
-      _saveCache();
-      
-      // 3. Auto-populate personalized study plans for the next 7 days
-      await generateDailyStudyPlans();
-    } catch (e) {
-      debugPrint('Error saving diagnostic results: $e');
-    }
   }
 
   /// Reset all progress and onboarding status for the current user

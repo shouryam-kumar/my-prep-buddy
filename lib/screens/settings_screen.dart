@@ -53,11 +53,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  // Same choices as onboarding; [_noExam] stands for "not preparing for one".
+  static const _noExam = 'none';
+  static const _examChoices = ['SSC CGL', 'Bank PO', 'UPSC CSE', 'Another exam'];
+
   Future<void> _showTargetExamPicker() async {
     if (_profile == null) return;
     final service = context.read<SupabaseService>();
     final c = context.prep;
-    
+    final current = _profile!.targetExam ?? _noExam;
+
+    Widget choice(BuildContext ctx, String value, String label) => ListTile(
+          title: Text(label,
+              style: TextStyle(
+                color: c.ink,
+                fontWeight: value == current ? FontWeight.bold : FontWeight.w500,
+              )),
+          trailing: Icon(
+            value == current ? Icons.check_circle_rounded : Icons.circle_outlined,
+            color: value == current ? c.accent : c.lineStrong,
+          ),
+          onTap: () => Navigator.pop(ctx, value),
+          contentPadding: EdgeInsets.zero,
+        );
+
     final selected = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -67,70 +86,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
           side: BorderSide(color: c.line),
         ),
         title: Text(
-          'Select Target Exam',
+          'Preparing for an exam?',
           style: TextStyle(color: c.ink, fontWeight: FontWeight.w800, fontSize: 18),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(
-              title: Text('SSC CGL', style: TextStyle(color: c.ink, fontWeight: FontWeight.bold)),
-              subtitle: Text('Active and fully supported', style: TextStyle(color: c.accent, fontSize: 11, fontWeight: FontWeight.w700)),
-              trailing: Icon(Icons.check_circle_rounded, color: c.accent),
-              onTap: () => Navigator.pop(ctx, 'SSC CGL'),
-              contentPadding: EdgeInsets.zero,
-            ),
-            Divider(color: c.line),
-            ListTile(
-              enabled: false,
-              title: Text('UPSC Civil Services', style: TextStyle(color: c.ink3)),
-              subtitle: const Text('Coming Soon', style: TextStyle(color: Colors.white24, fontSize: 11)),
-              onTap: null,
-              contentPadding: EdgeInsets.zero,
-            ),
-            Divider(color: c.line),
-            ListTile(
-              enabled: false,
-              title: Text('JEE / NEET', style: TextStyle(color: c.ink3)),
-              subtitle: const Text('Coming Soon', style: TextStyle(color: Colors.white24, fontSize: 11)),
-              onTap: null,
-              contentPadding: EdgeInsets.zero,
-            ),
+            for (final exam in _examChoices) choice(ctx, exam, exam),
+            choice(ctx, _noExam, 'No, just learning'),
           ],
         ),
       ),
     );
 
-    if (selected != null && selected != _profile?.targetExam) {
-      setState(() {
-        _isLoading = true;
-      });
-      
-      final updatedProfile = Profile(
-        id: _profile!.id,
-        targetExam: selected,
-        studyHoursDaily: _profile!.studyHoursDaily,
-        streakCount: _profile!.streakCount,
-        totalXp: _profile!.totalXp,
-        onboardingCompleted: _profile!.onboardingCompleted,
-        fullName: _profile!.fullName,
-      );
-      await service.updateProfile(updatedProfile);
-      
-      setState(() {
-        _profile = updatedProfile;
-        _isLoading = false;
-      });
-
+    if (selected == null || selected == current) return;
+    final exam = selected == _noExam ? null : selected;
+    setState(() => _isLoading = true);
+    try {
+      await service.updateProfileFields({'target_exam': exam});
+    } catch (e) {
+      debugPrint('Updating target exam failed: $e');
       if (mounted) {
+        setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Target exam updated successfully!'),
-            backgroundColor: c.good,
-            duration: const Duration(seconds: 1),
-          ),
+          SnackBar(content: const Text("Couldn't save that. Try again."), backgroundColor: c.bad),
         );
       }
+      return;
+    }
+    await _loadSettings();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Saved'),
+          backgroundColor: c.good,
+          duration: const Duration(seconds: 1),
+        ),
+      );
     }
   }
 
@@ -205,21 +197,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _isLoading = true;
       });
       
-      final updatedProfile = Profile(
-        id: _profile!.id,
-        targetExam: _profile!.targetExam,
-        studyHoursDaily: selected,
-        streakCount: _profile!.streakCount,
-        totalXp: _profile!.totalXp,
-        onboardingCompleted: _profile!.onboardingCompleted,
-        fullName: _profile!.fullName,
-      );
-      await service.updateProfile(updatedProfile);
-      
-      setState(() {
-        _profile = updatedProfile;
-        _isLoading = false;
-      });
+      try {
+        await service.updateProfileFields({'study_hours_daily': selected});
+      } catch (e) {
+        debugPrint('Updating daily goal failed: $e');
+        if (mounted) {
+          setState(() => _isLoading = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: const Text("Couldn't save that. Try again."), backgroundColor: c.bad),
+          );
+        }
+        return;
+      }
+      await _loadSettings();
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -487,7 +477,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           style: TextStyle(color: c.ink, fontWeight: FontWeight.w800, fontSize: 18),
         ),
         content: Text(
-          'Are you absolutely sure you want to reset all practice stats, study plans, and diagnostic baselines? This action is irreversible.',
+          'Are you sure you want to reset your practice stats and study plans? This can\'t be undone.',
           style: TextStyle(color: c.ink2, fontSize: 13.5, fontWeight: FontWeight.w600),
         ),
         actions: [
