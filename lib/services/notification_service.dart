@@ -47,12 +47,17 @@ class NotificationService extends ChangeNotifier {
       iOS: iosSettings,
     );
     
-    await _localNotifications.initialize(
-      settings: initSettings,
-      onDidReceiveNotificationResponse: (details) {
-        debugPrint('Notification tapped: ${details.payload}');
-      },
-    );
+    // Called before runApp: a failure here must not stop the app opening.
+    try {
+      await _localNotifications.initialize(
+        settings: initSettings,
+        onDidReceiveNotificationResponse: (details) {
+          debugPrint('Notification tapped: ${details.payload}');
+        },
+      );
+    } catch (e) {
+      debugPrint('NotificationService: setup failed, reminders are off: $e');
+    }
 
     // Permission is asked after the first finished lesson (see
     // requestPermission), not on first launch.
