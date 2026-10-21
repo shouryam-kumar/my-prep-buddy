@@ -17,6 +17,7 @@ class _DesignPreviewScreenState extends State<DesignPreviewScreen> {
   int _xp = 340;
   int _confetti = 0;
   int _trophyKey = 0;
+  int _kolamKey = 0;
   bool _sheetVisible = false;
   bool _sheetCorrect = true;
 
@@ -56,6 +57,19 @@ class _DesignPreviewScreenState extends State<DesignPreviewScreen> {
                 Pill(label: 'Wrong', tone: PillTone.bad),
                 Pill(label: 'Freeze', tone: PillTone.ice, icon: Icons.ac_unit_rounded),
                 Pill(label: 'PYQ 2023'),
+              ]),
+              _label(c, 'LOGO'),
+              Row(children: [
+                KolamMark(key: ValueKey(_kolamKey), size: 72, motion: KolamMotion.drawOn),
+                const SizedBox(width: 20),
+                const KolamMark(size: 72, motion: KolamMotion.loading, tile: false),
+                const SizedBox(width: 20),
+                const KolamMark(size: 40),
+                const Spacer(),
+                IconButton(
+                  icon: Icon(Icons.replay_rounded, color: c.ink2),
+                  onPressed: () => setState(() => _kolamKey++),
+                ),
               ]),
               _label(c, 'BUTTONS'),
               PressableButton(label: 'Start lesson', icon: Icons.play_arrow_rounded, onPressed: () {}),

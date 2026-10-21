@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/widgets/content_cards.dart';
+import 'package:exam_prep_os/widgets/medha/medha.dart';
 
 class GeneratingPlanScreen extends StatefulWidget {
   const GeneratingPlanScreen({super.key});
@@ -61,7 +62,7 @@ class _GeneratingPlanScreenState extends State<GeneratingPlanScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.auto_awesome, color: c.accent, size: 60),
+              const KolamMark(size: 88, motion: KolamMotion.loading, tile: false),
               const SizedBox(height: 40),
               Text(
                 'Constructing Your Mission',
