@@ -91,7 +91,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   Widget build(BuildContext context) {
     final c = context.prep;
     final profiles = widget.post['profiles'] as Map<String, dynamic>? ?? {};
-    final userName = profiles['full_name'] ?? 'Aspirant';
+    final userName = profiles['full_name'] ?? 'Learner';
     final userXp = profiles['total_xp'] as int?;
     final userTitle = _calculateTitle(userXp);
     final tag = widget.post['tag'] ?? 'General';
@@ -170,7 +170,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    '${_formatTimeAgo(widget.post['created_at'])} · SSC CGL',
+                                    _formatTimeAgo(widget.post['created_at']),
                                     style: TextStyle(
                                       color: c.ink3,
                                       fontSize: 12,
@@ -321,7 +321,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                         children: List.generate(_comments.length, (index) {
                           final comment = _comments[index];
                           final cProfiles = comment['profiles'] as Map<String, dynamic>? ?? {};
-                          final cName = cProfiles['full_name'] ?? 'Aspirant';
+                          final cName = cProfiles['full_name'] ?? 'Learner';
                           final cXp = cProfiles['total_xp'] as int?;
                           final cTitle = _calculateTitle(cXp);
                           final isAccepted = comment['is_accepted_answer'] == true;

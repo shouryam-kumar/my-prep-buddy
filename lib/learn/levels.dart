@@ -18,13 +18,13 @@ class Level {
   }
 
   String get title {
-    if (level < 5) return 'Novice Aspirant';
-    if (level < 10) return 'Dedicated Scholar';
-    if (level < 20) return 'Tactical Expert';
-    if (level < 30) return 'Master Strategist';
+    if (level < 5) return 'Curious Beginner';
+    if (level < 10) return 'Keen Learner';
+    if (level < 20) return 'Knowledge Seeker';
+    if (level < 30) return 'Deep Thinker';
     return 'Medha Legend';
   }
 
-  /// "LVL 6 • Dedicated Scholar"
+  /// "LVL 6 • Keen Learner"
   String get label => 'LVL $level • $title';
 }

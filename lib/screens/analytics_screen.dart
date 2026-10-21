@@ -181,7 +181,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
     final c = context.prep;
     
     final double readiness = (_analyticsData?['readinessIndex'] as num?)?.toDouble() ?? 0.0;
-    final targetExam = _profile?.targetExam ?? 'your exam';
+    // "Readiness" only means something to someone preparing for an exam.
+    final targetExam = _profile?.targetExam;
 
     // Stats: show a dash until there's real data behind them
     final avgScorePct = _calculateAvgScorePct();
@@ -204,7 +205,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
               Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  'EXAM READINESS',
+                  targetExam != null ? 'EXAM READINESS' : 'OVERALL PROGRESS',
                   style: TextStyle(
                     color: c.ink3,
                     fontSize: 11.5,
@@ -261,7 +262,11 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        readiness > 0 ? 'Readiness for $targetExam' : 'Practise a few topics to build this',
+                        readiness <= 0
+                            ? 'Practise a few topics to build this'
+                            : targetExam != null
+                                ? 'Readiness for $targetExam'
+                                : 'Across everything you\'ve practised',
                         style: TextStyle(
                           color: c.ink2,
                           fontSize: 12.5,

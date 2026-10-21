@@ -759,7 +759,7 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
                 if (card['formula'] != null && (card['formula'] as String).isNotEmpty) ...[
                   _buildCallout(
                     context,
-                    label: 'Exam trap',
+                    label: 'Remember',
                     body: card['formula'] as String,
                     isTrap: true,
                   ),
@@ -1196,7 +1196,7 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
                   if (card['formula'] != null && (card['formula'] as String).isNotEmpty) ...[
                     _buildCallout(
                       context,
-                      label: 'Exam trap',
+                      label: 'Remember',
                       body: card['formula'] as String,
                       isTrap: true,
                     ),

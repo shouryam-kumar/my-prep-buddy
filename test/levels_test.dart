@@ -18,7 +18,7 @@ void main() {
   });
 
   test('titles and label', () {
-    expect(Level.fromXp(654).label, 'LVL 6 • Dedicated Scholar');
-    expect(Level.fromXp(0).title, 'Novice Aspirant');
+    expect(Level.fromXp(654).label, 'LVL 6 • Keen Learner');
+    expect(Level.fromXp(0).title, 'Curious Beginner');
   });
 }

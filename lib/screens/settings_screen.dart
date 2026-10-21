@@ -290,8 +290,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _buildSectionHeader('Study Preferences'),
               _buildSettingTile(
                 context,
-                'Target Exam',
-                _profile?.targetExam ?? 'Not preparing for one',
+                'Preparing for',
+                _profile?.targetExam ?? 'Just learning',
                 icon: Icons.edit_note_rounded,
                 onTap: _showTargetExamPicker,
               ),

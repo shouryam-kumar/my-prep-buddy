@@ -13,7 +13,7 @@ class CreatePostScreen extends StatefulWidget {
 
 class _CreatePostScreenState extends State<CreatePostScreen> {
   String _selectedTag = 'General';
-  final _tags = ['General', 'Strategy', 'Doubt', 'Exam News'];
+  final _tags = ['General', 'Study tips', 'Doubt', 'News'];
   
   final _titleController = TextEditingController();
   final _contentController = TextEditingController();

@@ -302,7 +302,7 @@ class _CourseHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('COURSE · SSC CGL ${course.name.toUpperCase()}',
+          Text('COURSE · ${course.name.toUpperCase()}',
               style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontWeight: FontWeight.w800, fontSize: 11, letterSpacing: 1)),
           const SizedBox(height: 6),
           Text('Unit ${suggested + 1} of ${course.units.length}',

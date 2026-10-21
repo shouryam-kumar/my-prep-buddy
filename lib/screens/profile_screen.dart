@@ -276,7 +276,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       );
     }
 
-    final displayName = _profile?.fullName ?? 'Aspirant';
+    final displayName = _profile?.fullName ?? 'Learner';
     final int xp = _isOwnProfile ? context.watch<StreakService>().state.totalXp : (_profile?.totalXp ?? 0);
     final lvl = Level.fromXp(xp); // same formula as Community
     final int level = lvl.level;
@@ -493,7 +493,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Icon(Icons.assignment_turned_in_outlined, color: c.ink3, size: 15),
             const SizedBox(width: 4),
             Text(
-              _profile?.targetExam ?? 'No target exam set',
+              _profile?.targetExam ?? 'Just learning',
               style: TextStyle(
                 color: c.ink3,
                 fontSize: 12.5,
@@ -1065,7 +1065,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   /// Places that used to be tabs (Progress, Community) plus tools.
   Widget _buildMoreLinks(PrepColors c) {
     final links = [
-      (Icons.insights_rounded, 'Your progress', 'Readiness, accuracy and pace', '/analytics'),
+      (Icons.insights_rounded, 'Your progress', 'Progress, accuracy and pace', '/analytics'),
       (Icons.people_alt_rounded, 'Community', 'Ask, answer and share tips', '/forum'),
       (Icons.event_note_rounded, 'Study planner', 'Your week, day by day', '/planner'),
       (Icons.psychology_rounded, 'Medha Focus', 'Deep-focus sessions', '/focus/setup'),

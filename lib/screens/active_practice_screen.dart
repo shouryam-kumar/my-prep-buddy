@@ -117,7 +117,7 @@ class _ActivePracticeScreenState extends State<ActivePracticeScreen> {
       case 1: return 'EASY';
       case 2: return 'MEDIUM';
       case 3: return 'HARD';
-      default: return 'MISSION';
+      default: return 'PRACTICE';
     }
   }
 

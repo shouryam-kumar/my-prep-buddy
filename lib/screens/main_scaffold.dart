@@ -176,7 +176,7 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
       case 2:
         return "Today's topic: read the cards, then practise.";
       case 3:
-        return "Full-length and sectional tests that match the real exam.";
+        return "Quizzes and timed tests on what you've learned.";
       case 4:
         return "Your progress, posts and settings.";
       default:

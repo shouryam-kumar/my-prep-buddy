@@ -41,7 +41,7 @@ class _TestsScreenState extends State<TestsScreen> {
   String _readinessSubtitle() {
     if (_readiness == null) return 'Loading your progress…';
     final parts = <String>[];
-    if (_readiness! > 0) parts.add('Readiness ${(_readiness! * 100).round()}%');
+    if (_readiness! > 0) parts.add('Progress ${(_readiness! * 100).round()}%');
     if (_lastMock != null) {
       parts.add('last mock scored ${(_lastMock!['score'] as num).round()}/${_lastMock!['total_questions']}');
     }
@@ -96,7 +96,7 @@ class _TestsScreenState extends State<TestsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Your test readiness',
+                              'Your progress',
                               style: TextStyle(color: c.ink, fontWeight: FontWeight.w800, fontSize: 16),
                             ),
                             const SizedBox(height: 2),

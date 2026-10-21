@@ -250,7 +250,7 @@ class _ForumScreenState extends State<ForumScreen> with SingleTickerProviderStat
           final post = finalPosts[index];
           final String postId = post['id'] ?? '';
           final profiles = post['profiles'] as Map<String, dynamic>? ?? {};
-          final userName = profiles['full_name'] ?? 'Aspirant';
+          final userName = profiles['full_name'] ?? 'Learner';
           final userXp = profiles['total_xp'] as int?;
           final userTitle = _calculateTitle(userXp);
           final timeAgo = _formatTimeAgo(post['created_at']);
