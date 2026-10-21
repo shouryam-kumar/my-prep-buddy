@@ -38,11 +38,23 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     setState(() => _saving = true);
     final service = context.read<SupabaseService>();
     final navigator = GoRouter.of(context);
-    await service.updateProfileSetup(
-      exam: _choice == _noExam ? null : _choice,
-      fullName: _nameController.text.trim(),
-    );
-    if (mounted) navigator.go('/diagnostic-test');
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await service.updateProfileSetup(
+        exam: _choice == _noExam ? null : _choice,
+        fullName: _nameController.text.trim(),
+      );
+      await service.completeOnboarding();
+    } catch (e) {
+      debugPrint('Saving onboarding failed: $e');
+      if (!mounted) return;
+      setState(() => _saving = false);
+      messenger.showSnackBar(
+        const SnackBar(content: Text("Couldn't save that. Check your connection and try again.")),
+      );
+      return;
+    }
+    if (mounted) navigator.go('/home');
   }
 
   @override
@@ -69,7 +81,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Two quick questions, then a short quiz to find your starting point.',
+                      'Two quick questions and you\'re in.',
                       style: TextStyle(color: c.ink2, fontSize: 14, height: 1.4),
                     ),
                     const SizedBox(height: 28),
@@ -120,7 +132,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             Padding(
               padding: const EdgeInsets.all(Gap.pad),
               child: PressableButton(
-                label: 'Start the quiz',
+                label: _saving ? 'Setting things up…' : 'Get started',
                 icon: Icons.arrow_forward_rounded,
                 onPressed: _ready ? _continue : null,
               ),

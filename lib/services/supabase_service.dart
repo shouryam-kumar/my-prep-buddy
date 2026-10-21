@@ -1649,27 +1649,29 @@ class SupabaseService {
     }
   }
 
-  /// Update profile setup data
-  /// [exam] is null for someone not preparing for an exam. [hours] is left
-  /// as it is when not given (onboarding no longer asks for it).
+  /// Saves the onboarding answers, creating the profile row for a new user.
+  /// [exam] is null for someone not preparing for an exam. Onboarding status
+  /// is left alone (a new row starts unfinished); see [completeOnboarding].
   Future<void> updateProfileSetup({
     required String? exam,
-    int? hours,
-    String? fullName,
-    DateTime? examDate,
+    required String fullName,
   }) async {
-    try {
-      await _client.from('profiles').upsert({
-        'id': effectiveUserId,
-        'target_exam': exam,
-        'study_hours_daily': ?hours,
-        'onboarding_completed': false,
-        'full_name': fullName,
-        'exam_date': examDate?.toIso8601String(),
-      });
-    } catch (e) {
-      debugPrint('Error updating profile setup: $e');
-    }
+    await _client.from('profiles').upsert({
+      'id': effectiveUserId,
+      'target_exam': exam,
+      'full_name': fullName,
+    });
+  }
+
+  /// Marks onboarding finished and builds the first week's study plan.
+  Future<void> completeOnboarding() async {
+    await _client.from('profiles').update({'onboarding_completed': true}).eq('id', effectiveUserId);
+    await generateDailyStudyPlans();
+  }
+
+  /// Renames the user without touching anything else on their profile.
+  Future<void> updateFullName(String fullName) async {
+    await _client.from('profiles').update({'full_name': fullName}).eq('id', effectiveUserId);
   }
 
   /// Save diagnostic results and initialize topic performance

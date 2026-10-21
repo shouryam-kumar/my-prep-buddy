@@ -184,11 +184,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
               if (newName.isNotEmpty) {
                 final service = context.read<SupabaseService>();
                 final navigator = Navigator.of(context);
-                await service.updateProfileSetup(
-                  exam: _profile?.targetExam,
-                  hours: _profile?.studyHoursDaily ?? 4,
-                  fullName: newName,
-                );
+                try {
+                  await service.updateFullName(newName);
+                } catch (e) {
+                  debugPrint('Renaming failed: $e');
+                }
                 if (mounted) {
                   navigator.pop();
                   _loadProfileData();
