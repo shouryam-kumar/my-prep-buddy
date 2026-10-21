@@ -2,6 +2,7 @@
 library;
 
 export 'package:exam_prep_os/widgets/medha/feedback_sheet.dart';
+export 'package:exam_prep_os/widgets/medha/kolam_mark.dart';
 export 'package:exam_prep_os/widgets/medha/motion.dart';
 export 'package:exam_prep_os/widgets/medha/pressable_button.dart';
 export 'package:exam_prep_os/widgets/medha/progress_segments.dart';

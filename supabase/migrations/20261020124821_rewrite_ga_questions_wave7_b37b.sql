@@ -1,0 +1,38 @@
+-- M5.5 wave 7-b37b: real options for 21 placeholder GA & GS questions, written
+-- from each topic's cards and spot-checked. They are re-activated; 1 that
+-- couldn't become a sound single-answer question stay inactive. Only rows that
+-- still have placeholder options change, so re-running is a no-op.
+with v(id, question_text, options, correct_option, explanation) as (values
+('52325093-bbe2-4cff-83f3-af33dd1d7eb5'::uuid, 'The Nayankara system of Vijayanagara resembled which institution of the Delhi Sultanate?', '["Mansabdari system", "Zabti system", "Dagh system", "Iqta system"]'::jsonb, 3, 'Under the Nayankara system Nayakas got territory and revenue in return for maintaining troops, which resembles the Sultanate iqta system.'),
+('5beb7ddf-a67e-4786-9b3d-f0f367ed55b0'::uuid, 'In which year was the Vijayanagara Empire founded?', '["1336 CE", "1347 CE", "1398 CE", "1526 CE"]'::jsonb, 0, 'The Vijayanagara Empire was founded in 1336 CE and dominated South India until the seventeenth century.'),
+('5dcaefb9-98a4-456e-b2de-1a2dee9c75b3'::uuid, 'Krishnadevaraya, the greatest ruler of Vijayanagara, belonged to which dynasty?', '["Sangama", "Tuluva", "Saluva", "Aravidu"]'::jsonb, 1, 'Krishnadevaraya belonged to the Tuluva Dynasty, the third ruling house of Vijayanagara, under which the empire reached its peak.'),
+('6746f1e4-ee88-40d1-8da7-14aa44e74ec1'::uuid, 'Deva Raya I of Vijayanagara is noted for building a dam across which river to improve irrigation?', '["Krishna", "Godavari", "Tungabhadra", "Penneru"]'::jsonb, 2, 'Deva Raya I of the Sangama Dynasty built a dam across the Tungabhadra and channels to bring water to the city and its fields.'),
+('70154be3-000c-4bc4-a8f2-7acc4f962dfe'::uuid, 'Which Persian envoy visited Vijayanagara during the reign of Deva Raya II?', '["Nicolo de Conti", "Ibn Battuta", "Al-Biruni", "Abdur Razzaq"]'::jsonb, 3, 'Abdur Razzaq, envoy of the Timurid ruler Shah Rukh, visited Vijayanagara in the reign of Deva Raya II and praised its wealth.'),
+('8e1efc38-5eb4-41d9-8903-59cf2ef4a51d'::uuid, 'Who succeeded Harihara I as ruler of Vijayanagara?', '["Bukka Raya I", "Harihara II", "Deva Raya I", "Saluva Narasimha"]'::jsonb, 0, 'Bukka Raya I, brother and co-founder with Harihara I, succeeded him and expanded and consolidated the empire.'),
+('9fffa0aa-4ae4-41f1-bfd4-d515d924d4c4'::uuid, 'Who led Vijayanagara forces against the Deccan Sultanates at the Battle of Talikota?', '["Krishnadevaraya", "Rama Raya", "Achyuta Raya", "Venkata II"]'::jsonb, 1, 'Aliya Rama Raya, the regent who controlled Vijayanagara, led its army at Talikota, where he was killed; the defeat sped the empire''s decline.'),
+('a5ed0fc2-fea1-4d3a-9e4c-117be66a1ddb'::uuid, 'Which poet, called Andhra Kavita Pitamaha, was one of the Ashtadiggajas of Krishnadevaraya''s court?', '["Kalidasa", "Kamban", "Allasani Peddana", "Pampa"]'::jsonb, 2, 'Allasani Peddana, known as Andhra Kavita Pitamaha, was the foremost of the Ashtadiggajas, the eight great Telugu poets at Krishnadevaraya''s court.'),
+('accd60ec-43cd-425f-bc85-1bce3914eba3'::uuid, 'The reign of Krishnadevaraya is considered the golden age of literature in which language?', '["Tamil", "Malayalam", "Marathi", "Telugu"]'::jsonb, 3, 'Krishnadevaraya''s patronage of poets such as the Ashtadiggajas made his reign the golden age of Telugu literature.'),
+('ae750f7f-e548-40f4-8dd5-df4e21f33aab'::uuid, 'Amuktamalyada, written by Krishnadevaraya, narrates the story of which Tamil saint?', '["Andal", "Avvaiyar", "Karaikkal Ammaiyar", "Appar"]'::jsonb, 0, 'Amuktamalyada, Krishnadevaraya''s Telugu masterpiece, tells the story of the Alvar saint Andal and explores devotion and kingship.'),
+('b2eda1b8-9c64-48de-903e-6e129f296d2c'::uuid, 'Which foreign traveller to Vijayanagara came from Italy?', '["Domingo Paes", "Nicolo de Conti", "Fernao Nuniz", "Abdur Razzaq"]'::jsonb, 1, 'Nicolo de Conti was an Italian traveller who visited Vijayanagara in the fifteenth century; Paes and Nuniz were Portuguese and Abdur Razzaq was Persian.'),
+('bfe615e5-55b8-4acc-82f7-e98cb36251c2'::uuid, 'In Vijayanagara temple architecture, the towering royal gateways are known as:', '["Vimanas", "Shikharas", "Raya gopurams", "Mandapas"]'::jsonb, 2, 'Vijayanagara temples featured massive gateway towers called raya gopurams, often taller than the central shrine, along with pillared halls.'),
+('c090cdfb-77c3-43e0-8d3c-94601e858f71'::uuid, 'In which year was the Battle of Talikota fought?', '["1526 CE", "1556 CE", "1576 CE", "1565 CE"]'::jsonb, 3, 'At Talikota in 1565 CE a coalition of Deccan Sultanates defeated Vijayanagara, after which the capital was sacked.'),
+('d529191d-21d3-4cf7-8744-8d96719be397'::uuid, 'What was the main source of income of the Vijayanagara state?', '["Land revenue from agriculture", "Customs duty on horse imports", "Tribute from Portuguese traders", "Pilgrim tax on temples"]'::jsonb, 0, 'Agriculture, supported by irrigation tanks and canals, sustained most of the population and land revenue was the state''s chief income.'),
+('d9e3e0a7-1b13-4c3d-a464-aa09d9967651'::uuid, 'Harihara I, co-founder of Vijayanagara, belonged to which dynasty?', '["Tuluva", "Sangama", "Saluva", "Aravidu"]'::jsonb, 1, 'Harihara I and his brother Bukka founded Vijayanagara in 1336 CE and belonged to the Sangama Dynasty.'),
+('eb824ace-056d-4162-b344-502ceb1eb20e'::uuid, 'The ruins of the Vijayanagara capital city are located at which site?', '["Badami", "Halebidu", "Hampi", "Aihole"]'::jsonb, 2, 'Vijayanagara, one of the largest cities of the medieval world, lies in ruins at Hampi.'),
+('f34469ff-47e7-434b-b07c-6eda15119095'::uuid, 'Which was the correct order of the dynasties that ruled Vijayanagara?', '["Saluva, Sangama, Tuluva, Aravidu", "Sangama, Tuluva, Saluva, Aravidu", "Tuluva, Sangama, Aravidu, Saluva", "Sangama, Saluva, Tuluva, Aravidu"]'::jsonb, 3, 'Vijayanagara was ruled in turn by the Sangama, Saluva, Tuluva and Aravidu dynasties; the Sangama rulers laid its foundation.'),
+('f35c4e12-06c9-4826-aa2a-e57e3b759ed8'::uuid, 'In Vijayanagara administration, the large provinces of the empire were called:', '["Rajyas", "Subahs", "Sarkars", "Parganas"]'::jsonb, 0, 'Under the king, who held supreme authority, the Vijayanagara Empire was divided into provinces called rajyas or mandalams, ruled by governors.'),
+('fb451ace-6125-4b21-9186-4986e8f22467'::uuid, 'The Mahanavami Dibba at Hampi was a platform mainly used for:', '["Storing grain for the royal army", "Royal ceremonies during the Mahanavami festival", "Weighing horses brought by traders", "Holding court trials of nobles"]'::jsonb, 1, 'The Mahanavami Dibba in the royal centre was a ceremonial platform where the king watched festivities and military displays during Mahanavami.'),
+('fc123589-82e5-4347-851a-2173376e1a73'::uuid, 'Vidyaranya, traditionally credited with guiding Harihara and Bukka, was associated with which matha?', '["Puri", "Dwarka", "Sringeri", "Jyotirmath"]'::jsonb, 2, 'Vidyaranya, a scholar and pontiff of the Sringeri matha, is traditionally said to have inspired Harihara and Bukka to found Vijayanagara.'),
+('fc157811-a1f3-4176-b049-a1fde6a2c362'::uuid, 'During which period did Krishnadevaraya rule the Vijayanagara Empire?', '["1485-1505 CE", "1529-1542 CE", "1542-1565 CE", "1509-1529 CE"]'::jsonb, 3, 'Krishnadevaraya, regarded as Vijayanagara''s greatest ruler, reigned from 1509 to 1529 CE.')
+), u as (
+  update questions q set
+    question_text = v.question_text,
+    options = v.options,
+    correct_option = v.correct_option,
+    explanation = v.explanation,
+    is_active = true
+  from v
+  where q.id = v.id and not q.is_active and q.options::text ilike '%option a%'
+  returning q.id
+)
+select count(*) from u;

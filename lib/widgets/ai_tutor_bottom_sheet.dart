@@ -9,12 +9,13 @@ class AITutorBottomSheet extends StatefulWidget {
   final int? selectedOption;
   final bool isCorrect;
 
-  const AITutorBottomSheet({
+  /// Opened after an answer is graded, so [question] carries its key.
+  AITutorBottomSheet({
     super.key,
     required this.question,
     required this.selectedOption,
     required this.isCorrect,
-  });
+  }) : assert(question.correctOption != null, 'Open the tutor after the answer is graded');
 
   @override
   State<AITutorBottomSheet> createState() => _AITutorBottomSheetState();
@@ -51,7 +52,7 @@ class _AITutorBottomSheetState extends State<AITutorBottomSheet> {
     final optionText = widget.selectedOption != null
         ? widget.question.options[widget.selectedOption!]
         : "no option";
-    final correctText = widget.question.options[widget.question.correctOption];
+    final correctText = widget.question.options[widget.question.correctOption!];
 
     String greeting = "";
     if (widget.isCorrect) {
@@ -319,7 +320,7 @@ class _AITutorBottomSheetState extends State<AITutorBottomSheet> {
                 children: [
                   const SizedBox(height: 8),
                   Text(
-                    'Correct option: ${widget.question.options[widget.question.correctOption]}',
+                    'Correct option: ${widget.question.options[widget.question.correctOption!]}',
                     style: TextStyle(color: c.good, fontWeight: FontWeight.w700, fontSize: 12),
                   ),
                   if (widget.selectedOption != null && !widget.isCorrect) ...[

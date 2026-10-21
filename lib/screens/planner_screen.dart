@@ -452,7 +452,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Auto-generate an adaptive, high-impact 7-day milestone curriculum personalized directly to your diagnostic baseline.',
+                  'Build a 7-day schedule from the topics you have practised.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: c.ink2,
@@ -465,11 +465,6 @@ class _PlannerScreenState extends State<PlannerScreen> {
                   onPressed: () => _generatePlans(),
                   icon: const Icon(Icons.bolt, color: Colors.white, size: 18),
                   label: const Text('GENERATE 7-DAY SCHEDULE'),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton(
-                  onPressed: () => context.push('/diagnostic-test'),
-                  child: const Text('TAKE DIAGNOSTIC ASSESSMENT'),
                 ),
                 const SizedBox(height: 12),
                 TextButton.icon(

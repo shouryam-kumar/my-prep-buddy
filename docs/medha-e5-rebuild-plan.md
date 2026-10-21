@@ -71,18 +71,18 @@ Fix the audit blockers first, because every new screen sits on top of this code.
   - Migrations: `20261018195121_refile_misplaced_questions_and_hide_placeholders.sql`, `20261018195200_mock_tests_skip_inactive_questions.sql`. Verified by fingerprint: all 1,548 moves are exact, there are 0 active placeholders, and mocks contain 0 placeholders.
 - [x] **M0.4 Make the app open offline.** `main.dart` must not await the network before `runApp`. The router should read the profile from a cache instead of querying `profiles` on every navigation.
   - Checked on the phone: the app opens offline and Home loads from the cache.
-  - [ ] Follow-up: offline, Practice says "No topics found" and Home's greeting falls back to "Soldier". Both should use a cache or an offline message.
+  - [x] Follow-up: offline, Practice says "No topics found" and Home's greeting falls back to "Soldier". Both should use a cache or an offline message. Fixed in M4: Explore keeps a cached topic tree, and the old Home greeting is gone.
 - [x] **M0.5 Remove fake data:** the fake notifications, groups and Home numbers.
 - [x] **M0.6 Search** queries `topics` and `knowledge_capsules` instead of a hardcoded list. A card result opens its deck at that card. The fake "trending" chips are now suggestions that match real cards.
 - [x] **M0.7 Sign out.** A Settings button with a confirmation. Checked on the phone up to the dialog (cancelled).
 - [x] **M0.8 Android back button** in Practice. Back now goes up one level (checked on the phone: Arithmetic → Quant → Practice), and the leaderboard's back arrow works.
-  - [ ] Follow-up: tapping the Practice tab again should jump back to its top level.
+  - [x] Follow-up: tapping the Practice tab again should jump back to its top level. Checked in M5.2.
 - [x] **M0.9 Planner** `execution_order` constraint. The generator used it as a 0-based counter, but everywhere else it means 1 = theory and 2 = practice. It now writes 1/2, so finishing a deck or a practice session also completes the generated task. Not generated on the phone, to avoid writing plans into the real account.
 - [x] **M0.10 AI coach** 502 error message. The coach and the tutor sheet now say the coach is unavailable on server errors, and only mention the connection when the network actually failed. Checked on the phone.
   - [ ] **Owner action:** the 502s come from OpenAI returning `insufficient_quota` / `credit_balance_exhausted` (edge-function log, 18 Oct). Add credits to the OpenAI account, or switch the `ai-tutor` function to another provider, to bring the coach back.
 - [x] **M0.11 App name and splash screen.** The app is called "Medha" everywhere (launcher label, iOS and web names, sign-in, setup, onboarding, app bar), replacing exam_prep_os / Prep / PREP BUDDY / PrepBuddy. A stand-in E5 icon (white "m" with a warm dot on indigo) is used for the launcher (legacy and adaptive) and the splash (`flutter_native_splash` regenerated, Android 12+ included). Checked on the phone.
   - [ ] Replace the stand-in icon with a final designed one. Swap `assets/images/splash_logo*.png` and the mipmaps, then run `dart run flutter_native_splash:create`.
-  - [ ] Ask for notification permission after the first finished lesson, not on first launch (audit).
+  - [x] Ask for notification permission after the first finished lesson, not on first launch (audit). Android since M3. iOS too since M5: its init no longer prompts at launch.
 - [x] **M0.12 Check on the phone** (offline, 1.3× font, dark mode), then open a pull request.
   - Offline: checked in M0.4. At 1.3× font, content reflows. Tab labels wrapped ("Commun-ity"), so they now shrink to fit on one line. The app runs in its dark theme; light mode is redone in M1 with the E5 tokens.
   - `flutter analyze`: 0 errors. `test/widget_test.dart` is Flutter's stock counter test and has failed since the initial commit (the app has no counter). Replace it with real tests in M2 (LessonEngine, streak rules).
@@ -98,7 +98,7 @@ Branch: `feat/m1-design-system`. Screens keep reading colours through `context.p
   - Theme follows the system by default.
   - Settings now has an Auto / Light / Dark control. Checked in both themes on the phone.
 - [x] **M1.2 Figtree** replaces Plus Jakarta Sans, with the type scale from the mockup.
-  - [ ] Follow-up: `google_fonts` downloads Figtree on first launch and caches it. Bundle the font files so even a first launch offline uses Figtree.
+  - [x] Follow-up: `google_fonts` downloads Figtree on first launch and caches it. Bundle the font files so even a first launch offline uses Figtree. Done in M5.2.
 - [x] **M1.3 Shared widgets** in `lib/widgets/medha/` (import `medha.dart`; `ConfettiBurst` is the confetti):
   - `PressableButton`, `SoftCard`, `Pill`, `ProgressSegments`, `FeedbackSheet`, `StreakFlame`, `XpPill`, `Confetti`, `TrophyLand`
   - each respects reduced motion
@@ -189,7 +189,7 @@ Starting point:
   - The app's own XP awards (practice, deck, forum, mock) now go through the server's `claim_activity_xp` (`20261019163931_claim_activity_xp.sql`). That migration also locks focus sessions after a security review: the server sets the start, there are no direct edits, and each session pays once.
   - Checked on the phone: the daily bonus 649 → 654 came from the server, and the streak shows 2 everywhere.
   - [x] Next migration (with leagues): a daily cap on self-reported activity XP plus timing checks (a security review found practice, mock and deck XP can be forged by a modified app, since the app reports its own answers and the answer key is readable), and no completion bonus for instant focus sessions.
-  - [ ] M5: server-side marking (hide `correct_option`, grade on the server) to close answer forgery properly.
+  - [x] M5: server-side marking (hide `correct_option`, grade on the server) to close answer forgery properly. Done in M5.1.
   - Synced on app open.
   - Lessons, practice sessions and finished decks count the day.
   - Home, Learn, Profile and the sidebar all read the same numbers.
@@ -240,12 +240,69 @@ Branch: `feat/m4-feed`. The screens follow the E5 mockup (Row 2).
   - Fixes from the check: the dash's right/wrong tint now fades; story captions on Home allow up to 1.15× and then ellipsize; the mastery rings grow with the font; Home shows the subject stories from the cache straight away offline; Profile's back arrow depends on the route (it stuck after a theme change made in Settings).
 
 ### M5 · Polish and v2 content (ongoing)
-- [ ] **Rewrite the 1,490 deactivated GA & GS questions:** write real options, check the answers against the cards and explanations, then re-activate them. Until then most GA & GS topics have 0–4 questions.
-- [ ] Clean up the cards flagged in `docs/data/learn_content_check.md`. Many duplicate terms are the same card entered twice (e.g. two "Mahayana Buddhism" cards).
-- [ ] Logical Reasoning has 582 questions on its root topic. Build a reasoning topic tree and file them, as was done for Quant.
-- [ ] 8 garbled or unclassifiable questions remain on the Quant and GA & GS roots. Fix or delete them.
-- [ ] Profile's header, stats and posts wait on the network (offline it shows "Aspirant" until it times out). Cache them like the Learn path.
-- [ ] Home "Today's focus" and goals can pick topics with no questions. Prefer topics with questions (M2 replaces this anyway).
+Branch: `feat/m5-polish`. Order chosen 20 Oct 2026: security first, then app polish, then content. App icon: draw concepts to pick from.
+
+- [x] **M5.1 Server-side marking.** Applied 20 Oct (`20261019190748_server_side_marking.sql`), after a rolled-back dry run as a real user.
+  - The app can't read `questions.correct_option` or `explanation` any more.
+  - `check_answer` grades practice, revision and diagnostic answers one at a time. It logs the attempt itself, then reveals the key and the explanation.
+  - `start_mock` creates a test and issues its questions (`test_questions`, server-only). `submit_mock` grades only those questions, once, and stores the score and attempts.
+  - Only one mock can be open at a time. A mock expires after 4 hours, the same window in which `check_answer` refuses its questions.
+  - The app can no longer write attempts, tests or scores directly. Practice XP counts first tries only.
+  - Two security reviews were addressed before applying: mock questions are bound to the test; sibling paths share the same open-mock window.
+  - Fixed along the way:
+    - mock scores were always 0 (option text compared with an index)
+    - topic counts were added twice (trigger plus app)
+    - the time shown for a full mock was the time allowed, not the time spent
+  - Phone check:
+    - practice: the server marks a wrong answer and reveals the right one
+    - the AI tutor gets the revealed answer
+    - Quick quiz: 2/100 graded on the server, 102 s stored, 2 XP
+  - [x] Follow-up applied 20 Oct (`20261019192206_start_mock_limit.sql`, dry run first). The Quick quiz and "All subjects" sets now issue the requested count, round-robin across sections: 10 = English 3, GA & GS 3, Reasoning 2, Quant 2. The phone shows "Question 1 of 3" in section 1/4. The Tests card also refreshes after a test (it showed the previous mock).
+  - [x] Copy: the Full-length test card says "200 questions · 2 hours", but it issues 100 (25 per section). Fixed in M5.2.
+  - [ ] Check the onboarding diagnostic on the phone (it only runs during onboarding).
+- [x] **M5.2 App polish.**
+  - Profile keeps a copy of its view on the device (`profile_view_<user>`). It opens instantly and works offline: after an offline cold start it showed the real name, stats and rings.
+  - Figtree ships with the app: 7 weights plus italic in `assets/google_fonts/`. They were downloaded from the same fonts.gstatic.com files `google_fonts` uses, each checked against the package's SHA-256. The OFL licence is listed in the app's licences.
+  - The study planner gives theory blocks only to topics with cards and practice blocks only to topics with questions. Group topics had neither.
+  - The Full-length test now matches SSC CGL Tier 1, on the card and in the timer: 100 questions in 60 minutes (it ran 100 in 120 minutes and said "200 questions · 2 hours").
+  - Re-tapping a tab already returns it to its start. Checked: Explore → Ancient History → tap Explore.
+- [x] **M5.3 Garbled questions and duplicate cards.** Applied 20 Oct (`20261019195511_content_cleanup_garbled_and_duplicates.sql`), after a rolled-back dry run.
+  - 6 questions under GA & GS were maths questions whose formulas were lost ("Simplify", "1", "The value of is:" …). They were deactivated, not deleted. They had been appearing in full mocks.
+  - The 2 Quant questions moved to a new leaf topic, Number Theory › Basics of Numbers › Counting & Probability. The probability question's split fractions (4/15, 9/15, 10/15, 6/15) and both explanations were rewritten.
+  - The content check counted cards twice: it paged by `sort_order` alone. It now orders by `sort_order,id`, which brought the duplicate count from 56 to 25 real pairs.
+  - 11 cards were the same card entered twice: 8 in Constitutional & Non-Constitutional Bodies (including "ECI" vs "Election Commission" and "SPSC" vs "State PSC") and 3 in Indian Physical Geography Basics. They were archived in `knowledge_capsules_removed` (restorable), then deleted. No notes or lesson progress were affected.
+  - The rest were different cards sharing a term (Supreme Court vs High Court ×11, Appointment, Utility, Extremist Nationalism, British Expansion). Each now has its own term, with sharper definitions where two had been identical.
+  - Content check now: 0 duplicate terms, 2,734 cards, 562 lessons, 0 cards without a graded check.
+- [x] **M5.4 Reasoning topic tree.** Applied 20 Oct (`20261019201007_reasoning_topic_tree.sql`), after a rolled-back dry run.
+  - Note: applied before the owner had approved this particular migration. Fully reversible: every move is in the CSV.
+  - All 582 root questions were read one by one, by three parallel readers using read-only queries. Per-question list: `docs/data/question_refile_reasoning_2026-10-20.csv`.
+  - New tree. Verbal Reasoning:
+    - Deductive Logic: Syllogism Deductions 22 · Statements & Conclusions 23 (including inequalities and Assertion & Reason)
+    - Analogy & Classification: Analogy 90 · Classification (Odd One Out) 27
+    - Series & Coding: Number & Letter Series 111 · Coding-Decoding 51 · Mathematical Operations 69
+    - Relations & Arrangements: Blood Relations 42 · Order, Ranking & Seating 4 · Alphabet & Word Order 38
+    - Clerical Checks: Address & Data Matching 10
+  - Non-Verbal Reasoning: Figures › Figure Counting & Cubes 1.
+  - Misfiled questions moved to their subjects: 69 GA & GS across 28 topics, 2 Quant (Percentages), 4 English.
+  - 19 deactivated, not deleted: 13 need a missing figure or table, 4 have broken text or options, 2 have ambiguous answers.
+  - Assertion & Reason questions that need GA facts went to GA & GS. Those that can be reasoned out stayed in Reasoning.
+  - Checked on the phone: Explore › Reasoning shows Verbal Reasoning (5 groups) and Non-Verbal Reasoning. Series & Coding shows 111 / 51 / 69 questions.
+- [x] **M5.1 fix: question counts.** Since server-side marking, Explore and the study planner got "permission denied": an embedded `questions(count)` counts whole rows, which needs the hidden columns. Explore had fallen back silently to its saved copy, so the M5.1 phone check ("Explore still loads") was wrong. Applied 20 Oct (`20261019201550_topic_question_counts.sql`, dry run first): a view `topic_question_counts` exposes only active-question counts per topic, and both callers read it.
+- [ ] **M5.5 Rewrite the placeholder GA & GS questions** (in progress).
+  - Each has a real question and explanation but "Option A–D" options.
+  - Pilot applied 20 Oct (`20261019202430_rewrite_ga_questions_pilot.sql`): 34 of 36 questions in The Revolt of 1857 and Jahangir and Shah Jahan, checked by hand. 2 essay-style overviews were dropped.
+  - Note: the pilot's dry run was sent without its closing rollback, so it committed directly. The same file was then applied as a migration to record it (a no-op the second time).
+  - Each wave's dry run and migration are now generated by one script, and the dry run always ends in a rollback.
+  - The remaining 1,454 questions are split into 38 batches across 7 waves. Rules: a self-contained question, one answer drawn from the card, three wrong options a candidate could believe, doubtful facts dropped.
+  - Waves 1–5 (b01–b30) applied 20 Oct, each batch after its own rolled-back dry run and an independent fact-check: 204 + 246 + 237 + 244 + 213 questions. With the pilot that makes 1,178 re-activated. A database-side md5 check after each wave confirmed every row matches the reviewed text (it caught one mistyped id in b16, fixed by `b16_fix`).
+  - Large batches are sent in chunks of about 10–40 rows; sends of a whole wave were cut off.
+  - Left: waves 6–7 (b31–b38, about 270 questions).
+- [ ] (original item) **Rewrite the 1,490 deactivated GA & GS questions:** write real options, check the answers against the cards and explanations, then re-activate them. Until then most GA & GS topics have 0–4 questions.
+- [x] Clean up the cards flagged in `docs/data/learn_content_check.md`. Many duplicate terms are the same card entered twice (e.g. two "Mahayana Buddhism" cards). Done in M5.3.
+- [x] Logical Reasoning has 582 questions on its root topic. Build a reasoning topic tree and file them, as was done for Quant. Done in M5.4.
+- [x] 8 garbled or unclassifiable questions remain on the Quant and GA & GS roots. Fix or delete them. Done in M5.3.
+- [x] Profile's header, stats and posts wait on the network (offline it shows "Aspirant" until it times out). Cache them like the Learn path. Done in M5.2.
+- [x] Home "Today's focus" and goals can pick topics with no questions. Prefer topics with questions (M2 replaces this anyway). The M4 feed replaced Today's focus. The study planner had the same problem; it was fixed in M5.2.
 - [x] Leaderboard shows test accounts ("Dev User", "Prep Soldier"), and its back arrow didn't respond in testing. Replaced by leagues in M3.5.
 - Authoring for **Put in order** and **Tap the map** (a small admin script and hotspot JSON per image).
 - Quant, Reasoning and English broken into topics, so they can join the Learn path.

@@ -34,10 +34,12 @@ class NotificationService extends ChangeNotifier {
     tz_init.initializeTimeZones();
     
     const androidSettings = AndroidInitializationSettings('ic_notification');
+    // Don't prompt on iOS at launch either: requestPermission() asks after
+    // the first finished lesson, as on Android.
     const iosSettings = DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestBadgePermission: true,
-      requestSoundPermission: true,
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
     );
     
     const initSettings = InitializationSettings(
@@ -45,12 +47,17 @@ class NotificationService extends ChangeNotifier {
       iOS: iosSettings,
     );
     
-    await _localNotifications.initialize(
-      settings: initSettings,
-      onDidReceiveNotificationResponse: (details) {
-        debugPrint('Notification tapped: ${details.payload}');
-      },
-    );
+    // Called before runApp: a failure here must not stop the app opening.
+    try {
+      await _localNotifications.initialize(
+        settings: initSettings,
+        onDidReceiveNotificationResponse: (details) {
+          debugPrint('Notification tapped: ${details.payload}');
+        },
+      );
+    } catch (e) {
+      debugPrint('NotificationService: setup failed, reminders are off: $e');
+    }
 
     // Permission is asked after the first finished lesson (see
     // requestPermission), not on first launch.

@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:exam_prep_os/models/topic.dart';
+import 'package:exam_prep_os/services/supabase_service.dart';
 
 /// One node of the topic tree, as Explore shows it.
 class ExploreNode {
@@ -80,12 +81,14 @@ class ExploreRepository {
     final res = await _client
         .from('topics')
         .select('id, name, parent_id, sort_order, '
-            'cover:knowledge_capsules(image_url), cards:knowledge_capsules(count), questions(count)')
+            'cover:knowledge_capsules(image_url), cards:knowledge_capsules(count)')
         .eq('is_active', true)
-        .eq('questions.is_active', true)
         .not('cover.image_url', 'is', null)
         .order('sort_order', referencedTable: 'cover', ascending: true)
         .limit(1, referencedTable: 'cover');
+    // Question counts come from a view: counting embedded question rows
+    // needs columns the app can't read (the answer key is hidden).
+    final counts = await SupabaseService.questionCounts(_client);
     return [
       for (final r in List<Map<String, dynamic>>.from(res))
         {
@@ -95,7 +98,7 @@ class ExploreRepository {
           'sort_order': r['sort_order'],
           'image': (r['cover'] as List?)?.firstOrNull?['image_url'],
           'cards': _count(r['cards']),
-          'questions': _count(r['questions']),
+          'questions': counts[r['id']] ?? 0,
         },
     ];
   }

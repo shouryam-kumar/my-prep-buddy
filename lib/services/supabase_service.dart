@@ -14,6 +14,21 @@ import 'package:intl/intl.dart';
 class SupabaseService {
   final SupabaseClient _client = Supabase.instance.client;
 
+  /// The question columns the app may read. The answer key and explanation
+  /// are hidden; [checkAnswer] and [submitMock] return them after grading.
+  static const questionColumns = 'id, topic_id, question_text, options, difficulty, tags';
+
+  /// Active questions per topic id, from the `topic_question_counts` view.
+  /// (Embedding `questions(count)` counts whole rows, which needs the hidden
+  /// columns, so it is refused.)
+  static Future<Map<String, int>> questionCounts(SupabaseClient client) async {
+    final rows = await client.from('topic_question_counts').select('topic_id, questions');
+    return {
+      for (final r in List<Map<String, dynamic>>.from(rows as List))
+        r['topic_id'] as String: (r['questions'] as num).toInt(),
+    };
+  }
+
   // Local cache for optimistic updates
   final Map<String, double> _performanceCache = {};
   Map<String, double> get performanceCache => _performanceCache;
@@ -85,14 +100,10 @@ class SupabaseService {
     }
   }
 
-  Future<void> updateProfile(Profile profile) async {
-    try {
-      // XP and streak are server-owned; send only the editable columns.
-      final json = profile.toJson()..remove('streak_count')..remove('total_xp');
-      await _client.from('profiles').upsert(json);
-    } catch (e) {
-      debugPrint('ERROR in updateProfile: $e');
-    }
+  /// Changes only the given profile columns (e.g. target_exam,
+  /// study_hours_daily), leaving the rest of the profile as it is.
+  Future<void> updateProfileFields(Map<String, dynamic> fields) async {
+    await _client.from('profiles').update(fields).eq('id', effectiveUserId);
   }
 
   // Auth Operations
@@ -237,7 +248,7 @@ class SupabaseService {
     try {
       final response = await _client
           .from('questions')
-          .select()
+          .select(questionColumns)
           .eq('topic_id', topicId)
           .eq('is_active', true);
       
@@ -299,39 +310,22 @@ class SupabaseService {
 
   // --- Practice Operations ---
 
-  /// Log a practice attempt
-  Future<void> logAttempt({
+  /// Grades one answer on the server, which also logs the attempt, and
+  /// returns the key and explanation. [mistakeCategory] is kept only when the
+  /// answer is wrong. Throws when offline, so the screen can offer a retry.
+  Future<AnswerCheck> checkAnswer({
     required String questionId,
-    required bool isCorrect,
+    required int selectedOption,
     required int timeTakenSeconds,
-    String? sessionId,
     String? mistakeCategory,
   }) async {
-    final userId = effectiveUserId;
-    
-    // Validate UUIDs to prevent crashes with dummy/fallback data
-    final uuidRegex = RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', caseSensitive: false);
-    if (!uuidRegex.hasMatch(questionId)) {
-      debugPrint('Skipping logAttempt: invalid UUID for questionId: $questionId');
-      return;
-    }
-    if (sessionId != null && !uuidRegex.hasMatch(sessionId)) {
-      debugPrint('Skipping logAttempt: invalid UUID for sessionId: $sessionId');
-      return;
-    }
-
-    try {
-      await _client.from('user_attempts').insert({
-        'user_id': userId,
-        'question_id': questionId,
-        'session_id': sessionId,
-        'is_correct': isCorrect,
-        'time_taken_seconds': timeTakenSeconds,
-        'mistake_category': mistakeCategory,
-      });
-    } catch (e) {
-      debugPrint('ERROR: logAttempt failed: $e');
-    }
+    final res = await _client.rpc('check_answer', params: {
+      'p_question_id': questionId,
+      'p_selected': selectedOption,
+      'p_time_seconds': timeTakenSeconds,
+      'p_mistake': mistakeCategory,
+    }).timeout(const Duration(seconds: 10));
+    return AnswerCheck.fromJson(Map<String, dynamic>.from(res as Map));
   }
 
   /// Get high-level dashboard stats
@@ -552,8 +546,9 @@ class SupabaseService {
       
       final questionsResponse = await _client
           .from('questions')
-          .select()
-          .inFilter('id', questionIds);
+          .select(questionColumns)
+          .inFilter('id', questionIds)
+          .eq('is_active', true);
       
       return (questionsResponse as List)
           .map((json) => Question.fromJson(json))
@@ -900,14 +895,22 @@ class SupabaseService {
       final prefs = await SharedPreferences.getInstance();
       final strategyPriority = prefs.getString('strategy_priority') ?? 'Balanced Verbal Anchor';
       
-      // 1. Fetch active leaf topics
+      // 1. Fetch active topics with something to study: cards for a theory
+      // block, questions for a practice block. Group topics (e.g. "Ancient
+      // History") have neither and are left out.
       final topicsRes = await _client
           .from('topics')
-          .select()
+          .select('*, cards:knowledge_capsules(count)')
           .not('parent_id', 'is', null)
           .eq('is_active', true);
-      
-      final List<Map<String, dynamic>> leafTopics = List<Map<String, dynamic>>.from(topicsRes as List);
+      final questionCounts = await SupabaseService.questionCounts(_client);
+
+      int count(Object? embedded) =>
+          embedded is List && embedded.isNotEmpty ? (embedded.first['count'] as num? ?? 0).toInt() : 0;
+      final List<Map<String, dynamic>> leafTopics = [
+        for (final t in List<Map<String, dynamic>>.from(topicsRes as List))
+          {...t, 'card_count': count(t['cards']), 'question_count': questionCounts[t['id']] ?? 0},
+      ].where((t) => (t['card_count'] as int) > 0 || (t['question_count'] as int) > 0).toList();
       if (leafTopics.isEmpty) return;
 
       // 2. Fetch current performance
@@ -983,7 +986,7 @@ class SupabaseService {
           
           final topicId = rev['topic_id'] as String;
           final topic = leafTopics.firstWhere((t) => t['id'] == topicId, orElse: () => {});
-          if (topic.isNotEmpty) {
+          if (topic.isNotEmpty && (topic['question_count'] as int) > 0) {
             int taskTime = isRecoveryMode ? 10 : 15;
             plansToInsert.add({
               'user_id': userId,
@@ -1018,8 +1021,8 @@ class SupabaseService {
           int theoryTime = (isRecoveryMode ? 10 : (accuracy < 0.4 ? 25 : 15) * velocityFactor).toInt();
           int practiceTime = (isRecoveryMode ? 15 : (accuracy < 0.4 ? 20 : 35) * velocityFactor).toInt();
 
-          // Theory Block
-          if (allocatedMins + theoryTime <= dailyLimitMins) {
+          // Theory Block (needs cards)
+          if ((topic['card_count'] as int) > 0 && allocatedMins + theoryTime <= dailyLimitMins) {
             plansToInsert.add({
               'user_id': userId,
               'topic_id': topicId,
@@ -1034,8 +1037,8 @@ class SupabaseService {
             allocatedMins += theoryTime;
           }
 
-          // Practice Block
-          if (allocatedMins + practiceTime <= dailyLimitMins) {
+          // Practice Block (needs questions)
+          if ((topic['question_count'] as int) > 0 && allocatedMins + practiceTime <= dailyLimitMins) {
             plansToInsert.add({
               'user_id': userId,
               'topic_id': topicId,
@@ -1130,43 +1133,24 @@ class SupabaseService {
     _saveCache();
     
     try {
-      // Check if entry exists
-      final existingRes = await _client.from('user_topic_performance')
-          .select('total_attempts, correct_attempts')
+      // Attempt counts and accuracy are kept by the server: each graded answer
+      // (check_answer) updates the topic's row. Only the timing is added here,
+      // then the cache takes the server's numbers.
+      final row = await _client
+          .from('user_topic_performance')
+          .update({
+            'avg_time_seconds': avgTime,
+            'last_updated': DateTime.now().toIso8601String(),
+            'last_studied_at': DateTime.now().toIso8601String(),
+          })
           .eq('user_id', userId)
           .eq('topic_id', topicId)
+          .select('accuracy, total_attempts')
           .maybeSingle();
-      
-      if (existingRes != null) {
-        debugPrint('DEBUG: Updating existing performance record.');
-        // Update existing row
-        final oldTotal = (existingRes['total_attempts'] as num).toInt();
-        final oldCorrect = (existingRes['correct_attempts'] as num).toInt();
-        
-        final newTotal = oldTotal + totalCount;
-        final newCorrect = oldCorrect + correctCount;
-        final newAccuracy = newTotal > 0 ? newCorrect / newTotal : 0.0;
-        
-        await _client.from('user_topic_performance').update({
-          'total_attempts': newTotal,
-          'correct_attempts': newCorrect,
-          'accuracy': newAccuracy,
-          'avg_time_seconds': avgTime,
-          'last_updated': DateTime.now().toIso8601String(),
-          'last_studied_at': DateTime.now().toIso8601String(),
-        }).eq('user_id', userId).eq('topic_id', topicId);
-      } else {
-        // Create new record
-        await _client.from('user_topic_performance').insert({
-          'user_id': userId,
-          'topic_id': topicId,
-          'total_attempts': totalCount,
-          'correct_attempts': correctCount,
-          'accuracy': accuracy,
-          'avg_time_seconds': avgTime,
-          'last_updated': DateTime.now().toIso8601String(),
-          'last_studied_at': DateTime.now().toIso8601String(),
-        });
+      if (row != null) {
+        _performanceCache[topicId] = (row['accuracy'] as num?)?.toDouble() ?? accuracy;
+        _performanceCache['$topicId-attempts'] = (row['total_attempts'] as num?)?.toDouble() ?? 0;
+        _saveCache();
       }
       
       // NEW: Update Subject Velocity (Personal Speed calibration)
@@ -1644,90 +1628,29 @@ class SupabaseService {
 
   String get effectiveUserId => currentUser?.id ?? devUserId;
 
-  /// Fetch random questions for diagnostic baseline
-  Future<List<Question>> getDiagnosticQuestions() async {
-    try {
-      // Fallback: simple fetch if RPC is not available
-      final fallbackRes = await _client
-          .from('questions')
-          .select('*, topics!inner(subject)')
-          .eq('is_active', true)
-          .limit(12);
-      
-      return (fallbackRes as List).map((json) => Question.fromJson(json)).toList();
-    } catch (e) {
-      debugPrint('Error fetching diagnostic questions: $e');
-      return [];
-    }
-  }
-
-  /// Update profile setup data
+  /// Saves the onboarding answers, creating the profile row for a new user.
+  /// [exam] is null for someone not preparing for an exam. Onboarding status
+  /// is left alone (a new row starts unfinished); see [completeOnboarding].
   Future<void> updateProfileSetup({
-    required String exam,
-    required int hours,
-    String? fullName,
-    DateTime? examDate,
+    required String? exam,
+    required String fullName,
   }) async {
-    try {
-      await _client.from('profiles').upsert({
-        'id': effectiveUserId,
-        'target_exam': exam,
-        'study_hours_daily': hours,
-        'onboarding_completed': false,
-        'full_name': fullName,
-        'exam_date': examDate?.toIso8601String(),
-      });
-    } catch (e) {
-      debugPrint('Error updating profile setup: $e');
-    }
+    await _client.from('profiles').upsert({
+      'id': effectiveUserId,
+      'target_exam': exam,
+      'full_name': fullName,
+    });
   }
 
-  /// Save diagnostic results and initialize topic performance
-  Future<void> saveDiagnosticResults(Map<String, double> subjectScores) async {
-    try {
-      final userId = effectiveUserId;
+  /// Marks onboarding finished and builds the first week's study plan.
+  Future<void> completeOnboarding() async {
+    await _client.from('profiles').update({'onboarding_completed': true}).eq('id', effectiveUserId);
+    await generateDailyStudyPlans();
+  }
 
-      // 1. Mark onboarding as completed
-      await _client.from('profiles').update({
-        'onboarding_completed': true,
-      }).eq('id', userId);
-
-      // 2. Initialize performance for each subject based on diagnostic
-      for (var entry in subjectScores.entries) {
-        final subject = entry.key;
-        final accuracy = entry.value;
-
-        // Get all topics for this subject
-        final topicsRes = await _client
-            .from('topics')
-            .select('id')
-            .eq('subject', subject);
-        
-        if ((topicsRes as List).isNotEmpty) {
-          for (var topic in (topicsRes as List)) {
-            await _client.from('user_topic_performance').upsert({
-              'user_id': userId,
-              'topic_id': topic['id'],
-              'accuracy': accuracy,
-              'total_attempts': 0,
-              'correct_attempts': 0,
-              'last_updated': DateTime.now().toIso8601String(),
-              'last_studied_at': DateTime.now().toIso8601String(),
-            });
-            
-            // Update local cache
-            _performanceCache[topic['id']] = accuracy;
-            _performanceCache['${topic['id']}-attempts'] = 0.0;
-          }
-        }
-      }
-      _saveCache();
-      
-      // 3. Auto-populate personalized study plans for the next 7 days
-      await generateDailyStudyPlans();
-    } catch (e) {
-      debugPrint('Error saving diagnostic results: $e');
-    }
+  /// Renames the user without touching anything else on their profile.
+  Future<void> updateFullName(String fullName) async {
+    await _client.from('profiles').update({'full_name': fullName}).eq('id', effectiveUserId);
   }
 
   /// Reset all progress and onboarding status for the current user
@@ -1782,79 +1705,56 @@ class SupabaseService {
   // MOCK TESTS & SIMULATION
   // ==========================================
   
-  Future<List<Map<String, dynamic>>> generateMockTestQuestions(int count, {String? subject, String? tag}) async {
+  /// Starts a mock on the server, which creates the test and picks its
+  /// questions (without the key). A null [subject] is a full mock (25 per
+  /// section); otherwise a sectional one of [count] questions. Returns null
+  /// when it can't be started (e.g. offline).
+  Future<({String testId, List<Map<String, dynamic>> questions})?> startMock(String title, int count,
+      {String? subject, String? tag}) async {
     try {
-      if (subject == null || subject.isEmpty) {
-        // FULL MOCK via RPC: Natively handles 4x25 distribution and shuffling
-        final response = await _client.rpc('generate_full_mock', params: {
-          'p_tag': tag,
-        });
-        
-        final list = (response as List).map((e) => e as Map<String, dynamic>).toList();
-        return list;
-      } else {
-        // SECTIONAL / CUSTOM MOCK via RPC
-        final response = await _client.rpc('generate_sectional_mock', params: {
-          'p_subject': subject,
-          'p_limit': count,
-          'p_tag': tag,
-        });
-        
-        final list = (response as List).map((e) => e as Map<String, dynamic>).toList();
-        return list;
-      }
+      final res = await _client.rpc('start_mock', params: {
+        'p_title': title,
+        'p_subject': (subject == null || subject.isEmpty) ? null : subject,
+        'p_limit': count,
+        'p_tag': tag,
+      }).timeout(const Duration(seconds: 20));
+      final map = Map<String, dynamic>.from(res as Map);
+      return (
+        testId: map['test_id'] as String,
+        questions: [for (final q in map['questions'] as List) Map<String, dynamic>.from(q as Map)],
+      );
     } catch (e) {
-      debugPrint('Error generating mock test questions via RPC: $e');
-      return [];
-    }
-  }
-
-  Future<String?> createMockTestSession(String title, int totalQuestions) async {
-    final userId = effectiveUserId;
-    try {
-      final response = await _client.from('tests').insert({
-        'user_id': userId,
-        'title': title,
-        'total_questions': totalQuestions,
-        'score': 0.0,
-        'time_taken_seconds': 0,
-      }).select('id').single();
-      
-      return response['id'] as String;
-    } catch (e) {
-      debugPrint('Error creating mock test session: $e');
+      debugPrint('Error starting mock: $e');
       return null;
     }
   }
 
-  Future<void> submitMockTestResults(String testId, double score, int timeTaken, List<Map<String, dynamic>> attempts) async {
-    try {
-      // Update tests table
-      await _client.from('tests').update({
-        'score': score,
-        'time_taken_seconds': timeTaken,
-        'updated_at': DateTime.now().toIso8601String(),
-      }).eq('id', testId);
-      
-      // Insert attempts
-      if (attempts.isNotEmpty) {
-        await _client.from('test_attempts').insert(attempts);
-      }
+  /// Grades a finished mock on the server, which saves the attempts and the
+  /// score, then claims XP and counts the day. [answers] are in the order
+  /// shown: `{'question_id': id, 'selected_option': index or null}`.
+  /// Throws when the test can't be graded (e.g. offline), so the screen can
+  /// offer a retry.
+  Future<MockResult> submitMock(String testId, List<Map<String, dynamic>> answers, int timeTaken) async {
+    final res = await _client.rpc('submit_mock', params: {
+      'p_test_id': testId,
+      'p_answers': answers,
+      'p_time_taken': timeTaken,
+    }).timeout(const Duration(seconds: 20));
+    final result = MockResult.fromJson(Map<String, dynamic>.from(res as Map));
 
-      // TRIGGER: Activity Hook
+    try {
       await logActivity('mock_test_complete', metadata: {
         'test_id': testId,
-        'score': score,
+        'score': result.score,
         'time_taken': timeTaken,
       });
-
       // XP for correct answers, counted by the server from test_attempts
       await claimActivityXp('mock', testId);
-
-      // Increment daily streak for completing a mock test
+      // Completing a mock counts the day
       await incrementStreakLoop();
     } catch (e) {
-      debugPrint('Error submitting mock test results: $e');
+      debugPrint('Error after submitting mock: $e');
     }
+    return result;
   }
 }
