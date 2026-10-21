@@ -1,0 +1,11 @@
+-- 20261019163138 limited the app's writes on profiles to named columns, but
+-- left `id` out of the UPDATE list. The app saves profiles with an upsert,
+-- which PostgREST turns into INSERT ... ON CONFLICT (id) DO UPDATE SET id = ...,
+-- so every profile save was refused ("permission denied for table profiles"):
+-- onboarding (name, exam), editing the name, and Settings' target exam and
+-- daily goal. A brand-new user never got a profile row at all.
+--
+-- Granting UPDATE on id is safe: the "Users can update own profile" policy
+-- (USING auth.uid() = id, also applied to the new row) still stops anyone
+-- moving a row onto another id.
+grant update (id) on public.profiles to authenticated;
