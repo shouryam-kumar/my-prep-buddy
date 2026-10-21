@@ -185,7 +185,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 final service = context.read<SupabaseService>();
                 final navigator = Navigator.of(context);
                 await service.updateProfileSetup(
-                  exam: _profile?.targetExam ?? 'SSC CGL',
+                  exam: _profile?.targetExam,
                   hours: _profile?.studyHoursDaily ?? 4,
                   fullName: newName,
                 );

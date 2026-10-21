@@ -1650,9 +1650,11 @@ class SupabaseService {
   }
 
   /// Update profile setup data
+  /// [exam] is null for someone not preparing for an exam. [hours] is left
+  /// as it is when not given (onboarding no longer asks for it).
   Future<void> updateProfileSetup({
-    required String exam,
-    required int hours,
+    required String? exam,
+    int? hours,
     String? fullName,
     DateTime? examDate,
   }) async {
@@ -1660,7 +1662,7 @@ class SupabaseService {
       await _client.from('profiles').upsert({
         'id': effectiveUserId,
         'target_exam': exam,
-        'study_hours_daily': hours,
+        'study_hours_daily': ?hours,
         'onboarding_completed': false,
         'full_name': fullName,
         'exam_date': examDate?.toIso8601String(),

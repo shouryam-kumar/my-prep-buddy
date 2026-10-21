@@ -301,7 +301,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _buildSettingTile(
                 context,
                 'Target Exam',
-                _profile?.targetExam ?? 'SSC CGL',
+                _profile?.targetExam ?? 'Not preparing for one',
                 icon: Icons.edit_note_rounded,
                 onTap: _showTargetExamPicker,
               ),

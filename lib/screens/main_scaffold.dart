@@ -364,7 +364,7 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     Text(
-                                      _profile?.targetExam ?? 'SSC CGL 2026',
+                                      _profile?.targetExam ?? 'Learning with Medha',
                                       style: TextStyle(
                                         color: c.ink3,
                                         fontSize: 12,
