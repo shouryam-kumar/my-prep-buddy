@@ -5,8 +5,6 @@ import '../models/profile.dart';
 import '../models/topic.dart';
 import '../models/question.dart';
 import '../models/study_plan.dart';
-import 'package:google_sign_in/google_sign_in.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import 'package:intl/intl.dart';
@@ -33,9 +31,6 @@ class SupabaseService {
   final Map<String, double> _performanceCache = {};
   Map<String, double> get performanceCache => _performanceCache;
   String? _cachedUserId;
-
-  /// Returns a snapshot of the local performance cache for instant UI reads
-  Map<String, double> getCachedPerformance() => Map<String, double>.from(_performanceCache);
 
   Future<void> init() async {
     await _loadCache();
@@ -143,31 +138,6 @@ class SupabaseService {
       type: OtpType.sms,
       phone: phone,
       token: token,
-    );
-  }
-
-  Future<AuthResponse> signInWithGoogle() async {
-    final webClientId = dotenv.env['GOOGLE_WEB_CLIENT_ID'];
-
-    if (webClientId == null) throw 'Google Web Client ID not found in .env';
-
-    final GoogleSignIn googleSignIn = GoogleSignIn(
-      serverClientId: webClientId,
-    );
-
-    final googleUser = await googleSignIn.signIn();
-    if (googleUser == null) throw 'Google Sign-In was cancelled.';
-
-    final googleAuth = await googleUser.authentication;
-    final accessToken = googleAuth.accessToken;
-    final idToken = googleAuth.idToken;
-
-    if (idToken == null) throw 'No ID Token found.';
-
-    return await _client.auth.signInWithIdToken(
-      provider: OAuthProvider.google,
-      idToken: idToken,
-      accessToken: accessToken,
     );
   }
 
@@ -712,90 +682,7 @@ class SupabaseService {
     }
   }
 
-  /// Fetch daily missions based on weak areas
-  Future<List<Map<String, dynamic>>> getDailyMissions() async {
-    final userId = effectiveUserId;
-    final prefs = await SharedPreferences.getInstance();
-    final cacheKey = 'daily_missions_$userId';
-    
-    try {
-      // 1. Get topics with accuracy < 70% or unattempted
-      final response = await _client
-          .from('user_topic_performance')
-          .select('accuracy, topics(id, name, subject)')
-          .eq('user_id', userId)
-          .order('accuracy', ascending: true)
-          .limit(3);
-      
-      List<Map<String, dynamic>> missions;
-      if ((response as List).isNotEmpty) {
-        missions = (response as List).map((item) {
-          final topic = item['topics'] as Map<String, dynamic>;
-          final accuracy = (item['accuracy'] as num).toDouble();
-          
-          return {
-            'title': 'Improve ${topic['name']}',
-            'subtitle': 'Current accuracy: ${(accuracy * 100).toInt()}%',
-            'topic': topic,
-            'isCritical': accuracy < 0.5,
-          };
-        }).toList();
-      } else {
-        // Fallback: suggest 2 random subjects if no data yet
-        missions = [
-          {'title': 'Diagnostic Assessment', 'subtitle': 'Analyze your current baseline', 'isCritical': true},
-          {'title': 'Topic-wise Practice', 'subtitle': 'Start mastering subjects', 'isCritical': false},
-        ];
-      }
-
-      await prefs.setString(cacheKey, jsonEncode(missions));
-      return missions;
-    } catch (e) {
-      debugPrint('Error fetching daily missions: $e');
-      final cachedStr = prefs.getString(cacheKey);
-      if (cachedStr != null) {
-        try {
-          return List<Map<String, dynamic>>.from(jsonDecode(cachedStr));
-        } catch (_) {}
-      }
-      return [];
-    }
-  }
-
   // --- Planner Operations ---
-
-  /// Fetch study plans for a date range
-  Future<List<StudyPlan>> getStudyPlans({DateTime? start, DateTime? end}) async {
-    final user = currentUser;
-    if (user == null) return [];
-    final prefs = await SharedPreferences.getInstance();
-    final cacheKey = 'study_plans_${user.id}_${start?.toIso8601String()}_${end?.toIso8601String()}';
-
-    try {
-      var query = _client
-          .from('study_plans')
-          .select('*, topics(name)')
-          .eq('user_id', user.id);
-
-      if (start != null) query = query.gte('scheduled_date', start.toIso8601String());
-      if (end != null) query = query.lte('scheduled_date', end.toIso8601String());
-
-      final response = await query.order('scheduled_date', ascending: true);
-
-      await prefs.setString(cacheKey, jsonEncode(response));
-      return (response as List).map((json) => StudyPlan.fromJson(json)).toList();
-    } catch (e) {
-      debugPrint('Error fetching study plans: $e');
-      final cachedStr = prefs.getString(cacheKey);
-      if (cachedStr != null) {
-        try {
-          final cachedList = jsonDecode(cachedStr) as List;
-          return cachedList.map((json) => StudyPlan.fromJson(json)).toList();
-        } catch (_) {}
-      }
-      return [];
-    }
-  }
 
   /// Mark a task as completed/missed
   Future<void> updatePlanStatus(String planId, PlanStatus status) async {
@@ -827,51 +714,6 @@ class SupabaseService {
       }
     } catch (e) {
       debugPrint('ERROR auto-completing today\'s study plan: $e');
-    }
-  }
-
-  /// Check if the user is potentially burnt out (missed tasks in the last 3 days)
-  Future<bool> checkPotentialBurnout() async {
-    final userId = effectiveUserId;
-    try {
-      final threeDaysAgo = DateTime.now().subtract(const Duration(days: 3));
-      final todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
-      
-      final response = await _client
-          .from('study_plans')
-          .select('status')
-          .eq('user_id', userId)
-          .gte('scheduled_date', DateFormat('yyyy-MM-dd').format(threeDaysAgo))
-          .lt('scheduled_date', todayStr);
-      
-      final tasks = response as List;
-      if (tasks.isEmpty) return false;
-      
-      final pendingCount = tasks.where((t) => t['status'] == 'pending').length;
-      return (pendingCount / tasks.length) > 0.6; // Burnout if > 60% missed
-    } catch (e) {
-      debugPrint('Error checking burnout: $e');
-      return false;
-    }
-  }
-
-  /// Fetch topics where accuracy is critically low (< 40%)
-  Future<List<Map<String, dynamic>>> getCriticalWeaknesses() async {
-    final userId = effectiveUserId;
-    try {
-      final response = await _client
-          .from('user_topic_performance')
-          .select('topic_id, accuracy, total_attempts, topics(name, subject)')
-          .eq('user_id', userId)
-          .lt('accuracy', 0.4)
-          .gt('total_attempts', 10)
-          .order('accuracy', ascending: true)
-          .limit(2);
-      
-      return List<Map<String, dynamic>>.from(response as List);
-    } catch (e) {
-      debugPrint('Error fetching critical weaknesses: $e');
-      return [];
     }
   }
 
@@ -1077,42 +919,6 @@ class SupabaseService {
     } catch (e) {
       debugPrint('ERROR in getLeafTopics: $e');
       return [];
-    }
-  }
-
-  /// Create a custom study plan task
-  Future<void> createStudyPlan({
-    required String topicId,
-    required DateTime date,
-    required String title,
-    required String description,
-    int estimatedTime = 30,
-    int executionOrder = 1,
-  }) async {
-    final userId = effectiveUserId;
-    final dateStr = DateFormat('yyyy-MM-dd').format(date);
-    final structuredReason = 'Title: $title | Description: $description';
-
-    await _client.from('study_plans').insert({
-      'user_id': userId,
-      'topic_id': topicId,
-      'scheduled_date': dateStr,
-      'status': 'pending',
-      'priority': 3,
-      'execution_order': executionOrder,
-      'estimated_time_minutes': estimatedTime,
-      'generated_by': 'user',
-      'ai_reason': structuredReason,
-    });
-  }
-
-  /// Delete a scheduled study plan task
-  Future<void> deleteStudyPlan(String planId) async {
-    try {
-      await _client.from('study_plans').delete().eq('id', planId);
-      debugPrint('DEBUG: Deleted study plan task: $planId');
-    } catch (e) {
-      debugPrint('ERROR deleting study plan task: $e');
     }
   }
 
@@ -1469,23 +1275,6 @@ class SupabaseService {
     }
   }
 
-  /// Atomically synchronize local user annotations back to remote database partitions
-  Future<void> syncUserNotes(String capsuleId, String text) async {
-    final user = currentUser;
-    if (user == null) return;
-
-    try {
-      await _client.from('user_item_notes').upsert({
-        'user_id': user.id,
-        'capsule_id': capsuleId,
-        'note_content': text,
-        'updated_at': DateTime.now().toIso8601String(),
-      });
-    } catch (_) {
-      // Offline local memory sync remains untouched
-    }
-  }
-
   /// Counts today as a study day. The server keeps the streak (no client
   /// fallback: the app can't write streaks any more).
   Future<void> incrementStreakLoop() async {
@@ -1628,16 +1417,12 @@ class SupabaseService {
 
   String get effectiveUserId => currentUser?.id ?? devUserId;
 
-  /// Saves the onboarding answers, creating the profile row for a new user.
-  /// [exam] is null for someone not preparing for an exam. Onboarding status
-  /// is left alone (a new row starts unfinished); see [completeOnboarding].
-  Future<void> updateProfileSetup({
-    required String? exam,
-    required String fullName,
-  }) async {
+  /// Saves the onboarding answer (the learner's name), creating the profile
+  /// row for a new user. Onboarding status is left alone (a new row starts
+  /// unfinished); see [completeOnboarding].
+  Future<void> updateProfileSetup({required String fullName}) async {
     await _client.from('profiles').upsert({
       'id': effectiveUserId,
-      'target_exam': exam,
       'full_name': fullName,
     });
   }

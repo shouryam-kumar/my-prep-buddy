@@ -53,79 +53,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  // Same choices as onboarding; [_noExam] stands for "not preparing for one".
-  static const _noExam = 'none';
-  static const _examChoices = ['SSC CGL', 'Bank PO', 'UPSC CSE', 'Another exam'];
-
-  Future<void> _showTargetExamPicker() async {
-    if (_profile == null) return;
-    final service = context.read<SupabaseService>();
-    final c = context.prep;
-    final current = _profile!.targetExam ?? _noExam;
-
-    Widget choice(BuildContext ctx, String value, String label) => ListTile(
-          title: Text(label,
-              style: TextStyle(
-                color: c.ink,
-                fontWeight: value == current ? FontWeight.bold : FontWeight.w500,
-              )),
-          trailing: Icon(
-            value == current ? Icons.check_circle_rounded : Icons.circle_outlined,
-            color: value == current ? c.accent : c.lineStrong,
-          ),
-          onTap: () => Navigator.pop(ctx, value),
-          contentPadding: EdgeInsets.zero,
-        );
-
-    final selected = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: c.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: c.line),
-        ),
-        title: Text(
-          'Preparing for an exam?',
-          style: TextStyle(color: c.ink, fontWeight: FontWeight.w800, fontSize: 18),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final exam in _examChoices) choice(ctx, exam, exam),
-            choice(ctx, _noExam, 'No, just learning'),
-          ],
-        ),
-      ),
-    );
-
-    if (selected == null || selected == current) return;
-    final exam = selected == _noExam ? null : selected;
-    setState(() => _isLoading = true);
-    try {
-      await service.updateProfileFields({'target_exam': exam});
-    } catch (e) {
-      debugPrint('Updating target exam failed: $e');
-      if (mounted) {
-        setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: const Text("Couldn't save that. Try again."), backgroundColor: c.bad),
-        );
-      }
-      return;
-    }
-    await _loadSettings();
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Saved'),
-          backgroundColor: c.good,
-          duration: const Duration(seconds: 1),
-        ),
-      );
-    }
-  }
-
   Future<void> _showDailyStudyGoalPicker() async {
     if (_profile == null) return;
     final service = context.read<SupabaseService>();
@@ -288,13 +215,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SizedBox(height: 20),
 
               _buildSectionHeader('Study Preferences'),
-              _buildSettingTile(
-                context,
-                'Preparing for',
-                _profile?.targetExam ?? 'Just learning',
-                icon: Icons.edit_note_rounded,
-                onTap: _showTargetExamPicker,
-              ),
               _buildSettingTile(
                 context,
                 'Daily Study Goal',

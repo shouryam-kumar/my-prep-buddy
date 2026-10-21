@@ -19,7 +19,6 @@ class _FocusSetupScreenState extends State<FocusSetupScreen> {
   final List<int> _presetDurations = [15, 25, 45, 60];
   int _selectedDuration = 25;
   String _selectedSoundId = FocusSounds.all.first.id;
-  bool _isStrictFocus = false;
   Map<String, dynamic>? _adaptiveSuggestion;
   Map<String, dynamic>? _todayStats;
   bool _isLoading = true;

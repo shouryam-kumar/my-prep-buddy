@@ -485,23 +485,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ]
           ],
         ),
-        const SizedBox(height: 10),
-        // Details Row (Exam)
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.assignment_turned_in_outlined, color: c.ink3, size: 15),
-            const SizedBox(width: 4),
-            Text(
-              _profile?.targetExam ?? 'Just learning',
-              style: TextStyle(
-                color: c.ink3,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
       ],
     );
   }

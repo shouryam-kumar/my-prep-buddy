@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
-import 'package:exam_prep_os/widgets/content_cards.dart';
 
 class PostDetailScreen extends StatefulWidget {
   final Map<String, dynamic> post;
@@ -93,7 +92,6 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     final profiles = widget.post['profiles'] as Map<String, dynamic>? ?? {};
     final userName = profiles['full_name'] ?? 'Learner';
     final userXp = profiles['total_xp'] as int?;
-    final userTitle = _calculateTitle(userXp);
     final tag = widget.post['tag'] ?? 'General';
     final upvotes = widget.post['upvote_count'] ?? 0;
 

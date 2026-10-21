@@ -13,20 +13,10 @@ class ProfileSetupScreen extends StatefulWidget {
 }
 
 class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
-  /// The exam picked, or [_noExam] for someone who is just learning.
-  String? _choice;
   bool _saving = false;
   final TextEditingController _nameController = TextEditingController();
 
-  static const _noExam = 'none';
-  static const _exams = [
-    (name: 'SSC CGL', icon: Icons.account_balance_rounded),
-    (name: 'Bank PO', icon: Icons.savings_rounded),
-    (name: 'UPSC CSE', icon: Icons.public_rounded),
-    (name: 'Another exam', icon: Icons.school_rounded),
-  ];
-
-  bool get _ready => _choice != null && _nameController.text.trim().isNotEmpty && !_saving;
+  bool get _ready => _nameController.text.trim().isNotEmpty && !_saving;
 
   @override
   void dispose() {
@@ -40,10 +30,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     final navigator = GoRouter.of(context);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await service.updateProfileSetup(
-        exam: _choice == _noExam ? null : _choice,
-        fullName: _nameController.text.trim(),
-      );
+      await service.updateProfileSetup(fullName: _nameController.text.trim());
       await service.completeOnboarding();
     } catch (e) {
       debugPrint('Saving onboarding failed: $e');
@@ -81,7 +68,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Two quick questions and you\'re in.',
+                      'One quick question and you\'re in.',
                       style: TextStyle(color: c.ink2, fontSize: 14, height: 1.4),
                     ),
                     const SizedBox(height: 28),
@@ -113,17 +100,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                         ),
                       ),
                       onChanged: (_) => setState(() {}), // enables the button
+                      onSubmitted: (_) {
+                        if (_ready) _continue();
+                      },
                     ),
-                    const SizedBox(height: 28),
-                    _question(c, 'Are you preparing for an exam?'),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Medha works either way. This just tunes your practice.',
-                      style: TextStyle(color: c.ink2, fontSize: 13),
-                    ),
-                    const SizedBox(height: 14),
-                    ..._exams.map((e) => _option(c, e.name, e.name, e.icon)),
-                    _option(c, _noExam, 'No, just learning', Icons.auto_stories_rounded),
                     const SizedBox(height: Gap.pad),
                   ],
                 ),
@@ -145,40 +125,4 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
   Widget _question(PrepColors c, String text) =>
       Text(text, style: TextStyle(color: c.ink, fontSize: 16, fontWeight: FontWeight.w800));
-
-  Widget _option(PrepColors c, String value, String label, IconData icon) {
-    final selected = _choice == value;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: selected ? c.accentWeak : c.surface,
-        borderRadius: BorderRadius.circular(R.btn),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(R.btn),
-          onTap: () => setState(() => _choice = value),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(R.btn),
-              border: Border.all(color: selected ? c.accent : c.line, width: selected ? 1.5 : 1),
-            ),
-            child: Row(children: [
-              Icon(icon, color: selected ? c.accent : c.ink2, size: 22),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Text(label,
-                    style: TextStyle(
-                      color: c.ink,
-                      fontSize: 15,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    )),
-              ),
-              Icon(selected ? Icons.check_circle_rounded : Icons.circle_outlined,
-                  color: selected ? c.accent : c.lineStrong),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
 }

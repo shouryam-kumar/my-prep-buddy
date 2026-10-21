@@ -35,7 +35,7 @@ class _FocusBlockAppsSheetState extends State<FocusBlockAppsSheet> {
       final apps = await InstalledApps.getInstalledApps(excludeSystemApps: true, withIcon: true);
       setState(() {
         _installedApps = apps.where((app) => app.packageName != 'com.exam_prep.my_prep_buddy').toList();
-        _installedApps.sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
+        _installedApps.sort((a, b) => a.name.compareTo(b.name));
         _isLoading = false;
       });
     } catch (e) {
@@ -107,16 +107,16 @@ class _FocusBlockAppsSheetState extends State<FocusBlockAppsSheet> {
                     leading: app.icon != null
                         ? Image.memory(app.icon!, width: 40, height: 40)
                         : Icon(Icons.android, color: context.prep.ink2),
-                    title: Text(app.name ?? app.packageName ?? 'Unknown', style: TextStyle(color: context.prep.ink)),
+                    title: Text(app.name, style: TextStyle(color: context.prep.ink)),
                     trailing: Checkbox(
                       value: isBlocked,
                       activeColor: context.prep.accent,
                       onChanged: (val) {
                         setState(() {
                           if (val == true) {
-                            _blockedPackages.add(app.packageName!);
+                            _blockedPackages.add(app.packageName);
                           } else {
-                            _blockedPackages.remove(app.packageName!);
+                            _blockedPackages.remove(app.packageName);
                           }
                         });
                       },

@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/services/focus_service.dart';
-import 'package:exam_prep_os/models/focus_session.dart';
 import 'package:exam_prep_os/screens/focus/focus_urge_overlay.dart';
 import 'dart:math' as math;
 

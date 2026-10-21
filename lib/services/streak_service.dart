@@ -137,9 +137,6 @@ class StreakService extends ChangeNotifier {
   /// Throws with the server's message (not enough XP, already have 2).
   Future<void> buyFreeze() => _call('buy_streak_freeze', rethrowErrors: true);
 
-  /// A screen learned new numbers (e.g. complete_lesson's result).
-  void refreshSoon() => sync();
-
   Future<void> _call(String rpc, {bool rethrowErrors = false}) async {
     if (_client.auth.currentUser == null) return;
     try {

@@ -44,11 +44,9 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
       final results = await Future.wait([
         service.getDetailedAnalytics(),
         service.getDashboardStats(),
-        service.getProfile(),
       ]);
-      final analytics = results[0] as Map<String, dynamic>;
-      final stats = results[1] as Map<String, dynamic>;
-      final profile = results[2] as dynamic;
+      final analytics = results[0];
+      final stats = results[1];
       final List<dynamic> weak = analytics['weakTopics'] ?? [];
       final int solved = (stats['solved'] as num?)?.toInt() ?? 0;
       if (!mounted) return;
@@ -57,7 +55,6 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
             ? Map<String, dynamic>.from(weak.first)
             : null;
         _coachContext = {
-          'targetExam': profile?.targetExam,
           'accuracyPct': solved > 0
               ? double.tryParse(stats['accuracy'].toString())
               : null,

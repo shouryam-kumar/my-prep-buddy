@@ -107,60 +107,6 @@ class NotificationService extends ChangeNotifier {
     await _localNotifications.cancel(id: _streakReminderId);
   }
 
-  Future<void> showRealNotification({
-    required String title,
-    required String body,
-    String? payload,
-    String channelId = 'general_alerts',
-    String channelName = 'General Alerts',
-  }) async {
-    if (kIsWeb) return;
-    final androidDetails = AndroidNotificationDetails(
-      channelId,
-      channelName,
-      importance: Importance.max,
-      priority: Priority.high,
-      showWhen: true,
-    );
-    
-    const iosDetails = DarwinNotificationDetails();
-    
-    final details = NotificationDetails(
-      android: androidDetails,
-      iOS: iosDetails,
-    );
-    
-    await _localNotifications.show(
-      id: DateTime.now().millisecond,
-      title: title,
-      body: body,
-      notificationDetails: details,
-      payload: payload,
-    );
-  }
-
-  void showSimulatedNotification(String title, String body, String type) {
-    _activeNotification = LocalNotification(
-      title: title,
-      body: body,
-      scheduledTime: DateTime.now(),
-      type: type,
-    );
-    notifyListeners();
-
-    // Trigger real OS notification as well
-    showRealNotification(title: title, body: body, payload: type);
-
-    // Auto-dismiss simulation overlay after 6 seconds
-    Timer(const Duration(seconds: 6), () {
-      if (_activeNotification != null && 
-          _activeNotification!.title == title && 
-          _activeNotification!.body == body) {
-        dismissActiveNotification();
-      }
-    });
-  }
-
   void dismissActiveNotification() {
     _activeNotification = null;
     notifyListeners();

@@ -370,7 +370,6 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
     final indices = _currentSectionIndices;
     final currentIndexInList = indices.indexOf(_currentQuestion - 1);
     final bool isLastInSection = currentIndexInList == indices.length - 1;
-    final bool isLastSectionOverall = !_isFullMock || _currentSectionIndex == _sections.length - 1;
 
     return Scaffold(
       backgroundColor: c.bg,

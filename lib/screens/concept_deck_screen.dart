@@ -24,8 +24,6 @@ class ConceptDeckScreen extends StatefulWidget {
 
 class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
   int _currentIndex = 0;
-  final Set<int> _bookmarkedCards = {};
-  final Map<int, String> _itemNotes = {};
   bool _showSuccessOverlay = false;
   bool _isLoading = true;
   bool _isAnswerRevealed = false;
@@ -38,21 +36,6 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
 
   bool get _isQuizCard => _deckCards.isNotEmpty && _currentIndex < _deckCards.length && _deckCards[_currentIndex]['isQuiz'] == true;
 
-  int get _currentKnowledgeCardIndex {
-    int count = 0;
-    for (int i = 0; i <= _currentIndex && i < _deckCards.length; i++) {
-      if (_deckCards[i]['isQuiz'] != true) count++;
-    }
-    return count;
-  }
-
-  int get _totalKnowledgeCards {
-    int count = 0;
-    for (var card in _deckCards) {
-      if (card['isQuiz'] != true) count++;
-    }
-    return count;
-  }
   
   // MCQ Quiz State
   int? _selectedOptionIndex;
