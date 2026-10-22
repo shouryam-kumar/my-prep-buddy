@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:exam_prep_os/feed/feed_controller.dart';
 import 'package:exam_prep_os/feed/feed_models.dart';
 import 'package:exam_prep_os/feed/feed_samples.dart';
+import 'package:exam_prep_os/feed/read_tracker.dart';
 import 'package:exam_prep_os/learn/revision_store.dart';
 import 'package:exam_prep_os/screens/feed/feed_cards.dart';
 import 'package:exam_prep_os/screens/feed/feed_picker.dart';
@@ -23,7 +24,7 @@ class FeedScreen extends StatefulWidget {
   State<FeedScreen> createState() => _FeedScreenState();
 }
 
-class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateMixin {
+class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final _feed = FeedController(samples: widget.samples ? sampleBundles() : null);
   var _pager = PageController();
   final Set<String> _saved = {};
@@ -34,9 +35,12 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _feed.addListener(_changed);
+    // Reads saved while offline go first.
+    ReadTracker.instance.flush();
     _feed.start().then((_) {
-      if (_feed.pages.isNotEmpty) _feed.onPageShown(0);
+      if (_feed.pages.isNotEmpty) _shown(0);
     });
     RevisionStore.instance.all().then((all) {
       if (!mounted) return;
@@ -48,8 +52,22 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
     if (mounted) setState(() {});
   }
 
+  /// A page came on screen: start its 2-second read timer and maybe add runs.
+  void _shown(int index) {
+    if (index >= _feed.pages.length) return;
+    ReadTracker.instance.pageShown(_feed.cardIdsOn(index), onRead: (id) => _feed.cardRead(index, id));
+    _feed.onPageShown(index);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) ReadTracker.instance.pause();
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    ReadTracker.instance.pause();
     _feed.removeListener(_changed);
     _feed.dispose();
     _pager.dispose();
@@ -102,7 +120,7 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
     });
     old.dispose();
     await _feed.select(next);
-    if (_feed.pages.isNotEmpty) _feed.onPageShown(0);
+    if (_feed.pages.isNotEmpty) _shown(0);
   }
 
   void _toast(String msg) {
@@ -165,7 +183,7 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
               itemCount: _feed.pages.length,
               onPageChanged: (i) {
                 setState(() => _current = i);
-                _feed.onPageShown(i);
+                _shown(i);
               },
               itemBuilder: (context, i) {
                 final page = _feed.pages[i];

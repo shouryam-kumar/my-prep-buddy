@@ -47,7 +47,7 @@ List<List<FeedTopic>> subjectsFor(FeedSelection selection, List<List<FeedTopic>>
 
 /// The feed's pages. It never ends: when the reader nears the end, the next
 /// run (1 bundle of the next topic) is added. Progress is the set of bundles
-/// done, kept on the device (M6.6a adds the 2-second rule and syncing).
+/// done (their last card read, see ReadTracker), kept on the device.
 class FeedController extends ChangeNotifier {
   final BundleRepository _repo;
   final List<FeedPage> pages = [];
@@ -212,18 +212,28 @@ class FeedController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Called when a page comes on screen: the last page of a bundle marks the
-  /// bundle done; near the end, more runs are added.
+  /// Called when a page comes on screen: near the end, more runs are added.
   Future<void> onPageShown(int index) async {
     if (samples != null || selection is SavedCards) return;
-    final page = pages[index];
-    final bundle = switch (page) {
-      CardPage p when p.isLast => p.bundle,
-      BundlePage p => p.bundle,
-      _ => null,
-    };
-    if (bundle != null) await _markDone(bundle);
     if (index >= pages.length - 4) await addRuns(2);
+  }
+
+  /// The cards on page [index], in reading order (a deck or story page has
+  /// all of its bundle's cards).
+  List<String> cardIdsOn(int index) => switch (pages[index]) {
+        CardPage p => [p.card.id],
+        BundlePage p => [for (final c in p.bundle.cards) c.id],
+      };
+
+  /// A card on page [index] counted as read: its bundle is done once its
+  /// last card is read.
+  Future<void> cardRead(int index, String cardId) async {
+    if (samples != null || selection is SavedCards || index >= pages.length) return;
+    final bundle = switch (pages[index]) {
+      CardPage p => p.bundle,
+      BundlePage p => p.bundle,
+    };
+    if (bundle.cards.last.id == cardId) await _markDone(bundle);
   }
 
   /// "Skip this topic": jump past the rest of this bundle.
