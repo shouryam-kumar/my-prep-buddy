@@ -8,6 +8,7 @@ import 'package:exam_prep_os/feed/feed_models.dart';
 import 'package:exam_prep_os/feed/feed_samples.dart';
 import 'package:exam_prep_os/learn/revision_store.dart';
 import 'package:exam_prep_os/screens/feed/feed_cards.dart';
+import 'package:exam_prep_os/screens/feed/feed_picker.dart';
 import 'package:exam_prep_os/screens/feed/feed_widgets.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 
@@ -24,7 +25,7 @@ class FeedScreen extends StatefulWidget {
 
 class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateMixin {
   late final _feed = FeedController(samples: widget.samples ? sampleBundles() : null);
-  final _pager = PageController();
+  var _pager = PageController();
   final Set<String> _saved = {};
   int _current = 0;
   late final AnimationController _pop =
@@ -89,6 +90,21 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
     ));
   }
 
+  /// "For you ▾": pick a subject, topic or Saved; the feed starts again from
+  /// its first page.
+  Future<void> _pick() async {
+    final next = await showFeedPicker(context, subjects: _feed.subjects, current: _feed.selection);
+    if (next == null || !mounted) return;
+    final old = _pager;
+    setState(() {
+      _pager = PageController();
+      _current = 0;
+    });
+    old.dispose();
+    await _feed.select(next);
+    if (_feed.pages.isNotEmpty) _feed.onPageShown(0);
+  }
+
   void _toast(String msg) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -138,8 +154,10 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
         children: [
           if (_feed.loading)
             Center(child: CircularProgressIndicator(color: c.ink))
+          else if (_feed.pages.isEmpty && _feed.selection is SavedCards)
+            const _NoSaved()
           else if (_feed.pages.isEmpty)
-            _Empty(onRetry: () => _feed.start())
+            _Empty(onRetry: () => _feed.selection is ForYou ? _feed.start() : _feed.select(_feed.selection))
           else
             PageView.builder(
               controller: _pager,
@@ -203,18 +221,30 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
                       tooltip: 'Back',
                       onPressed: () => Navigator.of(context).pop(),
                     ),
-                  TextButton(
-                    onPressed: () => _toast('Picking a subject or topic comes next'),
-                    style: TextButton.styleFrom(foregroundColor: c.ink),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('For you', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: c.ink)),
-                        Icon(Icons.keyboard_arrow_down_rounded, color: c.ink),
-                      ],
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        onPressed: widget.samples ? null : _pick,
+                        style: TextButton.styleFrom(foregroundColor: c.ink),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                _feed.selection.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: c.ink),
+                              ),
+                            ),
+                            Icon(Icons.keyboard_arrow_down_rounded, color: c.ink),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 8),
                   _ModeButton(),
                 ],
               ),
@@ -254,6 +284,30 @@ class _ModeButton extends StatelessWidget {
       tooltip: dark ? 'Light mode' : 'Dark mode',
       icon: Icon(dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined, size: 18),
       onPressed: () => theme.setThemeMode(dark ? ThemeMode.light : ThemeMode.dark),
+    );
+  }
+}
+
+class _NoSaved extends StatelessWidget {
+  const _NoSaved();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.prep;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.bookmark_border_rounded, size: 40, color: c.ink3),
+            const SizedBox(height: 12),
+            Text('No saved cards yet', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: c.ink)),
+            const SizedBox(height: 6),
+            Text('Double-tap a card, or tap Save, to keep it here.', textAlign: TextAlign.center, style: TextStyle(color: c.ink2)),
+          ],
+        ),
+      ),
     );
   }
 }

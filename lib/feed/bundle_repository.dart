@@ -33,7 +33,8 @@ class BundleRepository {
         final course = await _learn.loadCourse(c, cachedOnly: cachedOnly);
         final topics = [
           for (final u in course.units)
-            if (!retired.contains(u.topicId)) FeedTopic(id: u.topicId, name: u.name, subject: c.name),
+            if (!retired.contains(u.topicId))
+              FeedTopic(id: u.topicId, name: u.name, subject: c.name, section: u.sectionName),
         ];
         if (topics.isNotEmpty) out.add(topics);
       } catch (e) {

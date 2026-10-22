@@ -1,12 +1,50 @@
 import 'package:exam_prep_os/feed/card_content.dart';
 import 'package:exam_prep_os/learn/lesson_engine.dart';
 
-/// Where a topic sits: its subject (History, Geography, …) and name.
+/// Where a topic sits: its subject (History, Geography, …), the section
+/// within it (e.g. "Ancient History"), and its name.
 class FeedTopic {
   final String id;
   final String name;
   final String subject;
-  const FeedTopic({required this.id, required this.name, required this.subject});
+  final String? section;
+  const FeedTopic({required this.id, required this.name, required this.subject, this.section});
+}
+
+/// What the feed shows, picked from "For you ▾".
+sealed class FeedSelection {
+  const FeedSelection();
+  String get label;
+}
+
+/// The mixed, endless feed.
+class ForYou extends FeedSelection {
+  const ForYou();
+  @override
+  String get label => 'For you';
+}
+
+/// The reader's saved cards.
+class SavedCards extends FeedSelection {
+  const SavedCards();
+  @override
+  String get label => 'Saved';
+}
+
+/// One subject's topics.
+class SubjectFeed extends FeedSelection {
+  final String subject;
+  const SubjectFeed(this.subject);
+  @override
+  String get label => subject;
+}
+
+/// One topic from its first bundle, then the rest of its subject.
+class TopicFeed extends FeedSelection {
+  final FeedTopic topic;
+  const TopicFeed(this.topic);
+  @override
+  String get label => topic.name;
 }
 
 /// One card in a bundle. [content] is the new text when it is live and

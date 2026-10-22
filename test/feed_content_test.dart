@@ -121,6 +121,32 @@ void main() {
     });
   });
 
+  group('subjectsFor', () {
+    const h1 = FeedTopic(id: 'h1', name: 'H1', subject: 'History');
+    const h2 = FeedTopic(id: 'h2', name: 'H2', subject: 'History');
+    const h3 = FeedTopic(id: 'h3', name: 'H3', subject: 'History');
+    const g1 = FeedTopic(id: 'g1', name: 'G1', subject: 'Geography');
+    final all = [
+      [h1, h2, h3],
+      [g1],
+    ];
+
+    test('For you uses every subject; Saved none', () {
+      expect(subjectsFor(const ForYou(), all), all);
+      expect(subjectsFor(const SavedCards(), all), isEmpty);
+    });
+
+    test('a subject keeps only that subject', () {
+      expect(subjectsFor(const SubjectFeed('Geography'), all), [
+        [g1],
+      ]);
+    });
+
+    test('a topic comes first, then the rest of its subject in order', () {
+      expect(subjectsFor(const TopicFeed(h2), all).single.map((t) => t.id), ['h2', 'h1', 'h3']);
+    });
+  });
+
   group('RunPlanner', () {
     const h1 = FeedTopic(id: 'h1', name: 'H1', subject: 'History');
     const h2 = FeedTopic(id: 'h2', name: 'H2', subject: 'History');

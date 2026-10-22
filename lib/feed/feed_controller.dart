@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:exam_prep_os/feed/bundle_repository.dart';
 import 'package:exam_prep_os/feed/feed_models.dart';
+import 'package:exam_prep_os/learn/feed_repository.dart';
+import 'package:exam_prep_os/learn/revision_store.dart';
 
 /// Picks the topic for the next run. First version (M6.6): subjects take
 /// turns, and each subject continues its first unfinished topic in
@@ -30,6 +32,19 @@ class RunPlanner {
   }
 }
 
+/// The subjects (each a list of topics in order) a selection draws from: all
+/// of them for For you; one subject; or a picked topic first, then the rest
+/// of its subject.
+List<List<FeedTopic>> subjectsFor(FeedSelection selection, List<List<FeedTopic>> all) => switch (selection) {
+      ForYou() => all,
+      SavedCards() => const [],
+      SubjectFeed(:final subject) => [for (final s in all) if (s.isNotEmpty && s.first.subject == subject) s],
+      TopicFeed(:final topic) => [
+          for (final s in all)
+            if (s.any((t) => t.id == topic.id)) [topic, ...s.where((t) => t.id != topic.id)],
+        ],
+    };
+
 /// The feed's pages. It never ends: when the reader nears the end, the next
 /// run (1 bundle of the next topic) is added. Progress is the set of bundles
 /// done, kept on the device (M6.6a adds the 2-second rule and syncing).
@@ -39,6 +54,15 @@ class FeedController extends ChangeNotifier {
   bool loading = true;
   bool _adding = false;
   RunPlanner? _planner;
+
+  /// Every subject's topics, for the picker.
+  List<List<FeedTopic>> subjects = const [];
+  FeedSelection selection = const ForYou();
+  /// A topic picked on purpose shows all its bundles, read or not.
+  String? _replayTopic;
+  /// Set once everything in the selection has been read: start again from
+  /// the top, showing read bundles too (the record of what's read is kept).
+  bool _again = false;
 
   /// Bundles read to the end.
   final Set<String> _done = {};
@@ -76,9 +100,9 @@ class FeedController extends ChangeNotifier {
       }
       // The saved topic list first (fast, and works offline); the network
       // only when nothing is saved yet.
-      var subjects = await _repo.subjects(cachedOnly: true).catchError((_) => <List<FeedTopic>>[]);
+      subjects = await _repo.subjects(cachedOnly: true).catchError((_) => <List<FeedTopic>>[]);
       if (subjects.isEmpty) subjects = await _repo.subjects();
-      _planner = RunPlanner(subjects);
+      _planner = RunPlanner(subjectsFor(selection, subjects));
       await addRuns(3);
     } catch (e) {
       debugPrint('Feed: could not start ($e)');
@@ -86,6 +110,60 @@ class FeedController extends ChangeNotifier {
       loading = false;
       notifyListeners();
     }
+  }
+
+  /// Shows [next] instead: the feed starts again from its first page.
+  Future<void> select(FeedSelection next) async {
+    // Let a run that is still loading finish first, so it can't land in the
+    // new selection's pages.
+    while (_adding) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    selection = next;
+    pages.clear();
+    _queued.clear();
+    _finished.clear();
+    _again = false;
+    _replayTopic = next is TopicFeed ? next.topic.id : null;
+    loading = true;
+    notifyListeners();
+    try {
+      if (next is SavedCards) {
+        _planner = null;
+        pages.addAll(await _savedPages());
+      } else {
+        _planner = RunPlanner(subjectsFor(next, subjects));
+        await addRuns(3);
+      }
+    } catch (e) {
+      debugPrint('Feed: could not load ${next.label} ($e)');
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Saved cards, newest first, each shown on its own with its topic.
+  Future<List<FeedPage>> _savedPages() async {
+    final all = await RevisionStore.instance.all();
+    final ids = [for (final e in all.entries) if (e.value.saved) e.key].reversed.toList();
+    final subjectOf = {for (final s in subjects) for (final t in s) t.id: t.subject};
+    final cards = await FeedRepository().cardsByIds(ids);
+    return [
+      for (final c in cards)
+        CardPage(
+          Bundle(
+            id: 'saved:${c.card.id}',
+            topic: FeedTopic(id: c.topicId, name: c.topicName, subject: subjectOf[c.topicId] ?? ''),
+            level: 1,
+            position: 1,
+            title: c.topicName,
+            presentation: BundlePresentation.feed,
+            cards: [BundleCard(c.card)],
+          ),
+          0,
+        ),
+    ];
   }
 
   /// Adds [count] runs to the end of the feed.
@@ -103,8 +181,8 @@ class FeedController extends ChangeNotifier {
           if (restarted || _finished.isEmpty) break;
           restarted = true;
           _finished.clear();
-          _done.clear();
           _queued.clear();
+          _again = true;
           continue;
         }
         List<Bundle> bundles;
@@ -115,7 +193,11 @@ class FeedController extends ChangeNotifier {
           _unavailable.add(topic.id);
           continue;
         }
-        final next = [for (final b in bundles) if (!_done.contains(b.id) && !_queued.contains(b.id)) b];
+        final showRead = _again || topic.id == _replayTopic;
+        final next = [
+          for (final b in bundles)
+            if ((showRead || !_done.contains(b.id)) && !_queued.contains(b.id)) b,
+        ];
         if (next.isEmpty) {
           _finished.add(topic.id);
           continue;
@@ -133,7 +215,7 @@ class FeedController extends ChangeNotifier {
   /// Called when a page comes on screen: the last page of a bundle marks the
   /// bundle done; near the end, more runs are added.
   Future<void> onPageShown(int index) async {
-    if (samples != null) return;
+    if (samples != null || selection is SavedCards) return;
     final page = pages[index];
     final bundle = switch (page) {
       CardPage p when p.isLast => p.bundle,
