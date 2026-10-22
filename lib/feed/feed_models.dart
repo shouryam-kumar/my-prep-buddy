@@ -1,0 +1,96 @@
+import 'package:exam_prep_os/feed/card_content.dart';
+import 'package:exam_prep_os/learn/lesson_engine.dart';
+
+/// Where a topic sits: its subject (History, Geography, …) and name.
+class FeedTopic {
+  final String id;
+  final String name;
+  final String subject;
+  const FeedTopic({required this.id, required this.name, required this.subject});
+}
+
+/// One card in a bundle. [content] is the new text when it is live and
+/// parses; otherwise the card shows as `basic` from its old fields.
+class BundleCard {
+  final LessonCard legacy;
+  final CardContent? content;
+  const BundleCard(this.legacy, {this.content});
+
+  String get id => legacy.id;
+  String? get imageUrl => legacy.imageUrl;
+  CardKind get kind => content?.kind ?? CardKind.basic;
+
+  // The basic layout: hook, answer, remember. Old cards use title, subtitle
+  // and tip until their new text is live.
+  String get hook => content?.hook ?? legacy.title;
+  String get answer => content?.answer ?? legacy.subtitle;
+  String get remember => content?.remember ?? legacy.tip;
+}
+
+/// How a bundle is shown: one post per card, or the whole bundle as one
+/// deck or story post.
+enum BundlePresentation { feed, deck, story }
+
+/// 3–5 cards on one idea, always shown together and in order.
+class Bundle {
+  final String id;
+  final FeedTopic topic;
+  final int level;
+  final int position;
+  final String title;
+  final BundlePresentation presentation;
+  final List<BundleCard> cards;
+
+  const Bundle({
+    required this.id,
+    required this.topic,
+    required this.level,
+    required this.position,
+    required this.title,
+    required this.presentation,
+    required this.cards,
+  });
+
+  /// Bundles for a topic that has none from the content work yet: its cards
+  /// in order, cut like the old lessons (about 5 cards each), all Level 1.
+  static List<Bundle> fallback(FeedTopic topic, List<LessonCard> cards) {
+    final parts = LessonEngine.splitIntoLessons(cards);
+    return [
+      for (var i = 0; i < parts.length; i++)
+        Bundle(
+          id: 'fallback:${topic.id}:$i',
+          topic: topic,
+          level: 1,
+          position: i + 1,
+          title: parts.length == 1 ? topic.name : '${topic.name} · part ${i + 1}',
+          presentation: BundlePresentation.feed,
+          cards: [for (final c in parts[i]) BundleCard(c)],
+        ),
+    ];
+  }
+}
+
+/// A page in the feed.
+sealed class FeedPage {
+  const FeedPage();
+}
+
+/// One card of a feed bundle, with its place in the bundle ("2 of 4").
+class CardPage extends FeedPage {
+  final Bundle bundle;
+  final int index;
+  const CardPage(this.bundle, this.index);
+  BundleCard get card => bundle.cards[index];
+  bool get isLast => index == bundle.cards.length - 1;
+}
+
+/// A whole deck or story bundle as one post.
+class BundlePage extends FeedPage {
+  final Bundle bundle;
+  const BundlePage(this.bundle);
+}
+
+/// The pages for a bundle, in order.
+List<FeedPage> pagesFor(Bundle b) => b.presentation == BundlePresentation.feed
+    ? [for (var i = 0; i < b.cards.length; i++) CardPage(b, i)]
+    : [BundlePage(b)];
