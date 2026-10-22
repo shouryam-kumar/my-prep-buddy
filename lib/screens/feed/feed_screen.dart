@@ -1,0 +1,280 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import 'package:exam_prep_os/feed/feed_controller.dart';
+import 'package:exam_prep_os/feed/feed_models.dart';
+import 'package:exam_prep_os/feed/feed_samples.dart';
+import 'package:exam_prep_os/learn/revision_store.dart';
+import 'package:exam_prep_os/screens/feed/feed_cards.dart';
+import 'package:exam_prep_os/screens/feed/feed_widgets.dart';
+import 'package:exam_prep_os/theme/app_theme.dart';
+
+/// The new feed (M6.6): full-screen pages, one post each, never ending.
+/// Related cards come together as bundles ("2 of 4").
+class FeedScreen extends StatefulWidget {
+  /// Show the fixed card samples instead of the real feed.
+  final bool samples;
+  const FeedScreen({super.key, this.samples = false});
+
+  @override
+  State<FeedScreen> createState() => _FeedScreenState();
+}
+
+class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateMixin {
+  late final _feed = FeedController(samples: widget.samples ? sampleBundles() : null);
+  final _pager = PageController();
+  final Set<String> _saved = {};
+  int _current = 0;
+  late final AnimationController _pop =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
+
+  @override
+  void initState() {
+    super.initState();
+    _feed.addListener(_changed);
+    _feed.start().then((_) {
+      if (_feed.pages.isNotEmpty) _feed.onPageShown(0);
+    });
+    RevisionStore.instance.all().then((all) {
+      if (!mounted) return;
+      setState(() => _saved.addAll([for (final e in all.entries) if (e.value.saved) e.key]));
+    });
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _feed.removeListener(_changed);
+    _feed.dispose();
+    _pager.dispose();
+    _pop.dispose();
+    super.dispose();
+  }
+
+  String _cardId(FeedPage p) => switch (p) {
+        CardPage c => c.card.id,
+        BundlePage b => b.bundle.cards.first.id,
+      };
+
+  Future<void> _toggleSave(FeedPage p, {bool onlySave = false}) async {
+    final id = _cardId(p);
+    final was = _saved.contains(id);
+    if (was && onlySave) {
+      _pop.forward(from: 0);
+      return;
+    }
+    setState(() => was ? _saved.remove(id) : _saved.add(id));
+    if (!was) _pop.forward(from: 0);
+    await RevisionStore.instance.toggleSaved(id);
+    _toast(was ? 'Removed from Saved' : 'Saved');
+  }
+
+  void _share(FeedPage p) {
+    final card = switch (p) {
+      CardPage c => c.card,
+      BundlePage b => b.bundle.cards.first,
+    };
+    Clipboard.setData(ClipboardData(text: '${card.hook}\n\n${card.answer}\n\nFrom Medha'));
+    _toast('Copied, ready to paste');
+  }
+
+  void _toast(String msg) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(msg), duration: const Duration(milliseconds: 1400)));
+  }
+
+  void _more(int index) {
+    final c = context.prep;
+    Widget row(String title, String sub, VoidCallback onTap) => ListTile(
+          title: Text(title, style: TextStyle(fontWeight: FontWeight.w700, color: c.ink)),
+          subtitle: Text(sub, style: TextStyle(color: c.ink2)),
+          onTap: () {
+            Navigator.of(context).pop();
+            onTap();
+          },
+        );
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: c.surface,
+      showDragHandle: true,
+      builder: (_) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            row('Too easy', 'Show me harder cards on this topic', () => _toast('Got it. The quick quiz to level up comes soon.')),
+            row('Skip this topic', 'Jump to the next topic in the feed', () {
+              final to = _feed.skipTarget(index);
+              if (to < _feed.pages.length) {
+                _pager.animateToPage(to, duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
+              }
+            }),
+            row('Not interested', 'See less of this topic', () => _toast("Got it. You'll see less of this topic.")),
+            row('Report a mistake', 'Something on this card is wrong', () => _toast("Thanks, we'll check this card.")),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.prep;
+    final top = MediaQuery.paddingOf(context).top;
+    return Scaffold(
+      backgroundColor: c.bg,
+      body: Stack(
+        children: [
+          if (_feed.loading)
+            Center(child: CircularProgressIndicator(color: c.ink))
+          else if (_feed.pages.isEmpty)
+            _Empty(onRetry: () => _feed.start())
+          else
+            PageView.builder(
+              controller: _pager,
+              scrollDirection: Axis.vertical,
+              itemCount: _feed.pages.length,
+              onPageChanged: (i) {
+                setState(() => _current = i);
+                _feed.onPageShown(i);
+              },
+              itemBuilder: (context, i) {
+                final page = _feed.pages[i];
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onDoubleTap: () => _toggleSave(page, onlySave: true),
+                  onLongPress: () => _more(i),
+                  child: Stack(
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(18, top + 60, kRailWidth, 16),
+                        child: switch (page) {
+                          CardPage p => cardPageView(p, active: i == _current),
+                          BundlePage p => bundlePageView(p, active: i == _current),
+                        },
+                      ),
+                      Positioned(
+                        right: 6,
+                        bottom: 20,
+                        child: FeedRail(
+                          saved: _saved.contains(_cardId(page)),
+                          onDiscuss: () => context.push('/forum'),
+                          onShare: () => _share(page),
+                          onSave: () => _toggleSave(page),
+                          onMore: () => _more(i),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          // Top bar: "For you ▾" (the picker comes in M6.7) and light/dark.
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: Container(
+              padding: EdgeInsets.fromLTRB(8, top + 4, 12, 10),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const [0.7, 1],
+                  colors: [c.bg, c.bg.withValues(alpha: 0)],
+                ),
+              ),
+              child: Row(
+                children: [
+                  if (Navigator.of(context).canPop())
+                    IconButton(
+                      icon: Icon(Icons.arrow_back_rounded, color: c.ink),
+                      tooltip: 'Back',
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  TextButton(
+                    onPressed: () => _toast('Picking a subject or topic comes next'),
+                    style: TextButton.styleFrom(foregroundColor: c.ink),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('For you', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: c.ink)),
+                        Icon(Icons.keyboard_arrow_down_rounded, color: c.ink),
+                      ],
+                    ),
+                  ),
+                  const Spacer(),
+                  _ModeButton(),
+                ],
+              ),
+            ),
+          ),
+          // Bookmark pop for double-tap save.
+          IgnorePointer(
+            child: Center(
+              child: AnimatedBuilder(
+                animation: _pop,
+                builder: (_, _) {
+                  final t = _pop.value;
+                  if (t == 0 || t == 1) return const SizedBox.shrink();
+                  final scale = t < 0.3 ? t / 0.3 * 1.15 : 1.15 - (t - 0.3) * 0.2;
+                  return Opacity(
+                    opacity: t < 0.7 ? 1 : (1 - t) / 0.3,
+                    child: Transform.scale(scale: scale, child: Icon(Icons.bookmark_rounded, size: 96, color: c.ink)),
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ModeButton extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final c = context.prep;
+    final theme = Provider.of<ThemeController>(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return IconButton.filledTonal(
+      style: IconButton.styleFrom(backgroundColor: c.surface2, foregroundColor: c.ink),
+      tooltip: dark ? 'Light mode' : 'Dark mode',
+      icon: Icon(dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined, size: 18),
+      onPressed: () => theme.setThemeMode(dark ? ThemeMode.light : ThemeMode.dark),
+    );
+  }
+}
+
+class _Empty extends StatelessWidget {
+  final VoidCallback onRetry;
+  const _Empty({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.prep;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.wifi_off_rounded, size: 40, color: c.ink3),
+            const SizedBox(height: 12),
+            Text("Couldn't load cards", style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: c.ink)),
+            const SizedBox(height: 6),
+            Text('Check your connection and try again.', style: TextStyle(color: c.ink2)),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: onRetry, child: const Text('Try again')),
+          ],
+        ),
+      ),
+    );
+  }
+}

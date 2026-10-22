@@ -19,6 +19,7 @@ import 'package:exam_prep_os/screens/search_screen.dart';
 import 'package:exam_prep_os/screens/learn_screen.dart';
 import 'package:exam_prep_os/screens/lesson_screen.dart';
 import 'package:exam_prep_os/screens/dev/design_preview_screen.dart';
+import 'package:exam_prep_os/screens/feed/feed_screen.dart';
 import 'package:exam_prep_os/screens/notifications_screen.dart';
 
 import 'package:exam_prep_os/screens/profile_setup_screen.dart';
@@ -101,6 +102,16 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/dev/design',
       builder: (context, state) => const DesignPreviewScreen(),
+    ),
+    // The new feed (M6.6). Reached from the hidden design page until the
+    // tabs switch over in M6.10.
+    GoRoute(
+      path: '/feed',
+      builder: (context, state) => const FeedScreen(),
+    ),
+    GoRoute(
+      path: '/feed/samples',
+      builder: (context, state) => const FeedScreen(samples: true),
     ),
     GoRoute(
       path: '/search',

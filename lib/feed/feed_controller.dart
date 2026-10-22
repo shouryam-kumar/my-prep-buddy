@@ -46,28 +46,46 @@ class FeedController extends ChangeNotifier {
   final Set<String> _finished = {};
   /// Bundles already added to [pages] (so a run never repeats one).
   final Set<String> _queued = {};
+  /// Topics that couldn't load this session (offline and never saved).
+  final Set<String> _unavailable = {};
 
-  FeedController({BundleRepository? repo}) : _repo = repo ?? BundleRepository();
+  /// Fixed bundles to show instead of the endless feed (the card samples on
+  /// the hidden design page).
+  final List<Bundle>? samples;
+
+  FeedController({BundleRepository? repo, this.samples}) : _repo = repo ?? BundleRepository();
 
   static const _progressKey = 'feed_progress_v1';
 
   Future<void> start() async {
-    final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getString(_progressKey);
-    if (saved != null) {
-      _done.addAll(List<String>.from(jsonDecode(saved) as List));
+    if (samples != null) {
+      pages
+        ..clear()
+        ..addAll(samples!.expand(pagesFor));
+      loading = false;
+      notifyListeners();
+      return;
     }
-    List<List<FeedTopic>> subjects;
-    try {
-      subjects = await _repo.subjects();
-    } catch (e) {
-      debugPrint('Feed: offline, using saved topics ($e)');
-      subjects = await _repo.subjects(cachedOnly: true).catchError((_) => <List<FeedTopic>>[]);
-    }
-    _planner = RunPlanner(subjects);
-    await addRuns(3);
-    loading = false;
+    loading = true;
     notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(_progressKey);
+      if (saved != null) {
+        _done.addAll(List<String>.from(jsonDecode(saved) as List));
+      }
+      // The saved topic list first (fast, and works offline); the network
+      // only when nothing is saved yet.
+      var subjects = await _repo.subjects(cachedOnly: true).catchError((_) => <List<FeedTopic>>[]);
+      if (subjects.isEmpty) subjects = await _repo.subjects();
+      _planner = RunPlanner(subjects);
+      await addRuns(3);
+    } catch (e) {
+      debugPrint('Feed: could not start ($e)');
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
   }
 
   /// Adds [count] runs to the end of the feed.
@@ -76,17 +94,27 @@ class FeedController extends ChangeNotifier {
     if (planner == null || _adding) return;
     _adding = true;
     try {
+      var restarted = false;
       for (var added = 0; added < count;) {
-        final topic = planner.next(_finished);
+        final topic = planner.next({..._finished, ..._unavailable});
         if (topic == null) {
-          // Everything has been read: start again from the top.
-          if (_finished.isEmpty) break;
+          // Everything has been read: start again from the top (once per call,
+          // so a feed with nothing loadable stops instead of spinning).
+          if (restarted || _finished.isEmpty) break;
+          restarted = true;
           _finished.clear();
           _done.clear();
           _queued.clear();
           continue;
         }
-        final bundles = await _repo.bundles(topic);
+        List<Bundle> bundles;
+        try {
+          bundles = await _repo.bundles(topic);
+        } catch (e) {
+          debugPrint('Feed: ${topic.name} not available ($e)');
+          _unavailable.add(topic.id);
+          continue;
+        }
         final next = [for (final b in bundles) if (!_done.contains(b.id) && !_queued.contains(b.id)) b];
         if (next.isEmpty) {
           _finished.add(topic.id);
@@ -105,6 +133,7 @@ class FeedController extends ChangeNotifier {
   /// Called when a page comes on screen: the last page of a bundle marks the
   /// bundle done; near the end, more runs are added.
   Future<void> onPageShown(int index) async {
+    if (samples != null) return;
     final page = pages[index];
     final bundle = switch (page) {
       CardPage p when p.isLast => p.bundle,

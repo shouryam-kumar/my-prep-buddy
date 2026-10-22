@@ -48,6 +48,10 @@ class _DesignPreviewScreenState extends State<DesignPreviewScreen> {
           ListView(
             padding: const EdgeInsets.fromLTRB(Gap.pad, 8, Gap.pad, 200),
             children: [
+              _label(c, 'NEW FEED (M6)'),
+              FilledButton(onPressed: () => context.push('/feed'), child: const Text('Open the new feed')),
+              const SizedBox(height: 8),
+              OutlinedButton(onPressed: () => context.push('/feed/samples'), child: const Text('Card samples (every kind)')),
               _label(c, 'COLOUR ROLES'),
               Wrap(spacing: 8, runSpacing: 8, children: const [
                 Pill(label: 'Action', tone: PillTone.accent, icon: Icons.touch_app_rounded),
