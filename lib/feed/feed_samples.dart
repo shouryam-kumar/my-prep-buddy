@@ -53,6 +53,36 @@ List<Bundle> sampleBundles() => [
             'text': 'A steel plant needs iron ore, {{coking coal}} and {{limestone}}, plus water and power.',
             'decoys': ['bauxite', 'mica', 'copper'],
           }),
+          _card('s-flow', 'living', {
+            'template': 'flow',
+            'title': 'From ore to steel',
+            'steps': [
+              {'label': 'Iron ore + coke', 'note': 'fed into the blast furnace'},
+              {'label': 'Pig iron', 'note': 'molten iron with carbon'},
+              {'label': 'Steel', 'note': 'carbon cut down, alloys added'},
+            ],
+          }, hook: 'How does iron ore become steel?', answer: 'The blast furnace makes pig iron; cutting its carbon makes steel.'),
+          _card('s-versus', 'living', {
+            'template': 'versus',
+            'title': 'Cyclone vs anticyclone',
+            'left': {'label': 'Cyclone'},
+            'right': {'label': 'Anticyclone'},
+            'rows': [
+              {'k': 'Pressure', 'left': 'Low', 'right': 'High'},
+              {'k': 'Air', 'left': 'Rises', 'right': 'Sinks'},
+              {'k': 'Weather', 'left': 'Clouds, rain', 'right': 'Clear, calm'},
+            ],
+          }, hook: 'Cyclone or anticyclone?', answer: 'Low pressure pulls air in and up, which brings rain.'),
+          _card('s-cycle', 'living', {
+            'template': 'cycle',
+            'title': 'Wage-price spiral',
+            'center': 'Prices keep rising',
+            'steps': [
+              {'label': 'Prices rise'},
+              {'label': 'Workers ask for more'},
+              {'label': 'Costs rise'},
+            ],
+          }, hook: 'Why does inflation keep feeding itself?', answer: "Expect higher prices, ask for higher pay, prices rise again. That's built-in inflation."),
           _card('s-myth', 'poster', {'hero': 'MYTH', 'hero_type': 'myth', 'claim': 'Earth is closest to the Sun in July'},
               answer: 'It is closest in early January. Seasons come from the tilt, not the distance.'),
         ],
