@@ -18,26 +18,6 @@ import 'package:exam_prep_os/theme/app_theme.dart';
 
 Color _subjectColor(BuildContext context, Bundle b) => courseColor(context.prep, b.topic.subject);
 
-/// A page that fills the height, scrolling only when the text is too long
-/// (large font sizes).
-class _FillScroll extends StatelessWidget {
-  final List<Widget> children;
-  const _FillScroll({required this.children});
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, box) => SingleChildScrollView(
-          physics: const ClampingScrollPhysics(),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: box.maxHeight),
-            child: IntrinsicHeight(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
-            ),
-          ),
-        ),
-      );
-}
-
 // ---------------------------------------------------------------- Poster
 
 /// One fact set huge: a number, a date, a word, or a myth struck out.
@@ -52,7 +32,7 @@ class PosterView extends StatelessWidget {
     final card = page.card;
     final accent = _subjectColor(context, page.bundle);
     final line = data.line.isNotEmpty ? data.line : card.answer;
-    return _FillScroll(children: [
+    return FitPage(children: [
       FeedKicker(bundle: page.bundle, index: page.index),
       const Spacer(),
       if (data.isMyth) ...[
@@ -116,7 +96,7 @@ class _RevealViewState extends State<RevealView> {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: done ? null : () => setState(() => _shown++),
-      child: _FillScroll(children: [
+      child: FitPage(children: [
         FeedKicker(bundle: widget.page.bundle, index: widget.page.index),
         const SizedBox(height: 12),
         Text(card.hook,
@@ -249,23 +229,34 @@ class _ChatViewState extends State<ChatView> {
           ),
         ]),
         Divider(color: c.line, height: 20),
+        // Newest messages at the bottom; older ones slide off the top, as in
+        // a messaging app. No scrolling inside, so swipes always reach the feed.
         Expanded(
-          child: ListView(
-            reverse: true,
-            padding: EdgeInsets.zero,
-            children: [
-              if (_shown >= widget.data.messages.length)
-                Align(
+          child: ClipRect(
+            child: OverflowBox(
+              alignment: Alignment.bottomCenter,
+              maxHeight: double.infinity,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final m in msgs) _bubble(context, m, card),
+                ],
+              ),
+            ),
+          ),
+        ),
+        SizedBox(
+          height: 44,
+          child: _shown >= widget.data.messages.length
+              ? Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
                     onPressed: _play,
                     icon: Icon(Icons.replay_rounded, size: 18, color: c.ink2),
                     label: Text('Replay', style: TextStyle(color: c.ink2)),
                   ),
-                ),
-              for (final m in msgs.reversed) _bubble(context, m, card),
-            ],
-          ),
+                )
+              : null,
         ),
       ],
     );
@@ -370,12 +361,12 @@ class _ClozeViewState extends State<ClozeView> with SingleTickerProviderStateMix
                 decoration: BoxDecoration(
                   border: Border(bottom: BorderSide(color: filled ? c.good : (k == _filled ? c.ink : c.lineStrong), width: 3)),
                 ),
-                child: Text(filled ? p.text : ' ', style: TextStyle(color: c.good)),
+                child: Text(filled ? p.text : ' ', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: c.good)),
               ),
             );
           }(),
     ];
-    return _FillScroll(children: [
+    return FitPage(children: [
       FeedKicker(bundle: widget.page.bundle, index: widget.page.index),
       const Spacer(),
       Text.rich(
@@ -405,7 +396,7 @@ class _ClozeViewState extends State<ClozeView> with SingleTickerProviderStateMix
                     backgroundColor: c.surface,
                     side: BorderSide(color: _wrong == i ? c.bad : c.line, width: 1.5),
                     shape: const StadiumBorder(),
-                    textStyle: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+                    textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 15.5, fontWeight: FontWeight.w700),
                   ),
                   child: Text(_chips[i]),
                 ),

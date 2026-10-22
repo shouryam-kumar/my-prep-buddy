@@ -9,7 +9,8 @@ import 'package:exam_prep_os/theme/app_theme.dart';
 /// The page for one card, drawn by its kind. A kind the app can't draw yet
 /// (Living diagrams until M6.4a), and a deck or story card shown on its own,
 /// shows as basic.
-Widget cardPageView(CardPage page, {required bool active}) => switch (page.card.content?.data) {
+Widget cardPageView(CardPage page, {required bool active}) =>
+    switch (page.card.content?.data) {
       PosterData d => PosterView(page: page, data: d),
       RevealData d => RevealView(page: page, data: d),
       ChatData d => ChatView(page: page, data: d, active: active),
@@ -26,41 +27,45 @@ class BasicCardView extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.prep;
     final card = page.card;
-    return LayoutBuilder(
-      builder: (context, box) => SingleChildScrollView(
-        physics: const ClampingScrollPhysics(),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: box.maxHeight),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              FeedKicker(bundle: page.bundle, index: page.index),
-              const SizedBox(height: 10),
-              Text(
-                card.hook,
-                style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800, height: 1.15, letterSpacing: -0.4, color: c.ink),
-              ),
-              if (card.imageUrl != null && card.imageUrl!.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                DiagramFrame(card.imageUrl!),
-              ],
-              const SizedBox(height: 14),
-              if (card.answer.isNotEmpty)
-                Text(card.answer, style: TextStyle(fontSize: 16.5, height: 1.45, color: c.ink)),
-              const SizedBox(height: 14),
-              RememberLine(card.remember),
-            ],
+    return FitPage(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        FeedKicker(bundle: page.bundle, index: page.index),
+        const SizedBox(height: 10),
+        Text(
+          card.hook,
+          style: TextStyle(
+            fontSize: 25,
+            fontWeight: FontWeight.w800,
+            height: 1.15,
+            letterSpacing: -0.4,
+            color: c.ink,
           ),
         ),
-      ),
+        if (card.imageUrl != null && card.imageUrl!.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          DiagramFrame(card.imageUrl!),
+        ],
+        const SizedBox(height: 14),
+        if (card.answer.isNotEmpty)
+          Text(
+            card.answer,
+            style: TextStyle(fontSize: 16.5, height: 1.45, color: c.ink),
+          ),
+        const SizedBox(height: 14),
+        RememberLine(card.remember),
+      ],
     );
   }
 }
 
 /// A deck or story bundle, shown as one post.
-Widget bundlePageView(BundlePage page, {required bool active}) => switch (page.bundle.presentation) {
+Widget bundlePageView(BundlePage page, {required bool active}) =>
+    switch (page.bundle.presentation) {
       BundlePresentation.deck => DeckView(bundle: page.bundle),
-      BundlePresentation.story => StoryView(bundle: page.bundle, active: active),
+      BundlePresentation.story => StoryView(
+        bundle: page.bundle,
+        active: active,
+      ),
       BundlePresentation.feed => BasicCardView(page: CardPage(page.bundle, 0)),
     };

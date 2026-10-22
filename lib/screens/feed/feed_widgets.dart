@@ -9,6 +9,36 @@ import 'package:exam_prep_os/theme/app_theme.dart';
 /// Space the feed keeps clear on the right for the action rail.
 const double kRailWidth = 68;
 
+/// A card page that fills the height (so Spacers spread the content) and
+/// never scrolls inside: when the text is too tall (large font sizes) the
+/// whole page scales down to fit, so every vertical swipe reaches the feed.
+class FitPage extends StatelessWidget {
+  final List<Widget> children;
+  final MainAxisAlignment mainAxisAlignment;
+  const FitPage({super.key, required this.children, this.mainAxisAlignment = MainAxisAlignment.start});
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, box) => FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: box.maxWidth,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: box.maxHeight),
+              child: IntrinsicHeight(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: mainAxisAlignment,
+                  children: children,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
 /// "● HISTORY · INDUS VALLEY            2 OF 4"
 class FeedKicker extends StatelessWidget {
   final Bundle bundle;

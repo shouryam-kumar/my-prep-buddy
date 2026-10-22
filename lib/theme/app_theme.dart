@@ -206,7 +206,7 @@ ThemeData buildPrepTheme({required Brightness brightness}) {
         backgroundColor: accent, foregroundColor: c.onAccent,
         minimumSize: const Size(0, 52), padding: const EdgeInsets.symmetric(horizontal: 22),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
-        textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+        textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800, fontSize: 16),
       ),
     ),
     // Ghost button = outlined on surface.
@@ -216,7 +216,7 @@ ThemeData buildPrepTheme({required Brightness brightness}) {
         minimumSize: const Size(0, 52), padding: const EdgeInsets.symmetric(horizontal: 22),
         side: BorderSide(color: c.lineStrong, width: 1.5),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
-        textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+        textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800, fontSize: 16),
       ),
     ),
     dividerColor: c.line,
