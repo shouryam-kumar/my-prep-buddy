@@ -84,7 +84,7 @@ flutter:
     - assets/images/custom_splash.png
     - .env.public
     - assets/audio/
-    - assets/google_fonts/ # Figtree, bundled so a first launch offline uses it
+    - assets/google_fonts/ # Lexend, bundled so a first launch offline uses it
 
 
   # An image asset can refer to one or more resolution-specific "variants", see

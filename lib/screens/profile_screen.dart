@@ -199,7 +199,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               backgroundColor: c.accent,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
-            child: const Text('Save Name', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: Text('Save Name', style: TextStyle(color: c.onAccent, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -427,8 +427,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               alignment: Alignment.center,
               child: Text(
                 name.isNotEmpty ? name[0].toUpperCase() : 'P',
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: context.prep.onAccent,
                   fontSize: 38,
                   fontWeight: FontWeight.bold,
                 ),
@@ -440,7 +440,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                 decoration: BoxDecoration(
-                  color: Color.lerp(context.prep.accent, Colors.black, 0.3),
+                  color: context.prep.ink2,
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
                     color: Theme.of(context).scaffoldBackgroundColor,
@@ -449,8 +449,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 child: Text(
                   'Level $level',
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: context.prep.bg,
                     fontWeight: FontWeight.w800,
                     fontSize: 10.5,
                   ),

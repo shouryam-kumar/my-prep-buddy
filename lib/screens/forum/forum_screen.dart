@@ -122,7 +122,7 @@ class _ForumScreenState extends State<ForumScreen> with SingleTickerProviderStat
           ? FloatingActionButton(
               onPressed: () => context.push('/forum/create').then((_) => _loadPosts()),
               backgroundColor: c.accent,
-              foregroundColor: Colors.white,
+              foregroundColor: c.onAccent,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               child: const Icon(Icons.add),
             )

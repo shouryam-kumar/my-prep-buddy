@@ -490,7 +490,7 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
                       if (status == QuestionStatus.answered) {
                         itemBg = c.accent;
                         borderCol = c.accent;
-                        textCol = Colors.white;
+                        textCol = c.onAccent;
                       } else if (status == QuestionStatus.markedForReview) {
                         itemBg = c.accentWeak;
                         borderCol = c.accent;
@@ -620,7 +620,7 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
                                   child: Text(
                                     String.fromCharCode(65 + index),
                                     style: TextStyle(
-                                      color: isSelected ? Colors.white : c.ink2,
+                                      color: isSelected ? c.onAccent : c.ink2,
                                       fontWeight: FontWeight.w800,
                                       fontSize: 11,
                                     ),

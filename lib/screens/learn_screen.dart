@@ -296,7 +296,7 @@ class _CourseHeader extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [color, Color.lerp(color, c.accent, 0.45)!],
+          colors: [color, Color.lerp(color, Colors.black, 0.3)!],
         ),
       ),
       child: Column(
@@ -456,7 +456,7 @@ class _LessonNodeState extends State<_LessonNode> with SingleTickerProviderState
         child: child,
       ),
       child: done
-          ? const Icon(Icons.check_rounded, color: Colors.white, size: 20)
+          ? Icon(Icons.check_rounded, color: c.on(c.good), size: 20)
           : Text('${widget.index + 1}',
               style: TextStyle(color: widget.isNext ? c.onAccent : c.ink3, fontWeight: FontWeight.w800)),
     );

@@ -897,7 +897,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           minimumSize: const Size(double.infinity, 50),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         ),
-                        child: _isLoading ? const CircularProgressIndicator(color: Colors.white) : const Text('Send Verification OTP'),
+                        child: _isLoading ? CircularProgressIndicator(color: c.onAccent) : const Text('Send Verification OTP'),
                       ),
                     ] else ...[
                       Row(
@@ -934,7 +934,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           minimumSize: const Size(double.infinity, 50),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         ),
-                        child: _isLoading ? const CircularProgressIndicator(color: Colors.white) : const Text('Verify and continue'),
+                        child: _isLoading ? CircularProgressIndicator(color: c.onAccent) : const Text('Verify and continue'),
                       ),
                     ]
                   ] else ...[
@@ -953,7 +953,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                       child: _isLoading
-                          ? const CircularProgressIndicator(color: Colors.white)
+                          ? CircularProgressIndicator(color: c.onAccent)
                           : Text(_isSignUp ? 'Sign Up' : 'Log in'),
                     ),
                   ],
@@ -1077,7 +1077,7 @@ class _AuthScreenState extends State<AuthScreen> {
             label,
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: isActive ? Colors.white : c.ink2,
+              color: isActive ? c.onAccent : c.ink2,
               fontWeight: FontWeight.bold,
               fontSize: 14,
             ),
@@ -1103,7 +1103,7 @@ class _AuthScreenState extends State<AuthScreen> {
             label,
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: isActive ? Colors.white : c.ink2,
+              color: isActive ? c.ink : c.ink2,
               fontWeight: FontWeight.bold,
               fontSize: 13,
             ),
@@ -1240,10 +1240,10 @@ class _AuthScreenState extends State<AuthScreen> {
             elevation: 0,
           ),
           child: _isLoading
-              ? const CircularProgressIndicator(color: Colors.white)
+              ? CircularProgressIndicator(color: c.onAccent)
               : Text(
                   label,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: c.onAccent),
                 ),
         ),
       ),

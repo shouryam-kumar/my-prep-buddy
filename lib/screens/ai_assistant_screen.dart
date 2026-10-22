@@ -285,7 +285,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
               child: Text(
                 msg.text,
                 style: TextStyle(
-                  color: msg.isUser ? Colors.white : c.ink,
+                  color: msg.isUser ? c.onAccent : c.ink,
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
                   height: 1.4,

@@ -142,7 +142,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                         label: Text(
                           tag,
                           style: TextStyle(
-                            color: isSelected ? Colors.white : c.ink2,
+                            color: isSelected ? c.onAccent : c.ink2,
                             fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
                             fontSize: 12,
                           ),
@@ -153,7 +153,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                         },
                         backgroundColor: c.bg,
                         selectedColor: c.accent,
-                        checkmarkColor: Colors.white,
+                        checkmarkColor: c.onAccent,
                         side: BorderSide(
                           color: isSelected ? c.accent : c.line,
                         ),

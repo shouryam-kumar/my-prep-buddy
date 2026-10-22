@@ -379,7 +379,7 @@ class _AITutorBottomSheetState extends State<AITutorBottomSheet> {
         child: Text(
           msg.text,
           style: TextStyle(
-            color: msg.isUser ? Colors.white : c.ink,
+            color: msg.isUser ? c.onAccent : c.ink,
             fontSize: 13.5,
             height: 1.4,
             fontWeight: msg.isUser ? FontWeight.bold : FontWeight.w500,
@@ -598,7 +598,7 @@ class _AITutorBottomSheetState extends State<AITutorBottomSheet> {
             child: Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(color: c.accent, shape: BoxShape.circle),
-              child: const Icon(Icons.arrow_upward, color: Colors.white, size: 18),
+              child: Icon(Icons.arrow_upward, color: c.onAccent, size: 18),
             ),
           ),
         ],

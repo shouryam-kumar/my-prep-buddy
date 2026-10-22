@@ -424,7 +424,7 @@ class InteractiveChoiceCard extends StatelessWidget {
                         : (isSelected ? c.accent : Colors.transparent)),
               ),
               child: isCorrect == true || isSelected
-                  ? const Icon(Icons.check, size: 12, color: Colors.white)
+                  ? Icon(Icons.check, size: 12, color: c.on(isCorrect == true ? c.good : c.accent))
                   : null,
             ),
           ],
@@ -530,7 +530,7 @@ class FeedbackTray extends StatelessWidget {
                     onPressed: onContinue,
                     style: FilledButton.styleFrom(
                       backgroundColor: color,
-                      foregroundColor: Colors.white,
+                      foregroundColor: context.prep.on(color),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
                     ),
                     child: const Text('CONTINUE'),

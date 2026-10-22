@@ -330,7 +330,7 @@ class _FocusActiveScreenState extends State<FocusActiveScreen> with SingleTicker
                         ),
                         child: Icon(
                           focusService.isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
-                          color: Colors.white,
+                          color: context.prep.onAccent,
                           size: 36,
                         ),
                       ),

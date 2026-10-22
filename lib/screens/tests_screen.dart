@@ -180,7 +180,7 @@ class _TestsScreenState extends State<TestsScreen> {
                           label: Text(
                             subj,
                             style: TextStyle(
-                              color: isSelected ? Colors.white : c.ink2,
+                              color: isSelected ? c.onAccent : c.ink2,
                               fontWeight: FontWeight.w800,
                               fontSize: 12,
                             ),
@@ -223,7 +223,7 @@ class _TestsScreenState extends State<TestsScreen> {
                       data: SliderThemeData(
                         activeTrackColor: c.accent,
                         inactiveTrackColor: c.line,
-                        thumbColor: Colors.white,
+                        thumbColor: c.accent,
                         trackHeight: 4,
                       ),
                       child: Slider(
@@ -253,7 +253,7 @@ class _TestsScreenState extends State<TestsScreen> {
                       data: SliderThemeData(
                         activeTrackColor: c.accent,
                         inactiveTrackColor: c.line,
-                        thumbColor: Colors.white,
+                        thumbColor: c.accent,
                         trackHeight: 4,
                       ),
                       child: Slider(

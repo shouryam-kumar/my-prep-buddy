@@ -111,7 +111,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ElevatedButton(
                 onPressed: () => Navigator.pop(ctx, selectedHours),
                 style: ElevatedButton.styleFrom(backgroundColor: c.accent),
-                child: const Text('Save', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                child: Text('Save', style: TextStyle(color: c.onAccent, fontWeight: FontWeight.bold)),
               ),
             ],
           );
@@ -364,7 +364,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
             style: ElevatedButton.styleFrom(backgroundColor: c.accent),
-            child: const Text('Sign Out', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: Text('Sign Out', style: TextStyle(color: c.onAccent, fontWeight: FontWeight.bold)),
           ),
         ],
       ),

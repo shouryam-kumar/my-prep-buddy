@@ -241,7 +241,7 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
                                 )
                               ],
                             ),
-                            child: const Icon(Icons.school_rounded, color: Colors.white, size: 21),
+                            child: Icon(Icons.school_rounded, color: c.onAccent, size: 21),
                           ),
                           const SizedBox(width: 11),
                           Text(
@@ -290,7 +290,7 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
                                     color: c.accent,
                                     borderRadius: BorderRadius.circular(10),
                                   ),
-                                  child: const Icon(Icons.local_fire_department_rounded, color: Colors.white, size: 18),
+                                  child: Icon(Icons.local_fire_department_rounded, color: c.onAccent, size: 18),
                                 ),
                                 const SizedBox(width: 11),
                                 Expanded(
@@ -332,7 +332,7 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
                                   gradient: LinearGradient(
-                                    colors: [c.accent, Colors.pinkAccent],
+                                    colors: [c.accent, c.accent],
                                     begin: Alignment.topLeft,
                                     end: Alignment.bottomRight,
                                   ),
@@ -340,8 +340,8 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
                                 child: Center(
                                   child: Text(
                                     (_profile?.fullName ?? 'Aarav').substring(0, 1).toUpperCase(),
-                                    style: const TextStyle(
-                                      color: Colors.white,
+                                    style: TextStyle(
+                                      color: c.onAccent,
                                       fontWeight: FontWeight.bold,
                                       fontSize: 15,
                                     ),
@@ -661,10 +661,10 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
                     color: accent,
                     borderRadius: BorderRadius.circular(999),
                   ),
-                  child: const Text(
+                  child: Text(
                     '3',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: context.prep.on(accent),
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
                     ),

@@ -833,7 +833,7 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
               ),
               child: Icon(
                 _isPlayingAudio ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                color: Colors.white,
+                color: c.onAccent,
                 size: 20,
               ),
             ),
@@ -1125,7 +1125,7 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
                                 child: Text(
                                   String.fromCharCode(65 + index),
                                   style: TextStyle(
-                                    color: isSelected || (isCorrectOption && _isAnswerRevealed) ? Colors.white : borderColor,
+                                    color: isSelected || (isCorrectOption && _isAnswerRevealed) ? c.on(borderColor) : borderColor,
                                     fontSize: 11,
                                     fontWeight: FontWeight.w800,
                                   ),

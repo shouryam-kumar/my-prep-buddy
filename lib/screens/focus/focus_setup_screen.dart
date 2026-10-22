@@ -224,7 +224,7 @@ class _FocusSetupScreenState extends State<FocusSetupScreen> {
                 child: ChoiceChip(
                   label: Text('$duration'),
                   labelStyle: TextStyle(
-                    color: _selectedDuration == duration ? Colors.white : context.prep.ink,
+                    color: _selectedDuration == duration ? context.prep.onAccent : context.prep.ink,
                     fontWeight: _selectedDuration == duration ? FontWeight.w600 : FontWeight.normal,
                   ),
                   selected: _selectedDuration == duration,
@@ -559,7 +559,7 @@ class _FocusSetupScreenState extends State<FocusSetupScreen> {
       onPressed: _startFocusSession,
       style: FilledButton.styleFrom(
         backgroundColor: context.prep.accent,
-        foregroundColor: Colors.white,
+        foregroundColor: context.prep.onAccent,
         padding: EdgeInsets.symmetric(vertical: 20),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(R.btn),
