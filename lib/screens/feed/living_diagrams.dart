@@ -370,7 +370,8 @@ class _VersusDiagramState extends State<VersusDiagram> with SingleTickerProvider
 
 // ---------------------------------------------------------------- Cycle
 
-/// 3–5 steps round a ring, with the ring flowing from one to the next.
+/// 3–5 steps round a ring (an upright oval, to use the tall card), with the
+/// ring flowing from one step to the next.
 class CycleDiagram extends StatefulWidget {
   final List<String> steps;
   final String center;
@@ -406,20 +407,26 @@ class _CycleDiagramState extends State<CycleDiagram> with SingleTickerProviderSt
     return LayoutBuilder(builder: (context, box) {
       final n = widget.steps.length;
       // Narrower boxes when there are more steps, so neighbours don't touch.
-      final nodeW = n >= 5 ? 104.0 : 128.0;
+      // Never wider than half the card less a gap, so side-by-side boxes don't touch.
+      final nodeW = min(n >= 5 ? 104.0 : 128.0, box.maxWidth / 2 - 12);
       const nodeH = 48.0;
       final center = Offset(box.maxWidth / 2, box.maxHeight / 2);
-      final radius = max(40.0, min(box.maxWidth / 2 - nodeW / 2 + 12, box.maxHeight / 2 - nodeH / 2 - 4));
+      // Widest |cos| among the steps decides how wide the oval can be so the
+      // side boxes stay inside the card; the height is limited by the card.
+      final widest = [for (var i = 0; i < n; i++) cos(-pi / 2 + 2 * pi * i / n).abs()].reduce(max);
+      final ry = max(40.0, box.maxHeight / 2 - nodeH / 2 - 4);
+      final rx = max(40.0, min(ry, (box.maxWidth / 2 - nodeW / 2) / max(widest, 0.01)));
+      final radii = Offset(rx, ry);
       Offset at(int i) {
         final a = -pi / 2 + 2 * pi * i / n;
-        return center + Offset(cos(a) * radius, sin(a) * radius);
+        return center + Offset(cos(a) * rx, sin(a) * ry);
       }
 
       return Stack(
         children: [
           Positioned.fill(
             child: CustomPaint(
-              painter: _Ring(center: center, radius: radius, count: n, color: widget.accent, t: loop, moving: widget.animate),
+              painter: _Ring(center: center, radii: radii, count: n, color: widget.accent, t: loop, moving: widget.animate),
             ),
           ),
           if (widget.center.isNotEmpty)
@@ -462,12 +469,13 @@ class _CycleDiagramState extends State<CycleDiagram> with SingleTickerProviderSt
 
 class _Ring extends CustomPainter {
   final Offset center;
-  final double radius;
+  /// The oval's half-width and half-height.
+  final Offset radii;
   final int count;
   final Color color;
   final Animation<double> t;
   final bool moving;
-  _Ring({required this.center, required this.radius, required this.count, required this.color, required this.t, required this.moving})
+  _Ring({required this.center, required this.radii, required this.count, required this.color, required this.t, required this.moving})
       : super(repaint: t);
 
   @override
@@ -477,7 +485,7 @@ class _Ring extends CustomPainter {
       ..strokeWidth = 4
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
-    final rect = Rect.fromCircle(center: center, radius: radius);
+    final rect = Rect.fromCenter(center: center, width: radii.dx * 2, height: radii.dy * 2);
     // Dashed ring turning clockwise.
     const dashes = 36;
     final spin = moving ? t.value * 2 * pi : 0.0;
@@ -489,9 +497,11 @@ class _Ring extends CustomPainter {
     final head = Paint()..color = color;
     for (var i = 0; i < count; i++) {
       final a = -pi / 2 + 2 * pi * (i + 0.5) / count;
-      final p = center + Offset(cos(a) * radius, sin(a) * radius);
-      final dir = Offset(-sin(a), cos(a));
-      final side = Offset(cos(a), sin(a));
+      final p = center + Offset(cos(a) * radii.dx, sin(a) * radii.dy);
+      // Along the oval (clockwise) and across it.
+      final tangent = Offset(-sin(a) * radii.dx, cos(a) * radii.dy);
+      final dir = tangent / tangent.distance;
+      final side = Offset(-dir.dy, dir.dx);
       final path = Path()
         ..moveTo(p.dx + dir.dx * 9, p.dy + dir.dy * 9)
         ..lineTo(p.dx - dir.dx * 6 + side.dx * 7, p.dy - dir.dy * 6 + side.dy * 7)
@@ -502,7 +512,7 @@ class _Ring extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Ring old) => old.radius != radius || old.center != center || old.color != color || old.moving != moving;
+  bool shouldRepaint(_Ring old) => old.radii != radii || old.center != center || old.color != color || old.moving != moving;
 }
 
 // ---------------------------------------------------------------- Map
@@ -615,8 +625,10 @@ class _IndiaMap extends CustomPainter {
       canvas.drawCircle(at(p.dx, p.dy), 1.6, isle);
     }
 
-    // Pins drop in one after another.
+    // Pins drop in one after another. Labels go right of the pin, else left,
+    // nudged up or down until they don't cover an earlier label or pin.
     final n = pins.length;
+    final taken = <Rect>[for (final (_, lat, lon) in pins) Rect.fromCircle(center: at(lon, lat), radius: 7)];
     for (var i = 0; i < n; i++) {
       final v = ((t.value - i / (n + 1)) * (n + 1)).clamp(0.0, 1.0);
       if (v == 0) continue;
@@ -636,10 +648,15 @@ class _IndiaMap extends CustomPainter {
         maxLines: 1,
         ellipsis: '…',
       )..layout(maxWidth: size.width * 0.5);
-      // Label to the right, or to the left near the right edge.
-      final right = p.dx + 12 + tp.width + 8 < size.width;
-      final box = Rect.fromLTWH(right ? p.dx + 11 : p.dx - 11 - tp.width - 10, p.dy - tp.height / 2 - 3, tp.width + 10,
-          tp.height + 6);
+      final box = _placeLabel(p, Size(tp.width + 10, tp.height + 6), size, taken);
+      taken.add(box);
+      if ((box.center.dy - p.dy).abs() > 4) {
+        // Nudged off its pin: a thin leader line shows which pin it names.
+        final end = Offset(box.center.dx < p.dx ? box.right : box.left, box.center.dy);
+        canvas.drawLine(p, end, Paint()
+          ..color = ink.withValues(alpha: 0.5 * v)
+          ..strokeWidth = 1.2);
+      }
       final o = Paint()..color = labelBg.withValues(alpha: 0.85 * v);
       canvas.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(6)), o);
       canvas.save();
@@ -647,6 +664,20 @@ class _IndiaMap extends CustomPainter {
       tp.paint(canvas, Offset.zero);
       canvas.restore();
     }
+  }
+
+  static Rect _placeLabel(Offset pin, Size label, Size area, List<Rect> taken) {
+    Rect at(bool right, double dy) =>
+        Rect.fromLTWH(right ? pin.dx + 11 : pin.dx - 11 - label.width, pin.dy - label.height / 2 + dy, label.width, label.height);
+    bool fits(Rect r) =>
+        r.left >= 0 && r.right <= area.width && r.top >= 0 && r.bottom <= area.height && !taken.any((t) => t.overlaps(r));
+    for (final dy in [0.0, label.height + 2, -(label.height + 2), 2 * (label.height + 2), -2 * (label.height + 2)]) {
+      for (final right in [true, false]) {
+        final r = at(right, dy);
+        if (fits(r)) return r;
+      }
+    }
+    return at(pin.dx + 11 + label.width <= area.width, 0);
   }
 
   @override
