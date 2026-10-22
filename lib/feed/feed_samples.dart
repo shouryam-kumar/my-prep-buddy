@@ -83,6 +83,17 @@ List<Bundle> sampleBundles() => [
               {'label': 'Costs rise'},
             ],
           }, hook: 'Why does inflation keep feeding itself?', answer: "Expect higher prices, ask for higher pay, prices rise again. That's built-in inflation."),
+          _card('s-map', 'living', {
+            'template': 'map',
+            'title': 'Big steel plants',
+            'pins': [
+              {'label': 'Jamshedpur', 'lat': 22.8, 'lon': 86.2},
+              {'label': 'Bhilai', 'lat': 21.2, 'lon': 81.4},
+              {'label': 'Rourkela', 'lat': 22.2, 'lon': 84.9},
+              {'label': 'Bokaro', 'lat': 23.7, 'lon': 86.1},
+              {'label': 'Vizag', 'lat': 17.7, 'lon': 83.2},
+            ],
+          }, hook: 'Where are the big steel plants?', answer: 'Mostly in the east, near the iron ore and coal of Jharkhand and Odisha.'),
           _card('s-myth', 'poster', {'hero': 'MYTH', 'hero_type': 'myth', 'claim': 'Earth is closest to the Sun in July'},
               answer: 'It is closest in early January. Seasons come from the tilt, not the distance.'),
         ],

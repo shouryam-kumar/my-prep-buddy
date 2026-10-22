@@ -23,19 +23,41 @@ class BundleRepository {
         _client = client ?? Supabase.instance.client;
 
   /// Each subject's topics in curriculum order (subjects in their order too).
+  /// Retired topics (`is_active = false`) are left out.
   Future<List<List<FeedTopic>>> subjects({bool cachedOnly = false}) async {
     final courses = await _learn.courses(cachedOnly: cachedOnly);
+    final retired = await _retiredTopics(cachedOnly: cachedOnly);
     final out = <List<FeedTopic>>[];
     for (final c in courses) {
       try {
         final course = await _learn.loadCourse(c, cachedOnly: cachedOnly);
-        final topics = [for (final u in course.units) FeedTopic(id: u.topicId, name: u.name, subject: c.name)];
+        final topics = [
+          for (final u in course.units)
+            if (!retired.contains(u.topicId)) FeedTopic(id: u.topicId, name: u.name, subject: c.name),
+        ];
         if (topics.isNotEmpty) out.add(topics);
       } catch (e) {
         debugPrint('Feed: subject ${c.name} not available ($e)');
       }
     }
     return out;
+  }
+
+  /// Ids of retired topics, kept on the device for offline starts.
+  Future<Set<String>> _retiredTopics({bool cachedOnly = false}) async {
+    final prefs = await SharedPreferences.getInstance();
+    const key = 'feed_retired_topics';
+    if (!cachedOnly) {
+      try {
+        final rows = await _client.from('topics').select('id').eq('is_active', false).timeout(const Duration(seconds: 8));
+        final ids = [for (final r in rows as List) r['id'] as String];
+        await prefs.setStringList(key, ids);
+        return ids.toSet();
+      } catch (e) {
+        debugPrint('Feed: retired topics not refreshed ($e)');
+      }
+    }
+    return (prefs.getStringList(key) ?? const []).toSet();
   }
 
   /// A topic's bundles in teaching order (level, then position). Uses the

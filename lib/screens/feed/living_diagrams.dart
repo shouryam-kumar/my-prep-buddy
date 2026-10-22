@@ -6,6 +6,7 @@ import 'package:exam_prep_os/feed/card_content.dart';
 import 'package:exam_prep_os/feed/feed_models.dart';
 import 'package:exam_prep_os/learn/course_style.dart';
 import 'package:exam_prep_os/screens/feed/feed_widgets.dart';
+import 'package:exam_prep_os/screens/feed/india_outline.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 
 // Living diagrams (M6.4a): small diagrams the app draws from a card's data,
@@ -35,6 +36,17 @@ Widget? livingDiagram(LivingData data, {required Color accent, required bool ani
       final steps = [for (final m in list(d['steps'])) if (s(m['label']).isNotEmpty) s(m['label'])];
       if (steps.length < 3 || steps.length > 5) return null;
       return CycleDiagram(steps: steps, center: s(d['center']), accent: accent, animate: animate);
+    case 'map':
+      double? n(Object? v) => v is num ? v.toDouble() : null;
+      final pins = [
+        for (final m in list(d['pins']))
+          if (s(m['label']).isNotEmpty && n(m['lat']) != null && n(m['lon']) != null)
+            (s(m['label']), n(m['lat'])!, n(m['lon'])!),
+      ];
+      // India's area only (the template draws India); anything else is bad data.
+      final inIndia = pins.every((p) => p.$2 >= 6 && p.$2 <= 37.5 && p.$3 >= 68 && p.$3 <= 97.5);
+      if (pins.isEmpty || pins.length > 6 || !inIndia) return null;
+      return MapPinDiagram(pins: pins, accent: accent, animate: animate);
   }
   return null;
 }
@@ -491,4 +503,152 @@ class _Ring extends CustomPainter {
 
   @override
   bool shouldRepaint(_Ring old) => old.radius != radius || old.center != center || old.color != color || old.moving != moving;
+}
+
+// ---------------------------------------------------------------- Map
+
+/// India's outline with 1–6 labelled pins that drop in one after another.
+class MapPinDiagram extends StatefulWidget {
+  /// (label, latitude, longitude)
+  final List<(String, double, double)> pins;
+  final Color accent;
+  final bool animate;
+  const MapPinDiagram({super.key, required this.pins, required this.accent, required this.animate});
+
+  @override
+  State<MapPinDiagram> createState() => _MapPinDiagramState();
+}
+
+class _MapPinDiagramState extends State<MapPinDiagram> with SingleTickerProviderStateMixin {
+  late final AnimationController _in =
+      AnimationController(vsync: this, duration: Duration(milliseconds: 500 * (widget.pins.length + 1)));
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  @override
+  void didUpdateWidget(MapPinDiagram old) {
+    super.didUpdateWidget(old);
+    if (widget.animate && !old.animate) _start();
+  }
+
+  void _start() {
+    if (widget.animate) {
+      _in.forward(from: 0);
+    } else if (_in.value == 0) {
+      _in.value = 1;
+    }
+  }
+
+  @override
+  void dispose() {
+    _in.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.prep;
+    return CustomPaint(
+      size: Size.infinite,
+      painter: _IndiaMap(
+        pins: widget.pins,
+        accent: widget.accent,
+        land: c.surface2,
+        border: c.ink3,
+        ink: c.ink,
+        labelBg: c.bg,
+        t: _in,
+        text: DefaultTextStyle.of(context).style,
+      ),
+    );
+  }
+}
+
+class _IndiaMap extends CustomPainter {
+  final List<(String, double, double)> pins;
+  final Color accent, land, border, ink, labelBg;
+  final Animation<double> t;
+  final TextStyle text;
+  _IndiaMap({
+    required this.pins,
+    required this.accent,
+    required this.land,
+    required this.border,
+    required this.ink,
+    required this.labelBg,
+    required this.t,
+    required this.text,
+  }) : super(repaint: t);
+
+  // Equirectangular, with longitude shrunk by cos(22°) like the card diagrams.
+  static final double _k = cos(22 * pi / 180);
+  static const double _west = 67.8, _east = 97.8, _south = 6.3, _north = 37.4;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = (_east - _west) * _k, h = _north - _south;
+    final scale = min(size.width / w, size.height / h);
+    final dx = (size.width - w * scale) / 2, dy = (size.height - h * scale) / 2;
+    Offset at(double lon, double lat) => Offset(dx + (lon - _west) * _k * scale, dy + (_north - lat) * scale);
+
+    final outline = Path()..addPolygon([for (final p in kIndiaOutline) at(p.dx, p.dy)], true);
+    canvas.drawPath(outline, Paint()..color = land);
+    canvas.drawPath(outline, Paint()
+      ..color = border
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..strokeJoin = StrokeJoin.round);
+    final isle = Paint()..color = border;
+    for (final (lon, lat, rx, ry, rot) in kAndamanNicobar) {
+      canvas.save();
+      canvas.translate(at(lon, lat).dx, at(lon, lat).dy);
+      canvas.rotate(rot * pi / 180);
+      canvas.drawOval(
+          Rect.fromCenter(center: Offset.zero, width: max(3, 2 * rx * _k * scale), height: max(3, 2 * ry * scale)), isle);
+      canvas.restore();
+    }
+    for (final p in kLakshadweep) {
+      canvas.drawCircle(at(p.dx, p.dy), 1.6, isle);
+    }
+
+    // Pins drop in one after another.
+    final n = pins.length;
+    for (var i = 0; i < n; i++) {
+      final v = ((t.value - i / (n + 1)) * (n + 1)).clamp(0.0, 1.0);
+      if (v == 0) continue;
+      final (label, lat, lon) = pins[i];
+      final p = at(lon, lat);
+      final drop = Offset(p.dx, p.dy - 18 * (1 - Curves.easeOutBack.transform(v)));
+      canvas.drawCircle(p, 12 * v, Paint()..color = accent.withValues(alpha: 0.25 * v));
+      canvas.drawCircle(drop, 6.5, Paint()..color = accent);
+      canvas.drawCircle(drop, 6.5, Paint()
+        ..color = labelBg
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2);
+
+      final tp = TextPainter(
+        text: TextSpan(text: label, style: text.copyWith(fontSize: 13.5, fontWeight: FontWeight.w800, color: ink.withValues(alpha: v))),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+        ellipsis: '…',
+      )..layout(maxWidth: size.width * 0.5);
+      // Label to the right, or to the left near the right edge.
+      final right = p.dx + 12 + tp.width + 8 < size.width;
+      final box = Rect.fromLTWH(right ? p.dx + 11 : p.dx - 11 - tp.width - 10, p.dy - tp.height / 2 - 3, tp.width + 10,
+          tp.height + 6);
+      final o = Paint()..color = labelBg.withValues(alpha: 0.85 * v);
+      canvas.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(6)), o);
+      canvas.save();
+      canvas.translate(box.left + 5, box.top + 3);
+      tp.paint(canvas, Offset.zero);
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_IndiaMap old) => old.pins != pins || old.accent != accent || old.land != land;
 }

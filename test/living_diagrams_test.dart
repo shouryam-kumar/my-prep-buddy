@@ -21,6 +21,12 @@ const _versus = LivingData('versus', {
     {'k': 'Weather', 'left': 'Clouds, rain', 'right': 'Clear, calm'},
   ],
 });
+const _map = LivingData('map', {
+  'pins': [
+    {'label': 'Jamshedpur', 'lat': 22.8, 'lon': 86.2},
+    {'label': 'Vizag', 'lat': 17.7, 'lon': 83.2},
+  ],
+});
 const _cycle = LivingData('cycle', {
   'center': 'Prices keep rising',
   'steps': [
@@ -39,13 +45,17 @@ void main() {
     Widget? w(LivingData d) => livingDiagram(d, accent: Colors.orange, animate: false);
     expect(w(_flow), isNotNull);
     expect(w(const LivingData('map', {})), isNull);
+    expect(w(_map), isNotNull);
+    // A pin outside India's area is bad data.
+    expect(w(const LivingData('map', {'pins': [{'label': 'London', 'lat': 51.5, 'lon': -0.1}]})), isNull);
+    expect(w(const LivingData('radar', {})), isNull);
     expect(w(const LivingData('flow', {'steps': [{'label': 'Only one'}]})), isNull);
     expect(w(const LivingData('versus', {'left': {'label': 'A'}, 'rows': []})), isNull);
     expect(w(const LivingData('cycle', {'steps': [{'label': 'a'}, {'label': 'b'}]})), isNull);
   });
 
   for (final size in const [Size(300, 380), Size(380, 560)]) {
-    for (final (name, data) in const [('flow', _flow), ('versus', _versus), ('cycle', _cycle)]) {
+    for (final (name, data) in const [('flow', _flow), ('versus', _versus), ('cycle', _cycle), ('map', _map)]) {
       testWidgets('$name lays out at ${size.width.toInt()}x${size.height.toInt()}', (tester) async {
         await tester.pumpWidget(MaterialApp(
           theme: ThemeData(extensions: const [PrepColors.dark]),
