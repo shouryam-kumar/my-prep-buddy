@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import 'package:exam_prep_os/feed/feed_controller.dart';
 import 'package:exam_prep_os/feed/feed_models.dart';
@@ -74,13 +74,19 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
     _toast(was ? 'Removed from Saved' : 'Saved');
   }
 
-  void _share(FeedPage p) {
+  /// Opens the phone's share sheet with the card's question and answer.
+  Future<void> _share(FeedPage p) async {
     final card = switch (p) {
       CardPage c => c.card,
       BundlePage b => b.bundle.cards.first,
     };
-    Clipboard.setData(ClipboardData(text: '${card.hook}\n\n${card.answer}\n\nFrom Medha'));
-    _toast('Copied, ready to paste');
+    final box = context.findRenderObject() as RenderBox?;
+    await SharePlus.instance.share(ShareParams(
+      text: '${card.hook}\n\n${card.answer}\n\nFrom Medha',
+      subject: card.hook,
+      // iPad needs a point to anchor the share sheet to.
+      sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
+    ));
   }
 
   void _toast(String msg) {
