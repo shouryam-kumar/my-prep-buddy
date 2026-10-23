@@ -1,6 +1,10 @@
+import 'dart:convert';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:exam_prep_os/learn/course_style.dart';
 import 'package:exam_prep_os/learn/feed_builder.dart';
 import 'package:exam_prep_os/learn/feed_repository.dart';
@@ -9,7 +13,7 @@ import 'package:exam_prep_os/learn/revision_store.dart';
 import 'package:exam_prep_os/screens/feed/story_screen.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 
-/// One ring per Learn subject: the share of its lessons finished.
+/// One ring per subject: the share of its cards read (card_reads).
 class SubjectMasteryRings extends StatefulWidget {
   const SubjectMasteryRings({super.key});
 
@@ -20,6 +24,8 @@ class SubjectMasteryRings extends StatefulWidget {
 class _SubjectMasteryRingsState extends State<SubjectMasteryRings> {
   final _learn = LearnRepository();
   List<LearnCourse> _courses = const [];
+  /// Topic id -> cards read in it (from card_reads; lessons are gone).
+  Map<String, int> _readByTopic = const {};
 
   @override
   void initState() {
@@ -28,7 +34,14 @@ class _SubjectMasteryRingsState extends State<SubjectMasteryRings> {
   }
 
   Future<void> _load() async {
-    // The saved path first (instant, offline), then a fresh one.
+    final prefs = await SharedPreferences.getInstance();
+    final client = Supabase.instance.client;
+    final key = 'profile_reads_by_topic_${client.auth.currentUser?.id}';
+    final saved = prefs.getString(key);
+    if (saved != null && mounted) {
+      setState(() => _readByTopic = Map<String, int>.from(jsonDecode(saved) as Map));
+    }
+    // The saved structure first (instant, offline), then a fresh one.
     for (final cachedOnly in [true, false]) {
       try {
         final summaries = await _learn.courses(cachedOnly: cachedOnly);
@@ -38,6 +51,21 @@ class _SubjectMasteryRingsState extends State<SubjectMasteryRings> {
         }
         if (mounted && courses.isNotEmpty) setState(() => _courses = courses);
       } catch (_) {}
+    }
+    try {
+      final rows = await client
+          .from('card_reads')
+          .select('knowledge_capsules(topic_id)')
+          .eq('user_id', client.auth.currentUser!.id);
+      final counts = <String, int>{};
+      for (final r in rows as List) {
+        final topic = (r['knowledge_capsules'] as Map?)?['topic_id'] as String?;
+        if (topic != null) counts.update(topic, (n) => n + 1, ifAbsent: () => 1);
+      }
+      await prefs.setString(key, jsonEncode(counts));
+      if (mounted) setState(() => _readByTopic = counts);
+    } catch (e) {
+      debugPrint('Profile: cards read from the saved copy ($e)');
     }
   }
 
@@ -56,9 +84,12 @@ class _SubjectMasteryRingsState extends State<SubjectMasteryRings> {
         itemBuilder: (context, i) {
           final course = _courses[i];
           final color = courseColor(c, course.name);
-          final pct = (course.progress * 100).round();
+          final total = course.units.fold<int>(0, (n, u) => n + u.cardCount);
+          final read = course.units.fold<int>(0, (n, u) => n + (_readByTopic[u.topicId] ?? 0));
+          final progress = total == 0 ? 0.0 : (read / total).clamp(0.0, 1.0);
+          final pct = (progress * 100).round();
           return Semantics(
-            label: '${course.name}: $pct% of lessons done',
+            label: '${course.name}: $read of $total cards read',
             child: SizedBox(
               width: 80,
               child: Column(children: [
@@ -67,7 +98,7 @@ class _SubjectMasteryRingsState extends State<SubjectMasteryRings> {
                   height: 68,
                   child: Stack(fit: StackFit.expand, children: [
                     CircularProgressIndicator(
-                      value: course.progress,
+                      value: progress,
                       strokeWidth: 6,
                       strokeCap: StrokeCap.round,
                       color: color,
@@ -83,7 +114,7 @@ class _SubjectMasteryRingsState extends State<SubjectMasteryRings> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: c.ink2, fontSize: 12, fontWeight: FontWeight.w700)),
-                Text('${course.lessonsDone}/${course.lessonCount}', style: TextStyle(color: c.ink3, fontSize: 11)),
+                Text('$read/$total', style: TextStyle(color: c.ink3, fontSize: 11)),
               ]),
             ),
           );

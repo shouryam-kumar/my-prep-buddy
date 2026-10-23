@@ -332,7 +332,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: 28),
 
                   if (_isOwnProfile) ...[
-                    _buildSectionHeader('SUBJECT MASTERY'),
+                    _buildSectionHeader('CARDS READ BY SUBJECT'),
                     const SizedBox(height: 12),
                     SubjectMasteryRings(key: ValueKey('rings$_refreshes')),
                     const SizedBox(height: 24),
