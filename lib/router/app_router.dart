@@ -20,6 +20,7 @@ import 'package:exam_prep_os/screens/learn_screen.dart';
 import 'package:exam_prep_os/screens/lesson_screen.dart';
 import 'package:exam_prep_os/screens/dev/design_preview_screen.dart';
 import 'package:exam_prep_os/screens/feed/feed_screen.dart';
+import 'package:exam_prep_os/screens/me/me_screen.dart';
 import 'package:exam_prep_os/screens/notifications_screen.dart';
 
 import 'package:exam_prep_os/screens/profile_setup_screen.dart';
@@ -112,6 +113,11 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/feed/samples',
       builder: (context, state) => const FeedScreen(samples: true),
+    ),
+    // The new Me tab (M6.9a), from the hidden design page until M6.10.
+    GoRoute(
+      path: '/me-new',
+      builder: (context, state) => const MeScreen(),
     ),
     GoRoute(
       path: '/search',

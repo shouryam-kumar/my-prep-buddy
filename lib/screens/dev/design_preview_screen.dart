@@ -52,6 +52,8 @@ class _DesignPreviewScreenState extends State<DesignPreviewScreen> {
               FilledButton(onPressed: () => context.push('/feed'), child: const Text('Open the new feed')),
               const SizedBox(height: 8),
               OutlinedButton(onPressed: () => context.push('/feed/samples'), child: const Text('Card samples (every kind)')),
+              const SizedBox(height: 8),
+              OutlinedButton(onPressed: () => context.push('/me-new'), child: const Text('The new Me tab')),
               _label(c, 'COLOUR ROLES'),
               Wrap(spacing: 8, runSpacing: 8, children: const [
                 Pill(label: 'Action', tone: PillTone.accent, icon: Icons.touch_app_rounded),

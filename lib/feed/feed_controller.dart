@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -101,7 +102,13 @@ class FeedController extends ChangeNotifier {
       // The saved topic list first (fast, and works offline); the network
       // only when nothing is saved yet.
       subjects = await _repo.subjects(cachedOnly: true).catchError((_) => <List<FeedTopic>>[]);
-      if (subjects.isEmpty) subjects = await _repo.subjects();
+      if (subjects.isEmpty) {
+        subjects = await _repo.subjects();
+      } else {
+        // Topics change as content is reworked (renames, merges): refresh
+        // quietly for the picker and next time.
+        unawaited(_refreshSubjects());
+      }
       _planner = RunPlanner(subjectsFor(selection, subjects));
       await addRuns(3);
     } catch (e) {
@@ -109,6 +116,15 @@ class FeedController extends ChangeNotifier {
     } finally {
       loading = false;
       notifyListeners();
+    }
+  }
+
+  Future<void> _refreshSubjects() async {
+    try {
+      final fresh = await _repo.subjects();
+      if (fresh.isNotEmpty) subjects = fresh;
+    } catch (e) {
+      debugPrint('Feed: topics not refreshed ($e)');
     }
   }
 
