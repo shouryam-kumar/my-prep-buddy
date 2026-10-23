@@ -62,6 +62,31 @@ void main() {
       expect(CardContent.tryParse('cloze', _content({'text': 'No gaps', 'decoys': ['x']})), isNull);
     });
 
+    test('order needs 3-6 different items, kept in the given order', () {
+      final c = CardContent.tryParse('order', _content({
+        'prompt': 'Oldest first',
+        'items': [
+          {'label': 'Harappa', 'note': '2600 BCE'},
+          {'label': 'Maurya'},
+          {'label': 'Mughal'},
+        ],
+      }))!;
+      final d = c.data as OrderData;
+      expect(d.items.map((i) => i.label), ['Harappa', 'Maurya', 'Mughal']);
+      expect(d.items.first.note, '2600 BCE');
+      expect(CardContent.tryParse('order', _content({'items': [{'label': 'a'}, {'label': 'b'}]})), isNull);
+      expect(CardContent.tryParse('order', _content({'items': [{'label': 'a'}, {'label': 'b'}, {'label': 'A'}]})), isNull);
+    });
+
+    test('locate needs 2-5 places in India, far enough apart to tap', () {
+      Map<String, dynamic> pin(String l, num lat, num lon) => {'label': l, 'lat': lat, 'lon': lon};
+      final c = CardContent.tryParse('locate', _content({'pins': [pin('Delhi', 28.6, 77.2), pin('Chennai', 13.1, 80.3)]}))!;
+      expect((c.data as LocateData).pins.first, ('Delhi', 28.6, 77.2));
+      expect(CardContent.tryParse('locate', _content({'pins': [pin('Delhi', 28.6, 77.2)]})), isNull);
+      expect(CardContent.tryParse('locate', _content({'pins': [pin('Delhi', 28.6, 77.2), pin('Paris', 48.9, 2.35)]})), isNull);
+      expect(CardContent.tryParse('locate', _content({'pins': [pin('Delhi', 28.6, 77.2), pin('Noida', 28.5, 77.4)]})), isNull);
+    });
+
     test('reveal needs 2-3 layers; chat needs 2+ messages', () {
       expect(CardContent.tryParse('reveal', _content({'layers': [{'type': 'text', 'text': 'a'}]})), isNull);
       expect(

@@ -594,36 +594,10 @@ class _IndiaMap extends CustomPainter {
     required this.text,
   }) : super(repaint: t);
 
-  // Equirectangular, with longitude shrunk by cos(22°) like the card diagrams.
-  static final double _k = cos(22 * pi / 180);
-  static const double _west = 67.8, _east = 97.8, _south = 6.3, _north = 37.4;
-
   @override
   void paint(Canvas canvas, Size size) {
-    final w = (_east - _west) * _k, h = _north - _south;
-    final scale = min(size.width / w, size.height / h);
-    final dx = (size.width - w * scale) / 2, dy = (size.height - h * scale) / 2;
-    Offset at(double lon, double lat) => Offset(dx + (lon - _west) * _k * scale, dy + (_north - lat) * scale);
-
-    final outline = Path()..addPolygon([for (final p in kIndiaOutline) at(p.dx, p.dy)], true);
-    canvas.drawPath(outline, Paint()..color = land);
-    canvas.drawPath(outline, Paint()
-      ..color = border
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5
-      ..strokeJoin = StrokeJoin.round);
-    final isle = Paint()..color = border;
-    for (final (lon, lat, rx, ry, rot) in kAndamanNicobar) {
-      canvas.save();
-      canvas.translate(at(lon, lat).dx, at(lon, lat).dy);
-      canvas.rotate(rot * pi / 180);
-      canvas.drawOval(
-          Rect.fromCenter(center: Offset.zero, width: max(3, 2 * rx * _k * scale), height: max(3, 2 * ry * scale)), isle);
-      canvas.restore();
-    }
-    for (final p in kLakshadweep) {
-      canvas.drawCircle(at(p.dx, p.dy), 1.6, isle);
-    }
+    final india = IndiaFrame(size)..paintLand(canvas, land: land, border: border);
+    final at = india.at;
 
     // Pins drop in one after another. Labels go right of the pin, else left,
     // nudged up or down until they don't cover an earlier label or pin.
@@ -648,7 +622,7 @@ class _IndiaMap extends CustomPainter {
         maxLines: 1,
         ellipsis: '…',
       )..layout(maxWidth: size.width * 0.5);
-      final box = _placeLabel(p, Size(tp.width + 10, tp.height + 6), size, taken);
+      final box = placeMapLabel(p, Size(tp.width + 10, tp.height + 6), size, taken);
       taken.add(box);
       if ((box.center.dy - p.dy).abs() > 4) {
         // Nudged off its pin: a thin leader line shows which pin it names.
@@ -666,20 +640,63 @@ class _IndiaMap extends CustomPainter {
     }
   }
 
-  static Rect _placeLabel(Offset pin, Size label, Size area, List<Rect> taken) {
-    Rect at(bool right, double dy) =>
-        Rect.fromLTWH(right ? pin.dx + 11 : pin.dx - 11 - label.width, pin.dy - label.height / 2 + dy, label.width, label.height);
-    bool fits(Rect r) =>
-        r.left >= 0 && r.right <= area.width && r.top >= 0 && r.bottom <= area.height && !taken.any((t) => t.overlaps(r));
-    for (final dy in [0.0, label.height + 2, -(label.height + 2), 2 * (label.height + 2), -2 * (label.height + 2)]) {
-      for (final right in [true, false]) {
-        final r = at(right, dy);
-        if (fits(r)) return r;
-      }
-    }
-    return at(pin.dx + 11 + label.width <= area.width, 0);
-  }
-
   @override
   bool shouldRepaint(_IndiaMap old) => old.pins != pins || old.accent != accent || old.land != land;
+}
+
+/// Where a pin's label goes: right of the pin, else left, nudged up or down
+/// until it doesn't cover [taken] (earlier labels and pins).
+Rect placeMapLabel(Offset pin, Size label, Size area, List<Rect> taken) {
+  Rect at(bool right, double dy) =>
+      Rect.fromLTWH(right ? pin.dx + 11 : pin.dx - 11 - label.width, pin.dy - label.height / 2 + dy, label.width, label.height);
+  bool fits(Rect r) =>
+      r.left >= 0 && r.right <= area.width && r.top >= 0 && r.bottom <= area.height && !taken.any((t) => t.overlaps(r));
+  for (final dy in [0.0, label.height + 2, -(label.height + 2), 2 * (label.height + 2), -2 * (label.height + 2)]) {
+    for (final right in [true, false]) {
+      final r = at(right, dy);
+      if (fits(r)) return r;
+    }
+  }
+  return at(pin.dx + 11 + label.width <= area.width, 0);
+}
+
+/// India's outline fitted and centred in a box, shared by the map diagram
+/// and the "Tap the map" exercise.
+class IndiaFrame {
+  // Equirectangular, with longitude shrunk by cos(22°) like the card diagrams.
+  static final double _k = cos(22 * pi / 180);
+  static const double _west = 67.8, _east = 97.8, _south = 6.3, _north = 37.4;
+
+  late final double _scale, _dx, _dy;
+
+  IndiaFrame(Size size) {
+    final w = (_east - _west) * _k, h = _north - _south;
+    _scale = min(size.width / w, size.height / h);
+    _dx = (size.width - w * _scale) / 2;
+    _dy = (size.height - h * _scale) / 2;
+  }
+
+  Offset at(double lon, double lat) => Offset(_dx + (lon - _west) * _k * _scale, _dy + (_north - lat) * _scale);
+
+  void paintLand(Canvas canvas, {required Color land, required Color border}) {
+    final outline = Path()..addPolygon([for (final p in kIndiaOutline) at(p.dx, p.dy)], true);
+    canvas.drawPath(outline, Paint()..color = land);
+    canvas.drawPath(outline, Paint()
+      ..color = border
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..strokeJoin = StrokeJoin.round);
+    final isle = Paint()..color = border;
+    for (final (lon, lat, rx, ry, rot) in kAndamanNicobar) {
+      canvas.save();
+      canvas.translate(at(lon, lat).dx, at(lon, lat).dy);
+      canvas.rotate(rot * pi / 180);
+      canvas.drawOval(
+          Rect.fromCenter(center: Offset.zero, width: max(3, 2 * rx * _k * _scale), height: max(3, 2 * ry * _scale)), isle);
+      canvas.restore();
+    }
+    for (final p in kLakshadweep) {
+      canvas.drawCircle(at(p.dx, p.dy), 1.6, isle);
+    }
+  }
 }
