@@ -38,7 +38,7 @@ class _QuestionBlockState extends State<QuestionBlock> {
     final r = await widget.answer(widget.card, widget.question, i);
     if (!mounted) return;
     setState(() => _result = r);
-    FeedbackService.instance.play(r.correct ? Cue.right : Cue.wrong);
+    FeedbackService.instance.answered(r.correct);
     if (r.xp > 0) Future.delayed(const Duration(milliseconds: 260), () => FeedbackService.instance.play(Cue.xp, haptic: false));
     widget.onDone?.call(r.correct);
   }

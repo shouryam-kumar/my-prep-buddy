@@ -54,4 +54,7 @@ write('fb_wrong', mix([tone(220.0, 0.12, decay=10), tone(196.0, 0.18, start=0.08
 write('fb_streak', mix([tone(523.25, 0.3, 0.0, 4), tone(659.25, 0.3, 0.09, 4), tone(783.99, 0.4, 0.18, 3.5)], 0.6))
 # XP: a quick high sparkle (B5, then E6).
 write('fb_xp', mix([tone(987.77, 0.1, decay=14), tone(1318.5, 0.14, start=0.05, decay=12)], 0.2))
+# Combo: a quick bright run up (E5, G#5, B5, E6) for three right in a row.
+write('fb_combo', mix([tone(659.25, 0.12, 0.0, 9), tone(830.61, 0.12, 0.06, 9), tone(987.77, 0.12, 0.12, 9),
+                       tone(1318.5, 0.26, 0.18, 6)], 0.46))
 print('done')
