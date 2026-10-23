@@ -1,4 +1,4 @@
--- M8.2 Usernames (pending: dry-run, then apply with the owner's OK).
+-- M8.2 Usernames (applied 24 Oct 2026 as 20261023223912_m8_usernames).
 -- Everyone picks a username in onboarding. Lowercase a-z, 0-9, dot and
 -- underscore, 3-20 long, unique. Password sign-in by username goes through
 -- the username-auth server function, which also records failed tries here

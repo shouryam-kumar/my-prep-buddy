@@ -10,12 +10,11 @@
 // one address (so a stranger can't lock someone out everywhere), and 20 per
 // username from all addresses together. The address comes from a header a
 // caller can fake, so the per-username cap is what really bounds guessing:
-// at most 20 passwords per account per 15 minutes. If the tries can't be
-// written down or counted, the function refuses rather than skipping the
-// limit. A locked-out
-// person can still sign in with email, phone or Google. Each try is written
-// down before the password is checked, so tries sent all at once still
-// count; a successful one is removed again.
+// at most 20 passwords per account per 15 minutes. A locked-out person can
+// still sign in with email, phone or Google. Each try is written down before
+// the password is checked, so tries sent all at once still count; a
+// successful one is removed again. If the tries can't be written down or
+// counted, the function refuses rather than skipping the limit.
 //
 // Known limit: Supabase's own sign-in limit is per address, and every
 // username sign-in reaches it from this function, so it's shared by all
