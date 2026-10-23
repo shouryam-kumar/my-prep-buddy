@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'dart:async';
 import 'package:exam_prep_os/widgets/ai_tutor_bottom_sheet.dart';
 import 'package:exam_prep_os/widgets/content_cards.dart';
+import 'package:exam_prep_os/widgets/medha/medha.dart';
 
 class ActivePracticeScreen extends StatefulWidget {
   final Topic topic;
@@ -282,7 +283,7 @@ class _ActivePracticeScreenState extends State<ActivePracticeScreen> {
     if (_isLoading) {
       return Scaffold(
         backgroundColor: c.bg,
-        body: Center(child: CircularProgressIndicator(color: c.accent)),
+        body: const MedhaLoader(),
       );
     }
 
@@ -393,7 +394,7 @@ class _ActivePracticeScreenState extends State<ActivePracticeScreen> {
                           ? SizedBox(
                               width: 22,
                               height: 22,
-                              child: CircularProgressIndicator(strokeWidth: 2.5, color: c.ink3),
+                              child: const MedhaLoader(size: 22),
                             )
                           : Text(
                               'CHECK ANSWER',

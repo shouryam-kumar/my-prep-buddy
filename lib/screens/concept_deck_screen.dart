@@ -9,6 +9,7 @@ import 'package:exam_prep_os/services/srs_service.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:exam_prep_os/widgets/medha/medha.dart';
 
 class ConceptDeckScreen extends StatefulWidget {
   final Topic? topic;
@@ -378,7 +379,7 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
     if (_isLoading) {
       return Scaffold(
         backgroundColor: c.bg,
-        body: Center(child: CircularProgressIndicator(color: c.accent)),
+        body: const MedhaLoader(),
       );
     }
     

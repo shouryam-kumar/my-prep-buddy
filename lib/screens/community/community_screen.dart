@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:exam_prep_os/feed/feed_models.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
+import 'package:exam_prep_os/widgets/medha/medha.dart';
 
 /// The Community tab (M6.9): the forum, filtered by tag. A post about a card
 /// shows "On the card: … → open", which opens that card's topic in the feed.
@@ -133,7 +134,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                   ),
                 ),
               if (posts == null)
-                Padding(padding: const EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: c.ink)))
+                Padding(padding: const EdgeInsets.all(40), child: const MedhaLoader())
               else if (_offline)
                 Padding(
                   padding: const EdgeInsets.all(32),

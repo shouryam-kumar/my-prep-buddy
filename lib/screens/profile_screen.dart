@@ -271,7 +271,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (_isLoading) {
       return Scaffold(
         backgroundColor: c.bg,
-        body: Center(child: CircularProgressIndicator(color: c.accent)),
+        body: const MedhaLoader(),
       );
     }
 

@@ -15,6 +15,7 @@ import 'package:exam_prep_os/screens/feed/feed_widgets.dart';
 import 'package:exam_prep_os/screens/feed/interests_picker.dart';
 import 'package:exam_prep_os/screens/feed/quiz_views.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
+import 'package:exam_prep_os/widgets/medha/medha.dart';
 
 /// The new feed (M6.6): full-screen pages, one post each, never ending.
 /// Related cards come together as bundles ("2 of 4").
@@ -209,7 +210,7 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
       body: Stack(
         children: [
           if (_feed.loading)
-            Center(child: CircularProgressIndicator(color: c.ink))
+            const MedhaLoader()
           else if (_feed.pages.isEmpty && _feed.selection is SavedCards)
             const _NoSaved()
           else if (_feed.pages.isEmpty)

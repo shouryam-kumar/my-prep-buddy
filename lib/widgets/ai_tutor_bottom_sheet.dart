@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/models/question.dart';
 import 'package:exam_prep_os/utils/ai_errors.dart';
+import 'package:exam_prep_os/widgets/medha/medha.dart';
 
 class AITutorBottomSheet extends StatefulWidget {
   final Question question;
@@ -551,7 +552,7 @@ class _AITutorBottomSheetState extends State<AITutorBottomSheet> {
             SizedBox(
               width: 12,
               height: 12,
-              child: CircularProgressIndicator(strokeWidth: 2, color: c.accent),
+              child: const MedhaLoader(size: 14),
             ),
             const SizedBox(width: 8),
             Text(

@@ -7,6 +7,7 @@ import 'package:exam_prep_os/services/focus_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:exam_prep_os/models/focus_preferences.dart';
 import 'focus_block_apps_sheet.dart';
+import 'package:exam_prep_os/widgets/medha/medha.dart';
 
 class FocusSetupScreen extends StatefulWidget {
   const FocusSetupScreen({super.key});
@@ -67,7 +68,7 @@ class _FocusSetupScreenState extends State<FocusSetupScreen> {
     if (_isLoading) {
       return Scaffold(
         backgroundColor: context.prep.bg,
-        body: Center(child: CircularProgressIndicator(color: context.prep.accent)),
+        body: const MedhaLoader(),
       );
     }
 

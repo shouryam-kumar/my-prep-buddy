@@ -3,6 +3,7 @@ import 'package:installed_apps/installed_apps.dart';
 import 'package:installed_apps/app_info.dart';
 import '../../../theme/app_theme.dart';
 import '../../../models/focus_preferences.dart';
+import 'package:exam_prep_os/widgets/medha/medha.dart';
 
 class FocusBlockAppsSheet extends StatefulWidget {
   final FocusPreferences preferences;
@@ -94,7 +95,7 @@ class _FocusBlockAppsSheetState extends State<FocusBlockAppsSheet> {
           ),
           SizedBox(height: Gap.gap),
           if (_isLoading)
-            Expanded(child: Center(child: CircularProgressIndicator(color: context.prep.accent)))
+            Expanded(child: const MedhaLoader())
           else
             Expanded(
               child: ListView.builder(

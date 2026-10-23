@@ -5,6 +5,7 @@ import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/models/question.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:provider/provider.dart';
+import 'package:exam_prep_os/widgets/medha/medha.dart';
 
 class LiveTestScreen extends StatefulWidget {
   final Map<String, dynamic> config;
@@ -350,7 +351,7 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
     if (_isLoading) {
       return Scaffold(
         backgroundColor: c.bg,
-        body: Center(child: CircularProgressIndicator(color: c.accent)),
+        body: const MedhaLoader(),
       );
     }
     

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/models/topic.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
+import 'package:exam_prep_os/widgets/medha/medha.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -220,7 +221,7 @@ class _SearchScreenState extends State<SearchScreen> {
       return [
         Padding(
           padding: const EdgeInsets.all(32),
-          child: Center(child: CircularProgressIndicator(color: c.accent)),
+          child: const MedhaLoader(),
         ),
       ];
     }

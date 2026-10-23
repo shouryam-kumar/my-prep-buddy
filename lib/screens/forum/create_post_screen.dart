@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
+import 'package:exam_prep_os/widgets/medha/medha.dart';
 
 class CreatePostScreen extends StatefulWidget {
   /// The card this post is about ("Discuss" on a card), if any.
@@ -103,10 +104,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                       child: SizedBox(
                         width: 16,
                         height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: c.accent,
-                        ),
+                        child: const MedhaLoader(size: 18),
                       ),
                     ),
                   )

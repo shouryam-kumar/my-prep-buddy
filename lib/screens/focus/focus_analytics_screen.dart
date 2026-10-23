@@ -8,6 +8,7 @@ import 'package:exam_prep_os/services/focus_service.dart';
 import 'package:exam_prep_os/models/focus_session.dart';
 import 'package:exam_prep_os/models/focus_preferences.dart';
 import 'package:intl/intl.dart';
+import 'package:exam_prep_os/widgets/medha/medha.dart';
 
 enum AnalyticsPeriod { today, week, month }
 
@@ -114,7 +115,7 @@ class _FocusAnalyticsScreenState extends State<FocusAnalyticsScreen> {
         ),
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? const MedhaLoader()
           : RefreshIndicator(
               onRefresh: _loadData,
               child: SingleChildScrollView(

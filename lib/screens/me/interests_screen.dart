@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:exam_prep_os/feed/interests.dart';
 import 'package:exam_prep_os/screens/feed/interests_picker.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
+import 'package:exam_prep_os/widgets/medha/medha.dart';
 
 /// "Your interests", from Me: change the picks that weight For you.
 class InterestsScreen extends StatefulWidget {
@@ -55,7 +56,7 @@ class _InterestsScreenState extends State<InterestsScreen> {
         iconTheme: IconThemeData(color: c.ink),
       ),
       body: all == null
-          ? Center(child: CircularProgressIndicator(color: c.ink))
+          ? const MedhaLoader()
           : ListView(
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
               children: [

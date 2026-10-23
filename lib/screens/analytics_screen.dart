@@ -5,6 +5,7 @@ import 'package:exam_prep_os/models/topic.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:exam_prep_os/widgets/content_cards.dart';
 import 'package:provider/provider.dart';
+import 'package:exam_prep_os/widgets/medha/medha.dart';
 
 class AnalyticsScreen extends StatefulWidget {
   const AnalyticsScreen({super.key});
@@ -93,7 +94,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
       ),
       body: SafeArea(
         child: _isLoading
-            ? Center(child: CircularProgressIndicator(color: c.accent))
+            ? const MedhaLoader()
             : Column(
                 children: [
                   const SizedBox(height: 12),
