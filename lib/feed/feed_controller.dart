@@ -43,9 +43,10 @@ List<List<FeedTopic>> subjectsFor(FeedSelection selection, List<List<FeedTopic>>
       ForYou() => all,
       SavedCards() => const [],
       SubjectFeed(:final subject) => [for (final s in all) if (s.isNotEmpty && s.first.subject == subject) s],
+      // The topic as the list has it (with its subject), first.
       TopicFeed(:final topic) => [
           for (final s in all)
-            if (s.any((t) => t.id == topic.id)) [topic, ...s.where((t) => t.id != topic.id)],
+            if (s.any((t) => t.id == topic.id)) [s.firstWhere((t) => t.id == topic.id), ...s.where((t) => t.id != topic.id)],
         ],
     };
 

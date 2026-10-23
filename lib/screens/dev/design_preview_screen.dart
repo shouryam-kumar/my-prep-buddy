@@ -54,6 +54,8 @@ class _DesignPreviewScreenState extends State<DesignPreviewScreen> {
               OutlinedButton(onPressed: () => context.push('/feed/samples'), child: const Text('Card samples (every kind)')),
               const SizedBox(height: 8),
               OutlinedButton(onPressed: () => context.push('/me-new'), child: const Text('The new Me tab')),
+              const SizedBox(height: 8),
+              OutlinedButton(onPressed: () => context.push('/community'), child: const Text('The new Community tab')),
               _label(c, 'COLOUR ROLES'),
               Wrap(spacing: 8, runSpacing: 8, children: const [
                 Pill(label: 'Action', tone: PillTone.accent, icon: Icons.touch_app_rounded),

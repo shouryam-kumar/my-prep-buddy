@@ -1328,15 +1328,20 @@ class SupabaseService {
     }
   }
 
-  /// Fetch forum posts, optionally filtered by tag
-  Future<List<Map<String, dynamic>>> getForumPosts({String? tag}) async {
+  /// Fetch forum posts, optionally filtered by tag or by the card they're
+  /// about (a post's card comes with its title and topic).
+  Future<List<Map<String, dynamic>>> getForumPosts({String? tag, String? cardId}) async {
     try {
       var query = _client
           .from('forum_posts')
-          .select('*, profiles!forum_posts_user_id_fkey(full_name, total_xp)');
+          .select('*, profiles!forum_posts_user_id_fkey(full_name, total_xp), '
+              'card:knowledge_capsules!forum_posts_card_id_fkey(id, title, topic_id, topics(name))');
 
       if (tag != null && tag != 'Feed') {
         query = query.eq('tag', tag);
+      }
+      if (cardId != null) {
+        query = query.eq('card_id', cardId);
       }
 
       final response = await query.order('created_at', ascending: false).limit(50);
@@ -1348,7 +1353,7 @@ class SupabaseService {
   }
 
   /// Create a new forum post
-  Future<void> createForumPost(String title, String content, String tag, {String? questionId}) async {
+  Future<void> createForumPost(String title, String content, String tag, {String? questionId, String? cardId}) async {
     final userId = effectiveUserId;
     try {
       final post = await _client.from('forum_posts').insert({
@@ -1357,6 +1362,7 @@ class SupabaseService {
         'content': content,
         'tag': tag,
         'embedded_question_id': questionId,
+        'card_id': ?cardId,
       }).select('id').single();
       // Reward user for contributing to the community
       await logActivity('forum_post_created');

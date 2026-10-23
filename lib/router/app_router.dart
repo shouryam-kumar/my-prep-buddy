@@ -19,6 +19,8 @@ import 'package:exam_prep_os/screens/search_screen.dart';
 import 'package:exam_prep_os/screens/learn_screen.dart';
 import 'package:exam_prep_os/screens/lesson_screen.dart';
 import 'package:exam_prep_os/screens/dev/design_preview_screen.dart';
+import 'package:exam_prep_os/feed/feed_models.dart';
+import 'package:exam_prep_os/screens/community/community_screen.dart';
 import 'package:exam_prep_os/screens/feed/feed_screen.dart';
 import 'package:exam_prep_os/screens/me/interests_screen.dart';
 import 'package:exam_prep_os/screens/me/me_screen.dart';
@@ -109,7 +111,16 @@ final GoRouter appRouter = GoRouter(
     // tabs switch over in M6.10.
     GoRoute(
       path: '/feed',
-      builder: (context, state) => const FeedScreen(),
+      // Optionally opened on a topic (from a forum post about a card).
+      builder: (context, state) => FeedScreen(initial: state.extra as FeedSelection?),
+    ),
+    // The new Community tab (M6.9), and a card's thread ("Discuss").
+    GoRoute(
+      path: '/community',
+      builder: (context, state) {
+        final card = state.extra as Map<String, String>?;
+        return CommunityScreen(cardId: card?['id'], cardTitle: card?['title']);
+      },
     ),
     GoRoute(
       path: '/feed/samples',
@@ -134,7 +145,10 @@ final GoRouter appRouter = GoRouter(
     ),
     GoRoute(
       path: '/forum/create',
-      builder: (context, state) => const CreatePostScreen(),
+      builder: (context, state) {
+        final card = state.extra as Map<String, String>?;
+        return CreatePostScreen(cardId: card?['id'], cardTitle: card?['title']);
+      },
     ),
     GoRoute(
       path: '/forum/post',

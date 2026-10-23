@@ -21,7 +21,9 @@ import 'package:exam_prep_os/theme/app_theme.dart';
 class FeedScreen extends StatefulWidget {
   /// Show the fixed card samples instead of the real feed.
   final bool samples;
-  const FeedScreen({super.key, this.samples = false});
+  /// What to show first (For you when null).
+  final FeedSelection? initial;
+  const FeedScreen({super.key, this.samples = false, this.initial});
 
   @override
   State<FeedScreen> createState() => _FeedScreenState();
@@ -30,7 +32,7 @@ class FeedScreen extends StatefulWidget {
 class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final _feed = widget.samples
       ? FeedController(samples: sampleBundles())
-      : FeedController(interestsRepo: InterestsRepository());
+      : (FeedController(interestsRepo: InterestsRepository())..selection = widget.initial ?? const ForYou());
   var _pager = PageController();
   final Set<String> _saved = {};
   int _current = 0;
@@ -113,6 +115,15 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
       // iPad needs a point to anchor the share sheet to.
       sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
     ));
+  }
+
+  /// "Discuss": this card's thread in Community.
+  void _discuss(BundleCard card) {
+    if (widget.samples) {
+      _toast('Sample cards have no thread');
+      return;
+    }
+    context.push('/community', extra: <String, String>{'id': card.id, 'title': card.hook});
   }
 
   /// "For you ▾": pick a subject, topic or Saved; the feed starts again from
@@ -240,7 +251,7 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
                         bottom: 20,
                         child: FeedRail(
                           saved: _saved.contains(card.id),
-                          onDiscuss: () => context.push('/forum'),
+                          onDiscuss: () => _discuss(card),
                           onShare: () => _share(page),
                           onSave: () => _toggleSave(page),
                           onMore: () => _more(i),
