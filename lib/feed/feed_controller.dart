@@ -185,9 +185,10 @@ class FeedController extends ChangeNotifier {
     final repo = _interestsRepo;
     if (repo == null) return;
     try {
-      interests = await repo.all();
-      _topicInterests = await repo.topicInterests();
-      myInterests = await repo.mine();
+      final (all, tags, mine) = await (repo.all(), repo.topicInterests(), repo.mine()).wait;
+      interests = all;
+      _topicInterests = tags;
+      myInterests = mine;
     } catch (e) {
       debugPrint('Feed: interests not loaded ($e)');
     }

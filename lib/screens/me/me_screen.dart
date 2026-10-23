@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -338,15 +340,30 @@ class _XpCard extends StatelessWidget {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
-                          if (values[i] > 0)
-                            Text('${values[i]}', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: c.ink)),
-                          const SizedBox(height: 3),
-                          Container(
-                            height: values[i] == 0 ? 6 : 6 + 46 * values[i] / most,
-                            decoration: BoxDecoration(
-                              color: values[i] == 0 ? c.surface2 : c.ink,
-                              borderRadius: BorderRadius.circular(5),
-                            ),
+                          // The tallest bar fills what's left after the number,
+                          // so large text doesn't push the day letter down.
+                          Expanded(
+                            child: LayoutBuilder(builder: (context, box) {
+                              final number = MediaQuery.textScalerOf(context).scale(10.5) * 1.4 + 3;
+                              final room = max(6.0, min(52.0, box.maxHeight - number));
+                              return Column(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  if (values[i] > 0)
+                                    Text('${values[i]}',
+                                        maxLines: 1,
+                                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: c.ink)),
+                                  const SizedBox(height: 3),
+                                  Container(
+                                    height: values[i] == 0 ? 6 : 6 + (room - 6) * values[i] / most,
+                                    decoration: BoxDecoration(
+                                      color: values[i] == 0 ? c.surface2 : c.ink,
+                                      borderRadius: BorderRadius.circular(5),
+                                    ),
+                                  ),
+                                ],
+                              );
+                            }),
                           ),
                           const SizedBox(height: 4),
                           Text(letters[i],

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -96,9 +97,22 @@ class InterestsRepository {
     if (added.isNotEmpty) await _client.from('user_interests').insert([for (final id in added) {'interest_id': id}]);
   }
 
-  /// Network first; the saved copy when offline.
+  /// The saved copy straight away when there is one (refreshed quietly for
+  /// next time), so an offline start doesn't wait on the network; else the
+  /// network.
   Future<List<Map<String, dynamic>>> _cached(String key, Future<List<Map<String, dynamic>>> Function() fetch) async {
     final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(key);
+    if (saved != null) {
+      unawaited(fetch()
+          .timeout(const Duration(seconds: 8))
+          .then((rows) => prefs.setString(key, jsonEncode(rows)))
+          .catchError((Object e) {
+        debugPrint('Interests: $key not refreshed ($e)');
+        return false;
+      }));
+      return List<Map<String, dynamic>>.from(jsonDecode(saved) as List);
+    }
     try {
       final rows = await fetch().timeout(const Duration(seconds: 8));
       await prefs.setString(key, jsonEncode(rows));

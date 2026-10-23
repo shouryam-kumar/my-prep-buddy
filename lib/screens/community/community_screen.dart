@@ -22,6 +22,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
   static const _tags = ['All', 'General', 'Study tips', 'Doubt', 'News'];
   String _tag = 'All';
   List<Map<String, dynamic>>? _posts;
+  bool _offline = false;
 
   bool get _thread => widget.cardId != null;
 
@@ -36,7 +37,11 @@ class _CommunityScreenState extends State<CommunityScreen> {
           tag: _thread || _tag == 'All' ? null : _tag,
           cardId: widget.cardId,
         );
-    if (mounted) setState(() => _posts = posts);
+    if (!mounted) return;
+    setState(() {
+      _offline = posts == null;
+      _posts = posts ?? const [];
+    });
   }
 
   Future<void> _newPost() async {
@@ -129,6 +134,22 @@ class _CommunityScreenState extends State<CommunityScreen> {
                 ),
               if (posts == null)
                 Padding(padding: const EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: c.ink)))
+              else if (_offline)
+                Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Column(children: [
+                    Text("Can't reach Community right now. Posts load when you're back online.",
+                        textAlign: TextAlign.center, style: TextStyle(fontSize: 15, color: c.ink2)),
+                    const SizedBox(height: 14),
+                    OutlinedButton(
+                      onPressed: () {
+                        setState(() => _posts = null);
+                        _load();
+                      },
+                      child: const Text('Try again'),
+                    ),
+                  ]),
+                )
               else if (posts.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(32),
