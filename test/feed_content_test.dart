@@ -106,6 +106,17 @@ void main() {
       expect(b.cards[1].kind, CardKind.poster);
     });
 
+    test('draft text shows only in the owner\'s preview', () {
+      final row = {
+        'id': 'b9',
+        'knowledge_capsules': [
+          _card('c1', 1, kind: 'poster', data: {'hero': '1907', 'hero_type': 'date', 'line': 'x'}, status: 'draft'),
+        ],
+      };
+      expect(bundleFromRow(_topic, row)!.cards.single.kind, CardKind.basic);
+      expect(bundleFromRow(_topic, row, drafts: true)!.cards.single.kind, CardKind.poster);
+    });
+
     test('a deck bundle with a card not yet live shows as ordinary cards', () {
       Map<String, dynamic> row(String status) => {
             'id': 'b2',

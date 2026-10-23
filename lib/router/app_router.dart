@@ -123,6 +123,11 @@ final GoRouter appRouter = GoRouter(
       path: '/samples',
       builder: (context, state) => const FeedScreen(samples: true),
     ),
+    // Draft bundles and card text before they go live (hidden design page).
+    GoRoute(
+      path: '/preview',
+      builder: (context, state) => const FeedScreen(preview: true),
+    ),
     // Pages still opened from screens that remain (the full profile,
     // practice, search, the concept deck).
     GoRoute(
