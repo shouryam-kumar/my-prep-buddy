@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:provider/provider.dart';
 import 'package:exam_prep_os/services/notification_service.dart';
+import 'package:exam_prep_os/services/feedback_service.dart';
 import 'package:exam_prep_os/services/streak_service.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:go_router/go_router.dart';
@@ -100,6 +101,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       activeThumbColor: c.accent,
                     ),
                   );
+                },
+              ),
+              const SizedBox(height: 20),
+
+              _buildSectionHeader('Sounds and vibration'),
+              ListenableBuilder(
+                listenable: FeedbackService.instance,
+                builder: (context, _) {
+                  final f = FeedbackService.instance;
+                  return Column(children: [
+                    _buildSettingTile(
+                      context,
+                      'Sounds',
+                      'Soft sounds for right and wrong answers, XP and your streak. Off when the phone is on silent.',
+                      icon: Icons.volume_up_rounded,
+                      trailing: Switch(value: f.sound, onChanged: f.setSound, activeThumbColor: c.accent),
+                    ),
+                    const SizedBox(height: 10),
+                    _buildSettingTile(
+                      context,
+                      'Vibration',
+                      'A light tap when you answer.',
+                      icon: Icons.vibration_rounded,
+                      trailing: Switch(value: f.haptics, onChanged: f.setHaptics, activeThumbColor: c.accent),
+                    ),
+                  ]);
                 },
               ),
               const SizedBox(height: 32),

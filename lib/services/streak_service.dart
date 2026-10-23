@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'feedback_service.dart';
 import 'notification_service.dart';
 
 /// The learner's streak and XP as the server reports them.
@@ -139,7 +140,10 @@ class StreakService extends ChangeNotifier {
   /// reach the server, so the caller keeps the cards to send later.
   Future<int> recordCardReads(List<String> cardIds) async {
     if (_client.auth.currentUser == null || cardIds.isEmpty) return 0;
+    final wasActive = _state.activeToday;
     final row = await _call('record_card_reads', params: {'p_card_ids': cardIds}, rethrowErrors: true);
+    // Today just started counting for the streak.
+    if (!wasActive && _state.activeToday) FeedbackService.instance.play(Cue.streak);
     return (row?['xp'] as num?)?.toInt() ?? 0;
   }
 

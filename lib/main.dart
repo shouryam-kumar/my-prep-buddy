@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:exam_prep_os/services/notification_service.dart';
 import 'package:exam_prep_os/services/focus_service.dart';
+import 'package:exam_prep_os/services/feedback_service.dart';
 import 'package:exam_prep_os/services/streak_service.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
@@ -38,6 +39,8 @@ void main() async {
 
   final notificationService = NotificationService();
   await notificationService.initialize();
+  // Feedback sounds load in the background; the app doesn't wait for them.
+  FeedbackService.instance.init();
 
   final focusService = FocusService();
   await focusService.init();

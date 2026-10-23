@@ -7,6 +7,7 @@ import 'package:exam_prep_os/learn/course_style.dart';
 import 'package:exam_prep_os/learn/feed_builder.dart';
 import 'package:exam_prep_os/screens/feed/dash_screen.dart';
 import 'package:exam_prep_os/screens/feed/feed_widgets.dart';
+import 'package:exam_prep_os/services/feedback_service.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 
 /// Marks an answer (TopicState.answer).
@@ -37,6 +38,8 @@ class _QuestionBlockState extends State<QuestionBlock> {
     final r = await widget.answer(widget.card, widget.question, i);
     if (!mounted) return;
     setState(() => _result = r);
+    FeedbackService.instance.play(r.correct ? Cue.right : Cue.wrong);
+    if (r.xp > 0) Future.delayed(const Duration(milliseconds: 260), () => FeedbackService.instance.play(Cue.xp, haptic: false));
     widget.onDone?.call(r.correct);
   }
 
@@ -153,6 +156,7 @@ class _CheckViewState extends State<CheckView> {
     }
     setState(() => _waiting = true);
     final r = await widget.finish(_right);
+    if (r.$1) FeedbackService.instance.play(Cue.streak);
     if (mounted) setState(() => _result = r);
   }
 

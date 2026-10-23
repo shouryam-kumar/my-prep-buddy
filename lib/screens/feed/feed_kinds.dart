@@ -10,6 +10,7 @@ import 'package:exam_prep_os/feed/feed_models.dart';
 import 'package:exam_prep_os/learn/course_style.dart';
 import 'package:exam_prep_os/learn/learn_repository.dart';
 import 'package:exam_prep_os/screens/feed/feed_widgets.dart';
+import 'package:exam_prep_os/services/feedback_service.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 
 // The card kinds (docs/m6-content-format.md, design/feed_mockups/
@@ -327,12 +328,14 @@ class _ClozeViewState extends State<ClozeView> with SingleTickerProviderStateMix
     final answers = widget.data.answers;
     if (_filled >= answers.length || _used.contains(i)) return;
     if (_chips[i] == answers[_filled]) {
+      FeedbackService.instance.play(Cue.right);
       setState(() {
         _used.add(i);
         _filled++;
         _wrong = null;
       });
     } else {
+      FeedbackService.instance.play(Cue.wrong);
       setState(() => _wrong = i);
       _shake.forward(from: 0);
     }

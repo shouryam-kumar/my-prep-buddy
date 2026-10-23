@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:exam_prep_os/learn/feed_builder.dart';
 import 'package:exam_prep_os/learn/lesson_engine.dart';
+import 'package:exam_prep_os/services/feedback_service.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/widgets/medha/medha.dart';
@@ -83,7 +83,7 @@ class _DashScreenState extends State<DashScreen> {
     final q = _current;
     if (q == null || _phase != _Phase.playing) return;
     final right = saysTrue == q.isTrue;
-    HapticFeedback.selectionClick();
+    FeedbackService.instance.play(right ? Cue.right : Cue.wrong);
     setState(() {
       _answered++;
       if (right) {
