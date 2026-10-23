@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:exam_prep_os/screens/main_scaffold.dart';
-import 'package:exam_prep_os/screens/home_screen.dart';
 import 'package:exam_prep_os/learn/explore_repository.dart';
 import 'package:exam_prep_os/screens/explore_screen.dart';
 import 'package:exam_prep_os/screens/tests_screen.dart';
@@ -47,9 +46,8 @@ import 'package:exam_prep_os/screens/forum/create_post_screen.dart';
 import 'package:exam_prep_os/screens/forum/post_detail_screen.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
-final GlobalKey<NavigatorState> _homeNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'home');
-final GlobalKey<NavigatorState> _learnNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'learn');
-final GlobalKey<NavigatorState> _practiceNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'practice');
+final GlobalKey<NavigatorState> _feedNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'feed');
+final GlobalKey<NavigatorState> _communityNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'community');
 final GlobalKey<NavigatorState> _testsNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'tests');
 final GlobalKey<NavigatorState> _meNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'me');
 
@@ -76,10 +74,16 @@ Future<bool?> _onboardingCompleted(String userId) async {
   }
 }
 
+const _legacyTabs = {'/home': '/feed', '/practice': '/feed', '/learn': '/feed', '/me-new': '/me'};
+
 final GoRouter appRouter = GoRouter(
   navigatorKey: _rootNavigatorKey,
   initialLocation: '/auth',
   redirect: (context, state) async {
+    // The tabs before M6.10 (Home, Explore, Learn, the trial Me tab) forward
+    // to the new ones, so older links still land somewhere sensible.
+    final legacy = _legacyTabs[state.matchedLocation];
+    if (legacy != null) return legacy;
     final session = Supabase.instance.client.auth.currentSession;
     final isLoggingIn = state.matchedLocation == '/auth';
 
@@ -97,7 +101,7 @@ final GoRouter appRouter = GoRouter(
       } else if (isLoggingIn) {
         // Unknown on startup: assume a returning user so cached data works offline.
         final done = await _onboardingCompleted(session.user.id);
-        return done == false ? '/profile-setup' : '/home';
+        return done == false ? '/profile-setup' : '/feed';
       }
     }
     return null;
@@ -107,29 +111,88 @@ final GoRouter appRouter = GoRouter(
       path: '/dev/design',
       builder: (context, state) => const DesignPreviewScreen(),
     ),
-    // The new feed (M6.6). Reached from the hidden design page until the
-    // tabs switch over in M6.10.
+    // A topic's feed over the tabs (from a forum post about a card).
     GoRoute(
-      path: '/feed',
-      // Optionally opened on a topic (from a forum post about a card).
+      path: '/topic',
       builder: (context, state) => FeedScreen(initial: state.extra as FeedSelection?),
     ),
-    // The new Community tab (M6.9), and a card's thread ("Discuss").
+    // A card's thread ("Discuss" on a card).
     GoRoute(
-      path: '/community',
+      path: '/thread',
       builder: (context, state) {
         final card = state.extra as Map<String, String>?;
         return CommunityScreen(cardId: card?['id'], cardTitle: card?['title']);
       },
     ),
+    // Every card kind, for checking on a phone (hidden design page).
     GoRoute(
-      path: '/feed/samples',
+      path: '/samples',
       builder: (context, state) => const FeedScreen(samples: true),
     ),
-    // The new Me tab (M6.9a), from the hidden design page until M6.10.
+    // Pages of the screens retired in M6.10, still opened from places that
+    // remain (old profile, practice, search, concept deck).
     GoRoute(
-      path: '/me-new',
-      builder: (context, state) => const MeScreen(),
+      path: '/home/ai-assistant',
+      builder: (context, state) => const AIAssistantScreen(),
+    ),
+    GoRoute(
+      path: '/home/league',
+      builder: (context, state) => const LeagueScreen(),
+    ),
+    GoRoute(
+      path: '/home/dash',
+      builder: (context, state) => DashScreen(cards: state.extra as List<FeedCard>),
+    ),
+    GoRoute(
+      path: '/home/story',
+      builder: (context, state) => StoryScreen(args: state.extra as StoryArgs),
+    ),
+    GoRoute(
+      path: '/learn/lesson',
+      builder: (context, state) => LessonScreen(args: state.extra as LessonArgs),
+    ),
+    GoRoute(
+      path: '/practice/explore',
+      builder: (context, state) => ExploreTopicScreen(node: state.extra as ExploreNode),
+    ),
+    GoRoute(
+      path: '/practice/active',
+      builder: (context, state) {
+        if (state.extra is Map<String, dynamic>) {
+          final map = state.extra as Map<String, dynamic>;
+          final rawTopic = map['topic'];
+          return ActivePracticeScreen(
+            topic: rawTopic is Topic ? rawTopic : Topic.fromJson(Map<String, dynamic>.from((rawTopic ?? map) as Map)),
+            preloadedQuestions: map['questions'] as List<Question>?,
+          );
+        }
+        final topic = state.extra as Topic;
+        return ActivePracticeScreen(topic: topic);
+      },
+    ),
+    GoRoute(
+      path: '/practice/summary',
+      builder: (context, state) {
+        final data = state.extra as Map<String, dynamic>? ?? {};
+        return SessionSummaryScreen(summaryData: data);
+      },
+    ),
+    GoRoute(
+      path: '/practice/concepts',
+      builder: (context, state) {
+        if (state.extra is Topic) {
+          return ConceptDeckScreen(topic: state.extra as Topic);
+        } else if (state.extra is Map<String, dynamic>) {
+          final map = state.extra as Map<String, dynamic>;
+          return ConceptDeckScreen(
+            topic: map['topic'] as Topic,
+            initialCapsuleId: map['capsuleId'] as String?,
+          );
+        } else if (state.extra is String) {
+          return ConceptDeckScreen(deckTitle: state.extra as String);
+        }
+        return const ConceptDeckScreen();
+      },
     ),
     GoRoute(
       path: '/interests',
@@ -212,106 +275,20 @@ final GoRouter appRouter = GoRouter(
       },
       branches: [
         StatefulShellBranch(
-          navigatorKey: _homeNavigatorKey,
+          navigatorKey: _feedNavigatorKey,
           routes: [
             GoRoute(
-              path: '/home',
-              builder: (context, state) => const HomeScreen(),
-              routes: [
-                GoRoute(
-                  path: 'ai-assistant',
-                  builder: (context, state) => const AIAssistantScreen(),
-                ),
-                GoRoute(
-                  path: 'league',
-                  builder: (context, state) => const LeagueScreen(),
-                ),
-                GoRoute(
-                  path: 'dash',
-                  parentNavigatorKey: _rootNavigatorKey,
-                  builder: (context, state) => DashScreen(cards: state.extra as List<FeedCard>),
-                ),
-                GoRoute(
-                  path: 'story',
-                  parentNavigatorKey: _rootNavigatorKey,
-                  builder: (context, state) => StoryScreen(args: state.extra as StoryArgs),
-                ),
-              ],
+              path: '/feed',
+              builder: (context, state) => const FeedScreen(),
             ),
           ],
         ),
         StatefulShellBranch(
-          navigatorKey: _practiceNavigatorKey,
+          navigatorKey: _communityNavigatorKey,
           routes: [
             GoRoute(
-              path: '/practice',
-              builder: (context, state) => const ExploreScreen(),
-              routes: [
-                GoRoute(
-                  path: 'explore',
-                  builder: (context, state) => ExploreTopicScreen(node: state.extra as ExploreNode),
-                ),
-                GoRoute(
-                  path: 'active',
-                  parentNavigatorKey: _rootNavigatorKey,
-                  builder: (context, state) {
-                    if (state.extra is Map<String, dynamic>) {
-                      final map = state.extra as Map<String, dynamic>;
-                      final rawTopic = map['topic'];
-                      return ActivePracticeScreen(
-                        topic: rawTopic is Topic
-                            ? rawTopic
-                            : Topic.fromJson(Map<String, dynamic>.from((rawTopic ?? map) as Map)),
-                        preloadedQuestions: map['questions'] as List<Question>?,
-                      );
-                    }
-                    final topic = state.extra as Topic;
-                    return ActivePracticeScreen(topic: topic);
-                  },
-                ),
-                GoRoute(
-                  path: 'summary',
-                  parentNavigatorKey: _rootNavigatorKey,
-                  builder: (context, state) {
-                    final data = state.extra as Map<String, dynamic>? ?? {};
-                    return SessionSummaryScreen(summaryData: data);
-                  },
-                ),
-                GoRoute(
-                  path: 'concepts',
-                  parentNavigatorKey: _rootNavigatorKey,
-                  builder: (context, state) {
-                    if (state.extra is Topic) {
-                      return ConceptDeckScreen(topic: state.extra as Topic);
-                    } else if (state.extra is Map<String, dynamic>) {
-                      final map = state.extra as Map<String, dynamic>;
-                      return ConceptDeckScreen(
-                        topic: map['topic'] as Topic,
-                        initialCapsuleId: map['capsuleId'] as String?,
-                      );
-                    } else if (state.extra is String) {
-                      return ConceptDeckScreen(deckTitle: state.extra as String);
-                    }
-                    return const ConceptDeckScreen();
-                  },
-                ),
-              ],
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          navigatorKey: _learnNavigatorKey,
-          routes: [
-            GoRoute(
-              path: '/learn',
-              builder: (context, state) => const LearnScreen(),
-              routes: [
-                GoRoute(
-                  path: 'lesson',
-                  parentNavigatorKey: _rootNavigatorKey,
-                  builder: (context, state) => LessonScreen(args: state.extra as LessonArgs),
-                ),
-              ],
+              path: '/community',
+              builder: (context, state) => const CommunityScreen(),
             ),
           ],
         ),
@@ -347,7 +324,7 @@ final GoRouter appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/me',
-              builder: (context, state) => const ProfileScreen(isTab: true),
+              builder: (context, state) => const MeScreen(),
             ),
           ],
         ),

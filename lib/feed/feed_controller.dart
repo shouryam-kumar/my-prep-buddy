@@ -366,7 +366,12 @@ class FeedController extends ChangeNotifier {
     // Coming back to a topic read before: a one-line bridge.
     final before = [for (final x in bundles) if (x.level <= level && _done.contains(x.id)) x];
     if (!showRead && !_bridged.contains(topic.id) && before.isNotEmpty) {
-      out.add(BridgePage(topic, headline: topic.name, line: 'Last time: ${before.last.title}. Next: ${b.title}.'));
+      // Fallback bundles (topics not yet bundled) are just "part 2, part 3":
+      // say where the reader is instead.
+      final line = b.id.startsWith('fallback:')
+          ? 'Picking up where you left off.'
+          : 'Last time: ${before.last.title}. Next: ${b.title}.';
+      out.add(BridgePage(topic, headline: topic.name, line: line));
     }
     _bridged.add(topic.id);
     out.addAll(pagesFor(b));

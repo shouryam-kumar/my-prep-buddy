@@ -123,7 +123,7 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
       _toast('Sample cards have no thread');
       return;
     }
-    context.push('/community', extra: <String, String>{'id': card.id, 'title': card.hook});
+    context.push('/thread', extra: <String, String>{'id': card.id, 'title': card.hook});
   }
 
   /// "For you ▾": pick a subject, topic or Saved; the feed starts again from

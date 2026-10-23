@@ -189,7 +189,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
             if (card != null && !_thread) ...[
               const SizedBox(height: 10),
               OutlinedButton(
-                onPressed: () => context.push('/feed',
+                onPressed: () => context.push('/topic',
                     extra: TopicFeed(FeedTopic(id: card['topic_id'] as String, name: (topic?['name'] as String?) ?? '', subject: ''))),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(0, 36),
