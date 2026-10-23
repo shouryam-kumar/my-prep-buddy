@@ -9,6 +9,7 @@ import 'package:exam_prep_os/screens/settings_screen.dart';
 import 'package:exam_prep_os/screens/profile_screen.dart';
 import 'package:exam_prep_os/screens/result_detail_screen.dart';
 import 'package:exam_prep_os/screens/auth_screen.dart';
+import 'package:exam_prep_os/screens/auth/splash_screen.dart';
 import 'package:exam_prep_os/screens/active_practice_screen.dart';
 import 'package:exam_prep_os/screens/live_test_screen.dart';
 import 'package:exam_prep_os/screens/concept_deck_screen.dart';
@@ -48,7 +49,7 @@ final GlobalKey<NavigatorState> _meNavigatorKey = GlobalKey<NavigatorState>(debu
 /// Whether the user finished onboarding: true/false, or null when it can't be
 /// checked. A completed onboarding is remembered on the device, so the router
 /// doesn't hit the network on every navigation and the app opens offline.
-Future<bool?> _onboardingCompleted(String userId) async {
+Future<bool?> onboardingCompleted(String userId) async {
   final key = 'onboarding_completed_$userId';
   final prefs = await SharedPreferences.getInstance();
   if (prefs.getBool(key) == true) return true;
@@ -72,8 +73,10 @@ const _legacyTabs = {'/home': '/feed', '/practice': '/feed', '/learn': '/feed', 
 
 final GoRouter appRouter = GoRouter(
   navigatorKey: _rootNavigatorKey,
-  initialLocation: '/auth',
+  initialLocation: '/splash',
   redirect: (context, state) async {
+    // The splash decides where to go once startup is done.
+    if (state.matchedLocation == '/splash') return null;
     // The tabs before M6.10 (Home, Explore, Learn, the trial Me tab) forward
     // to the new ones, so older links still land somewhere sensible.
     final legacy = _legacyTabs[state.matchedLocation];
@@ -90,17 +93,21 @@ final GoRouter appRouter = GoRouter(
 
       if (!isOnboardingScreen && state.matchedLocation != '/auth') {
         // Unknown (offline or slow network): let them stay where they are.
-        final done = await _onboardingCompleted(session.user.id);
+        final done = await onboardingCompleted(session.user.id);
         if (done == false) return '/profile-setup';
       } else if (isLoggingIn) {
         // Unknown on startup: assume a returning user so cached data works offline.
-        final done = await _onboardingCompleted(session.user.id);
+        final done = await onboardingCompleted(session.user.id);
         return done == false ? '/profile-setup' : '/feed';
       }
     }
     return null;
   },
   routes: [
+    GoRoute(
+      path: '/splash',
+      builder: (context, state) => const SplashScreen(),
+    ),
     GoRoute(
       path: '/dev/design',
       builder: (context, state) => const DesignPreviewScreen(),

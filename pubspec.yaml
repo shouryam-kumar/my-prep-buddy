@@ -65,12 +65,17 @@ dev_dependencies:
   fake_async: ^1.3.3
 
 flutter_native_splash:
-  color: "#1A1828"
+  # White or black like the app, so it hands over to the in-app splash
+  # (the kolam drawing itself) without a colour flash.
+  color: "#FFFFFF"
+  color_dark: "#000000"
   image: assets/images/splash_logo.png
   android_12:
-    color: "#1A1828"
+    color: "#FFFFFF"
+    color_dark: "#000000"
     image: assets/images/splash_logo_android12.png
     icon_background_color: "#5B4EE6"
+    icon_background_color_dark: "#5B4EE6"
   android: true
   ios: false
   fullscreen: true
