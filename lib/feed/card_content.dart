@@ -25,7 +25,7 @@ class CardQuiz {
 }
 
 /// The kinds a card can take. Unknown kinds fall back to [basic].
-enum CardKind { basic, poster, reveal, chat, living, cloze, deck, story }
+enum CardKind { basic, poster, reveal, chat, living, cloze, deck, story, order, locate }
 
 CardKind? cardKindFrom(String? name) {
   for (final k in CardKind.values) {
@@ -116,6 +116,28 @@ class StoryData extends KindData {
   const StoryData(this.frames);
 }
 
+/// One thing to put in order; [note] (a year, say) shows once it's placed.
+class OrderItem {
+  final String label;
+  final String note;
+  const OrderItem(this.label, {this.note = ''});
+}
+
+/// "Put in order": [items] are in the right order; the app shuffles them.
+class OrderData extends KindData {
+  /// What the order is, e.g. "Oldest first".
+  final String prompt;
+  final List<OrderItem> items;
+  const OrderData(this.prompt, this.items);
+}
+
+/// "Tap the map": unnamed dots on India; the reader finds each place in turn.
+class LocateData extends KindData {
+  /// (label, latitude, longitude), asked in this order.
+  final List<(String, double, double)> pins;
+  const LocateData(this.pins);
+}
+
 /// A card's new text: hook, answer, remember, quiz and the kind's data.
 class CardContent {
   final CardKind kind;
@@ -199,6 +221,31 @@ class CardContent {
         ];
         if (frames.isEmpty) return null;
         return StoryData(frames);
+      case CardKind.order:
+        final items = [
+          for (final m in (d['items'] as List?) ?? const [])
+            if (m is Map && _str(m['label']).isNotEmpty) OrderItem(_str(m['label']), note: _str(m['note'])),
+        ];
+        final unique = items.map((i) => i.label.toLowerCase()).toSet().length == items.length;
+        if (items.length < 3 || items.length > 6 || !unique) return null;
+        return OrderData(_str(d['prompt']), items);
+      case CardKind.locate:
+        double? n(Object? v) => v is num ? v.toDouble() : null;
+        final pins = [
+          for (final m in (d['pins'] as List?) ?? const [])
+            if (m is Map && _str(m['label']).isNotEmpty && n(m['lat']) != null && n(m['lon']) != null)
+              (_str(m['label']), n(m['lat'])!, n(m['lon'])!),
+        ];
+        if (pins.length < 2 || pins.length > 5) return null;
+        // India's area only, and dots far enough apart to tap (2 degrees).
+        if (!pins.every((p) => p.$2 >= 6 && p.$2 <= 37.5 && p.$3 >= 68 && p.$3 <= 97.5)) return null;
+        for (var i = 0; i < pins.length; i++) {
+          for (var j = i + 1; j < pins.length; j++) {
+            final dLat = pins[i].$2 - pins[j].$2, dLon = pins[i].$3 - pins[j].$3;
+            if (dLat * dLat + dLon * dLon < 4 || pins[i].$1.toLowerCase() == pins[j].$1.toLowerCase()) return null;
+          }
+        }
+        return LocateData(pins);
     }
   }
 }

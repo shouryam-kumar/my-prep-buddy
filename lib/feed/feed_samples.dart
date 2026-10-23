@@ -102,6 +102,23 @@ List<Bundle> sampleBundles() => [
               {'label': 'Vizag', 'lat': 17.7, 'lon': 83.2},
             ],
           }, hook: 'Where are the big steel plants?', answer: 'Mostly in the east, near the iron ore and coal of Jharkhand and Odisha.'),
+          _card('s-order', 'order', {
+            'prompt': 'Oldest first',
+            'items': [
+              {'label': 'Jamshedpur', 'note': '1907'},
+              {'label': 'Bhilai', 'note': '1959'},
+              {'label': 'Bokaro', 'note': '1972'},
+              {'label': 'Visakhapatnam', 'note': '1992'},
+            ],
+          }, hook: 'Which steel plant came first?', answer: 'Private Jamshedpur came first; the big public plants followed after independence.'),
+          _card('s-locate', 'locate', {
+            'pins': [
+              {'label': 'Jamshedpur', 'lat': 22.8, 'lon': 86.2},
+              {'label': 'Bhilai', 'lat': 21.2, 'lon': 81.4},
+              {'label': 'Salem', 'lat': 11.65, 'lon': 78.15},
+              {'label': 'Visakhapatnam', 'lat': 17.7, 'lon': 83.2},
+            ],
+          }, hook: 'Can you find the steel cities?', answer: 'Most sit near iron ore and coal in the east; Salem uses ore from the south.'),
           _card('s-myth', 'poster', {'hero': 'MYTH', 'hero_type': 'myth', 'claim': 'Earth is closest to the Sun in July'},
               answer: 'It is closest in early January. Seasons come from the tilt, not the distance.'),
         ],

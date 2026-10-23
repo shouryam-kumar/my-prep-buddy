@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:exam_prep_os/feed/card_content.dart';
 import 'package:exam_prep_os/feed/feed_models.dart';
+import 'package:exam_prep_os/screens/feed/exercise_views.dart';
 import 'package:exam_prep_os/screens/feed/feed_kinds.dart';
 import 'package:exam_prep_os/screens/feed/feed_widgets.dart';
 import 'package:exam_prep_os/screens/feed/living_diagrams.dart';
@@ -15,6 +16,8 @@ Widget cardPageView(CardPage page, {required bool active}) =>
       RevealData d => RevealView(page: page, data: d),
       ChatData d => ChatView(page: page, data: d, active: active),
       ClozeData d => ClozeView(page: page, data: d),
+      OrderData d => OrderView(page: page, data: d),
+      LocateData d => LocateView(page: page, data: d),
       LivingData d => Builder(builder: (context) => livingPage(context, page, d, active: active) ?? BasicCardView(page: page)),
       _ => BasicCardView(page: page),
     };
