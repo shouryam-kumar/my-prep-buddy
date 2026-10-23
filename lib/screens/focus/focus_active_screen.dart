@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/services/focus_service.dart';
-import 'package:exam_prep_os/models/focus_session.dart';
 import 'package:exam_prep_os/screens/focus/focus_urge_overlay.dart';
 import 'dart:math' as math;
 
@@ -331,7 +330,7 @@ class _FocusActiveScreenState extends State<FocusActiveScreen> with SingleTicker
                         ),
                         child: Icon(
                           focusService.isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
-                          color: Colors.white,
+                          color: context.prep.onAccent,
                           size: 36,
                         ),
                       ),

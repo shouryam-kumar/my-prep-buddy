@@ -184,7 +184,7 @@ class _FocusAnalyticsScreenState extends State<FocusAnalyticsScreen> {
                 child: Text(
                   label,
                   style: TextStyle(
-                    color: isSelected ? Colors.white : context.prep.ink2,
+                    color: isSelected ? context.prep.onAccent : context.prep.ink2,
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                   ),
                 ),

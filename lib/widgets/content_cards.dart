@@ -214,7 +214,7 @@ class TopicCard extends StatelessWidget {
                       padding: EdgeInsets.zero,
                       minimumSize: const Size(0, 40),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.sm)),
-                      textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                      textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800, fontSize: 13),
                     ),
                     child: const Text('Learn'),
                   ),
@@ -230,7 +230,7 @@ class TopicCard extends StatelessWidget {
                       padding: EdgeInsets.zero,
                       minimumSize: const Size(0, 40),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.sm)),
-                      textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                      textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800, fontSize: 13),
                     ),
                     child: const Text('Practice'),
                   ),
@@ -424,7 +424,7 @@ class InteractiveChoiceCard extends StatelessWidget {
                         : (isSelected ? c.accent : Colors.transparent)),
               ),
               child: isCorrect == true || isSelected
-                  ? const Icon(Icons.check, size: 12, color: Colors.white)
+                  ? Icon(Icons.check, size: 12, color: c.on(isCorrect == true ? c.good : c.accent))
                   : null,
             ),
           ],
@@ -530,7 +530,7 @@ class FeedbackTray extends StatelessWidget {
                     onPressed: onContinue,
                     style: FilledButton.styleFrom(
                       backgroundColor: color,
-                      foregroundColor: Colors.white,
+                      foregroundColor: context.prep.on(color),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
                     ),
                     child: const Text('CONTINUE'),

@@ -19,7 +19,6 @@ class _FocusSetupScreenState extends State<FocusSetupScreen> {
   final List<int> _presetDurations = [15, 25, 45, 60];
   int _selectedDuration = 25;
   String _selectedSoundId = FocusSounds.all.first.id;
-  bool _isStrictFocus = false;
   Map<String, dynamic>? _adaptiveSuggestion;
   Map<String, dynamic>? _todayStats;
   bool _isLoading = true;
@@ -225,7 +224,7 @@ class _FocusSetupScreenState extends State<FocusSetupScreen> {
                 child: ChoiceChip(
                   label: Text('$duration'),
                   labelStyle: TextStyle(
-                    color: _selectedDuration == duration ? Colors.white : context.prep.ink,
+                    color: _selectedDuration == duration ? context.prep.onAccent : context.prep.ink,
                     fontWeight: _selectedDuration == duration ? FontWeight.w600 : FontWeight.normal,
                   ),
                   selected: _selectedDuration == duration,
@@ -560,7 +559,7 @@ class _FocusSetupScreenState extends State<FocusSetupScreen> {
       onPressed: _startFocusSession,
       style: FilledButton.styleFrom(
         backgroundColor: context.prep.accent,
-        foregroundColor: Colors.white,
+        foregroundColor: context.prep.onAccent,
         padding: EdgeInsets.symmetric(vertical: 20),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(R.btn),

@@ -279,7 +279,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                     Icon(Icons.layers, color: c.accent, size: 15),
                                     const SizedBox(width: 6),
                                     Text(
-                                      'For SSC · Banking · UPSC & more',
+                                      'For curious minds with busy days',
                                       style: TextStyle(color: c.accent, fontWeight: FontWeight.w800, fontSize: 12.5),
                                     ),
                                   ],
@@ -288,7 +288,7 @@ class _AuthScreenState extends State<AuthScreen> {
                               const SizedBox(height: 24),
                               // Heading
                               Text(
-                                'Crack your exam,\none card at a time.',
+                                'Learn something new,\none card at a time.',
                                 style: TextStyle(
                                   color: c.ink,
                                   fontSize: 48,
@@ -300,7 +300,7 @@ class _AuthScreenState extends State<AuthScreen> {
                               const SizedBox(height: 16),
                               // Subtitle
                               Text(
-                                'Bite-sized flashcards, full-length mock tests that mirror the real exam, and analytics that tell you exactly what to study next.',
+                                'Bite-sized picture cards, quick quizzes and a daily streak. Five minutes on the metro is enough.',
                                 style: TextStyle(color: c.ink2, fontSize: 16, height: 1.5),
                               ),
                               const SizedBox(height: 36),
@@ -327,7 +327,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                     style: OutlinedButton.styleFrom(
                                       padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 18),
                                     ),
-                                    child: const Text('Take a demo test'),
+                                    child: const Text('Try it as a guest'),
                                   ),
                                 ],
                               ),
@@ -335,11 +335,11 @@ class _AuthScreenState extends State<AuthScreen> {
                               // Trust Stats
                               Row(
                                 children: [
-                                  _buildTrustStat('2.4M+', 'Aspirants', c),
+                                  _buildTrustStat('2,700+', 'Picture cards', c),
                                   _buildTrustDivider(c),
-                                  _buildTrustStat('40k+', 'Practice questions', c),
+                                  _buildTrustStat('3,700+', 'Practice questions', c),
                                   _buildTrustDivider(c),
-                                  _buildTrustStat('4.8★', 'Play Store', c),
+                                  _buildTrustStat('5 min', 'A day is enough', c),
                                 ],
                               ),
                             ],
@@ -391,7 +391,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     
                     // Headline Text
                     Text(
-                      'Unlock Your\nPotential',
+                      'Learn a little,\nevery day',
                       style: TextStyle(
                         color: c.ink,
                         fontSize: 40,
@@ -402,7 +402,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Access your premium study planner and adaptive mock tests.',
+                      'Short lessons, picture cards and a streak to keep you going.',
                       style: TextStyle(color: c.ink2, fontSize: 16),
                     ),
                     const SizedBox(height: 36),
@@ -498,7 +498,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         const SizedBox(height: 48),
                         _buildActionButton(
                           onPressed: _isLoading ? null : _handlePhoneAuthVerification,
-                          label: 'Verify & Enter Dashboard',
+                          label: 'Verify and continue',
                         ),
                       ]
                     ] else ...[
@@ -536,7 +536,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       const SizedBox(height: 48),
                       _buildActionButton(
                         onPressed: _isLoading ? null : _handleEmailAuth,
-                        label: _isSignUp ? 'Create Mission Account' : 'Start Preparation',
+                        label: _isSignUp ? 'Create account' : 'Sign in',
                       ),
                     ],
                     const SizedBox(height: 24),
@@ -582,7 +582,7 @@ class _AuthScreenState extends State<AuthScreen> {
           Row(
             children: [
               _buildDesktopNavLink('Features', c),
-              _buildDesktopNavLink('Exams', c),
+              _buildDesktopNavLink('Subjects', c),
               _buildDesktopNavLink('Pricing', c),
               _buildDesktopNavLink('Community', c),
             ],
@@ -696,13 +696,13 @@ class _AuthScreenState extends State<AuthScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(color: c.accentWeak, borderRadius: BorderRadius.circular(8)),
                       child: Text(
-                        'Quantitative Aptitude',
+                        'History',
                         style: TextStyle(color: c.accent, fontSize: 11.5, fontWeight: FontWeight.bold),
                       ),
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'A sum doubles in 8 years at simple interest. When does it triple?',
+                      'Which Mughal emperor built the Taj Mahal?',
                       style: TextStyle(color: c.ink, fontSize: 14.5, fontWeight: FontWeight.bold, height: 1.45),
                     ),
                     const SizedBox(height: 20),
@@ -730,14 +730,14 @@ class _AuthScreenState extends State<AuthScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'EXAM READINESS',
+                      'THIS WEEK',
                       style: TextStyle(color: c.ink3, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1),
                     ),
                     const SizedBox(height: 16),
                     Row(
                       children: [
                         Text(
-                          '72%',
+                          '71%',
                           style: TextStyle(color: c.accent, fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: -1.0),
                         ),
                         const SizedBox(width: 14),
@@ -748,7 +748,7 @@ class _AuthScreenState extends State<AuthScreen> {
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(10),
                                 child: LinearProgressIndicator(
-                                  value: 0.72,
+                                  value: 0.71,
                                   backgroundColor: c.bg2,
                                   color: c.accent,
                                   minHeight: 6,
@@ -756,7 +756,7 @@ class _AuthScreenState extends State<AuthScreen> {
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                'On track for SSC CGL',
+                                '5 of 7 days learned',
                                 style: TextStyle(color: c.ink3, fontSize: 11, fontWeight: FontWeight.w600),
                               ),
                             ],
@@ -857,8 +857,8 @@ class _AuthScreenState extends State<AuthScreen> {
                   const SizedBox(height: 6),
                   Text(
                     _isSignUp
-                        ? 'Sign up to build your custom dynamic prep path.'
-                        : 'Log in to continue your prep where you left off.',
+                        ? 'Sign up and start your first lesson.'
+                        : 'Log in to pick up where you left off.',
                     style: TextStyle(color: c.ink2, fontSize: 13.5),
                     textAlign: TextAlign.center,
                   ),
@@ -897,7 +897,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           minimumSize: const Size(double.infinity, 50),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         ),
-                        child: _isLoading ? const CircularProgressIndicator(color: Colors.white) : const Text('Send Verification OTP'),
+                        child: _isLoading ? CircularProgressIndicator(color: c.onAccent) : const Text('Send Verification OTP'),
                       ),
                     ] else ...[
                       Row(
@@ -934,7 +934,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           minimumSize: const Size(double.infinity, 50),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         ),
-                        child: _isLoading ? const CircularProgressIndicator(color: Colors.white) : const Text('Verify & Enter Dashboard'),
+                        child: _isLoading ? CircularProgressIndicator(color: c.onAccent) : const Text('Verify and continue'),
                       ),
                     ]
                   ] else ...[
@@ -953,7 +953,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                       child: _isLoading
-                          ? const CircularProgressIndicator(color: Colors.white)
+                          ? CircularProgressIndicator(color: c.onAccent)
                           : Text(_isSignUp ? 'Sign Up' : 'Log in'),
                     ),
                   ],
@@ -1077,7 +1077,7 @@ class _AuthScreenState extends State<AuthScreen> {
             label,
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: isActive ? Colors.white : c.ink2,
+              color: isActive ? c.onAccent : c.ink2,
               fontWeight: FontWeight.bold,
               fontSize: 14,
             ),
@@ -1103,7 +1103,7 @@ class _AuthScreenState extends State<AuthScreen> {
             label,
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: isActive ? Colors.white : c.ink2,
+              color: isActive ? c.ink : c.ink2,
               fontWeight: FontWeight.bold,
               fontSize: 13,
             ),
@@ -1240,10 +1240,10 @@ class _AuthScreenState extends State<AuthScreen> {
             elevation: 0,
           ),
           child: _isLoading
-              ? const CircularProgressIndicator(color: Colors.white)
+              ? CircularProgressIndicator(color: c.onAccent)
               : Text(
                   label,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: c.onAccent),
                 ),
         ),
       ),

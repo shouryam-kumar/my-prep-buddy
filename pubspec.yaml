@@ -39,7 +39,6 @@ dependencies:
   fl_chart: ^1.2.0
   supabase_flutter: ^2.12.4
   intl: ^0.19.0
-  google_sign_in: ^6.2.1
   provider: ^6.1.2
   flutter_dotenv: ^5.1.0
   shared_preferences: ^2.5.5
@@ -49,6 +48,7 @@ dependencies:
   just_audio: ^0.10.6
   installed_apps: ^2.1.1
   cached_network_image: ^3.4.1
+  share_plus: ^13.3.1
 
 dev_dependencies:
   flutter_test:
@@ -61,6 +61,7 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  fake_async: ^1.3.3
 
 flutter_native_splash:
   color: "#1A1828"
@@ -85,7 +86,7 @@ flutter:
     - assets/images/custom_splash.png
     - .env.public
     - assets/audio/
-    - assets/google_fonts/ # Figtree, bundled so a first launch offline uses it
+    - assets/google_fonts/ # Lexend, bundled so a first launch offline uses it
 
 
   # An image asset can refer to one or more resolution-specific "variants", see

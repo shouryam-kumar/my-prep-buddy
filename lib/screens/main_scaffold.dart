@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
@@ -148,41 +147,21 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
     );
   }
 
-  String _getTitle(int index) {
-    switch (index) {
-      case 0:
-        return 'Home';
-      case 1:
-        return 'Explore';
-      case 2:
-        return 'Learn';
-      case 3:
-        return 'Mock tests';
-      case 4:
-        return 'Profile';
-      default:
-        return 'Medha';
-    }
-  }
+  String _getTitle(int index) => switch (index) {
+        0 => 'Feed',
+        1 => 'Community',
+        2 => 'Mock tests',
+        3 => 'Me',
+        _ => 'Medha',
+      };
 
-  String _getSubtitle(int index) {
-    switch (index) {
-      case 0:
-        return _profile?.fullName == null
-            ? "Here's your plan for today."
-            : "Welcome back, ${_profile!.fullName} — here's your plan for today.";
-      case 1:
-        return "Browse every subject and topic.";
-      case 2:
-        return "Today's topic: read the cards, then practise.";
-      case 3:
-        return "Full-length and sectional tests that match the real exam.";
-      case 4:
-        return "Your progress, posts and settings.";
-      default:
-        return '';
-    }
-  }
+  String _getSubtitle(int index) => switch (index) {
+        0 => 'Cards picked for you, one topic at a time.',
+        1 => 'Ask, answer and share tips.',
+        2 => "Quizzes and timed tests on what you've learned.",
+        3 => 'Your streak, XP and settings.',
+        _ => '',
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -241,7 +220,7 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
                                 )
                               ],
                             ),
-                            child: const Icon(Icons.school_rounded, color: Colors.white, size: 21),
+                            child: Icon(Icons.school_rounded, color: c.onAccent, size: 21),
                           ),
                           const SizedBox(width: 11),
                           Text(
@@ -262,11 +241,10 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              _buildDesktopNavItem(0, Icons.home_outlined, Icons.home, 'Home'),
-                              _buildDesktopNavItem(1, Icons.explore_outlined, Icons.explore, 'Explore'),
-                              _buildDesktopNavItem(2, Icons.play_circle_outline_rounded, Icons.play_circle_rounded, 'Learn'),
-                              _buildDesktopNavItem(3, Icons.quiz_outlined, Icons.quiz, 'Mock tests'),
-                              _buildDesktopNavItem(4, Icons.person_outline_rounded, Icons.person_rounded, 'Profile'),
+                              _buildDesktopNavItem(0, Icons.view_agenda_outlined, Icons.view_agenda_rounded, 'Feed'),
+                              _buildDesktopNavItem(1, Icons.people_outline_rounded, Icons.people_rounded, 'Community'),
+                              _buildDesktopNavItem(2, Icons.quiz_outlined, Icons.quiz, 'Mock tests'),
+                              _buildDesktopNavItem(3, Icons.person_outline_rounded, Icons.person_rounded, 'Me'),
                             ],
                           ),
                         ),
@@ -290,7 +268,7 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
                                     color: c.accent,
                                     borderRadius: BorderRadius.circular(10),
                                   ),
-                                  child: const Icon(Icons.local_fire_department_rounded, color: Colors.white, size: 18),
+                                  child: Icon(Icons.local_fire_department_rounded, color: c.onAccent, size: 18),
                                 ),
                                 const SizedBox(width: 11),
                                 Expanded(
@@ -332,7 +310,7 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
                                   gradient: LinearGradient(
-                                    colors: [c.accent, Colors.pinkAccent],
+                                    colors: [c.accent, c.accent],
                                     begin: Alignment.topLeft,
                                     end: Alignment.bottomRight,
                                   ),
@@ -340,8 +318,8 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
                                 child: Center(
                                   child: Text(
                                     (_profile?.fullName ?? 'Aarav').substring(0, 1).toUpperCase(),
-                                    style: const TextStyle(
-                                      color: Colors.white,
+                                    style: TextStyle(
+                                      color: c.onAccent,
                                       fontWeight: FontWeight.bold,
                                       fontSize: 15,
                                     ),
@@ -364,7 +342,7 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     Text(
-                                      _profile?.targetExam ?? 'Learning with Medha',
+                                      'Learning with Medha',
                                       style: TextStyle(
                                         color: c.ink3,
                                         fontSize: 12,
@@ -548,39 +526,24 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
                 ),
               ),
             ),
-            bottomNavigationBar: SafeArea(
-              bottom: true,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: Container(
-                  height: 72,
-                  decoration: BoxDecoration(
-                    color: c.surface.withValues(alpha: 0.86),
-                    borderRadius: BorderRadius.circular(26),
-                    border: Border.all(color: c.line, width: 1.5),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.06),
-                        blurRadius: 16,
-                        offset: const Offset(0, 4),
-                      ),
+            // A plain bar, like the feed mockup: Feed · Community · Tests · Me.
+            bottomNavigationBar: Container(
+              decoration: BoxDecoration(
+                color: c.bg,
+                border: Border(top: BorderSide(color: c.line)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: SizedBox(
+                  height: 60,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      _buildNavItem(0, Icons.view_agenda_outlined, Icons.view_agenda_rounded, 'Feed'),
+                      _buildNavItem(1, Icons.people_outline_rounded, Icons.people_rounded, 'Community'),
+                      _buildNavItem(2, Icons.quiz_outlined, Icons.quiz, 'Tests'),
+                      _buildNavItem(3, Icons.person_outline_rounded, Icons.person_rounded, 'Me'),
                     ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(26),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                        children: [
-                          _buildNavItem(0, Icons.home_outlined, Icons.home, 'Home'),
-                          _buildNavItem(1, Icons.explore_outlined, Icons.explore, 'Explore'),
-                          _buildLearnNavItem(),
-                          _buildNavItem(3, Icons.quiz_outlined, Icons.quiz, 'Tests'),
-                          _buildNavItem(4, Icons.person_outline_rounded, Icons.person_rounded, 'Profile'),
-                        ],
-                      ),
-                    ),
                   ),
                 ),
               ),
@@ -661,10 +624,10 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
                     color: accent,
                     borderRadius: BorderRadius.circular(999),
                   ),
-                  child: const Text(
+                  child: Text(
                     '3',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: context.prep.on(accent),
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
                     ),
@@ -678,45 +641,6 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
   }
 
   /// The centre tab: a raised brand button (E5), the one primary action.
-  Widget _buildLearnNavItem() {
-    final c = context.prep;
-    final isSelected = widget.navigationShell.currentIndex == 2;
-    return Expanded(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => _goBranch(2),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 48,
-              height: 32,
-              decoration: BoxDecoration(
-                color: c.accent,
-                borderRadius: BorderRadius.circular(11),
-                boxShadow: [BoxShadow(color: Color.lerp(c.accent, Colors.black, 0.35)!, offset: const Offset(0, 3))],
-              ),
-              child: Icon(Icons.play_arrow_rounded, color: c.onAccent, size: 24),
-            ),
-            const SizedBox(height: 4),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                'Learn',
-                maxLines: 1,
-                style: TextStyle(
-                  color: isSelected ? c.accent : c.ink2,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildNavItem(int index, IconData icon, IconData selectedIcon, String label) {
     final c = context.prep;
     final isSelected = widget.navigationShell.currentIndex == index;

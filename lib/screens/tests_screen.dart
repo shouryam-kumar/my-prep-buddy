@@ -41,7 +41,7 @@ class _TestsScreenState extends State<TestsScreen> {
   String _readinessSubtitle() {
     if (_readiness == null) return 'Loading your progress…';
     final parts = <String>[];
-    if (_readiness! > 0) parts.add('Readiness ${(_readiness! * 100).round()}%');
+    if (_readiness! > 0) parts.add('Progress ${(_readiness! * 100).round()}%');
     if (_lastMock != null) {
       parts.add('last mock scored ${(_lastMock!['score'] as num).round()}/${_lastMock!['total_questions']}');
     }
@@ -96,7 +96,7 @@ class _TestsScreenState extends State<TestsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Your test readiness',
+                              'Your progress',
                               style: TextStyle(color: c.ink, fontWeight: FontWeight.w800, fontSize: 16),
                             ),
                             const SizedBox(height: 2),
@@ -180,7 +180,7 @@ class _TestsScreenState extends State<TestsScreen> {
                           label: Text(
                             subj,
                             style: TextStyle(
-                              color: isSelected ? Colors.white : c.ink2,
+                              color: isSelected ? c.onAccent : c.ink2,
                               fontWeight: FontWeight.w800,
                               fontSize: 12,
                             ),
@@ -223,7 +223,7 @@ class _TestsScreenState extends State<TestsScreen> {
                       data: SliderThemeData(
                         activeTrackColor: c.accent,
                         inactiveTrackColor: c.line,
-                        thumbColor: Colors.white,
+                        thumbColor: c.accent,
                         trackHeight: 4,
                       ),
                       child: Slider(
@@ -253,7 +253,7 @@ class _TestsScreenState extends State<TestsScreen> {
                       data: SliderThemeData(
                         activeTrackColor: c.accent,
                         inactiveTrackColor: c.line,
-                        thumbColor: Colors.white,
+                        thumbColor: c.accent,
                         trackHeight: 4,
                       ),
                       child: Slider(

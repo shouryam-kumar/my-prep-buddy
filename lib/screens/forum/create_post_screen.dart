@@ -5,15 +5,18 @@ import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 
 class CreatePostScreen extends StatefulWidget {
-  const CreatePostScreen({super.key});
+  /// The card this post is about ("Discuss" on a card), if any.
+  final String? cardId;
+  final String? cardTitle;
+  const CreatePostScreen({super.key, this.cardId, this.cardTitle});
 
   @override
   State<CreatePostScreen> createState() => _CreatePostScreenState();
 }
 
 class _CreatePostScreenState extends State<CreatePostScreen> {
-  String _selectedTag = 'General';
-  final _tags = ['General', 'Strategy', 'Doubt', 'Exam News'];
+  late String _selectedTag = widget.cardId != null ? 'Doubt' : 'General';
+  final _tags = ['General', 'Study tips', 'Doubt', 'News'];
   
   final _titleController = TextEditingController();
   final _contentController = TextEditingController();
@@ -38,7 +41,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     
     try {
       final service = context.read<SupabaseService>();
-      await service.createForumPost(title, content, _selectedTag);
+      await service.createForumPost(title, content, _selectedTag, cardId: widget.cardId);
       if (mounted) {
         context.pop();
       }
@@ -124,6 +127,19 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (widget.cardTitle != null)
+              Container(
+                color: c.surface,
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: Row(children: [
+                  Icon(Icons.style_outlined, size: 18, color: c.ink2),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text('About: ${widget.cardTitle}',
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: c.ink)),
+                  ),
+                ]),
+              ),
             // Tag Selector
             Container(
               decoration: BoxDecoration(
@@ -142,7 +158,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                         label: Text(
                           tag,
                           style: TextStyle(
-                            color: isSelected ? Colors.white : c.ink2,
+                            color: isSelected ? c.onAccent : c.ink2,
                             fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
                             fontSize: 12,
                           ),
@@ -153,7 +169,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                         },
                         backgroundColor: c.bg,
                         selectedColor: c.accent,
-                        checkmarkColor: Colors.white,
+                        checkmarkColor: c.onAccent,
                         side: BorderSide(
                           color: isSelected ? c.accent : c.line,
                         ),

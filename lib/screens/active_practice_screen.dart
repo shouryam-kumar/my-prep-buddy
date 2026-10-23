@@ -117,7 +117,7 @@ class _ActivePracticeScreenState extends State<ActivePracticeScreen> {
       case 1: return 'EASY';
       case 2: return 'MEDIUM';
       case 3: return 'HARD';
-      default: return 'MISSION';
+      default: return 'PRACTICE';
     }
   }
 
@@ -398,7 +398,7 @@ class _ActivePracticeScreenState extends State<ActivePracticeScreen> {
                           : Text(
                               'CHECK ANSWER',
                               style: TextStyle(
-                                color: _selectedOption != null ? Colors.white : c.ink3,
+                                color: _selectedOption != null ? c.onAccent : c.ink3,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),

@@ -242,9 +242,9 @@ class SessionSummaryScreen extends StatelessWidget {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
                     elevation: 0,
                   ),
-                  child: const Text(
+                  child: Text(
                     'CONTINUE TO PATH',
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14, letterSpacing: 1.2),
+                    style: TextStyle(color: c.onAccent, fontWeight: FontWeight.bold, fontSize: 14, letterSpacing: 1.2),
                   ),
                 ),
               ),

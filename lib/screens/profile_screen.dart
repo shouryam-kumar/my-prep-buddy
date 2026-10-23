@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:exam_prep_os/learn/levels.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -199,7 +198,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               backgroundColor: c.accent,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
-            child: const Text('Save Name', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: Text('Save Name', style: TextStyle(color: c.onAccent, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -276,11 +275,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       );
     }
 
-    final displayName = _profile?.fullName ?? 'Aspirant';
-    final int xp = _isOwnProfile ? context.watch<StreakService>().state.totalXp : (_profile?.totalXp ?? 0);
-    final lvl = Level.fromXp(xp); // same formula as Community
-    final int level = lvl.level;
-    final double levelProgress = lvl.progress;
+    final displayName = _profile?.fullName ?? 'Learner';
 
     return Scaffold(
       backgroundColor: c.bg,
@@ -325,7 +320,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Avatar, Name, Bio Header
-                  Center(child: _buildAvatarHeader(displayName, level, levelProgress, c)),
+                  Center(child: _buildAvatarHeader(displayName, c)),
                   const SizedBox(height: 24),
 
                   // Posts / Mocks / Joined
@@ -337,7 +332,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: 28),
 
                   if (_isOwnProfile) ...[
-                    _buildSectionHeader('SUBJECT MASTERY'),
+                    _buildSectionHeader('CARDS READ BY SUBJECT'),
                     const SizedBox(height: 12),
                     SubjectMasteryRings(key: ValueKey('rings$_refreshes')),
                     const SizedBox(height: 24),
@@ -378,7 +373,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   _buildSectionHeader(
                     'RECENT POSTS',
                     actionText: 'Forum',
-                    onAction: () => context.push('/forum'),
+                    onAction: () => context.go('/community'),
                   ),
                   const SizedBox(height: 12),
                   _buildRecentPosts(c),
@@ -392,31 +387,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildAvatarHeader(String name, int level, double progress, PrepColors c) {
+  Widget _buildAvatarHeader(String name, PrepColors c) {
     return Column(
       children: [
         Stack(
           alignment: Alignment.center,
           children: [
-            // Outer progress ring
-            Container(
-              width: 104,
-              height: 104,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: context.prep.xp.withValues(alpha: 0.2),
-                  width: 3.5,
-                ),
-              ),
-              child: CircularProgressIndicator(
-                value: progress,
-                strokeWidth: 3.5,
-                color: context.prep.xp,
-                backgroundColor: Colors.transparent,
-              ),
-            ),
-            // Solid Green Avatar Circle
+            // Avatar (no level ring or pill: user levels were removed 22 Oct)
             Container(
               width: 86,
               height: 86,
@@ -427,33 +404,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               alignment: Alignment.center,
               child: Text(
                 name.isNotEmpty ? name[0].toUpperCase() : 'P',
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: context.prep.onAccent,
                   fontSize: 38,
                   fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            // Level Pill
-            Positioned(
-              bottom: 0,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                decoration: BoxDecoration(
-                  color: Color.lerp(context.prep.accent, Colors.black, 0.3),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: Theme.of(context).scaffoldBackgroundColor,
-                    width: 2,
-                  ),
-                ),
-                child: Text(
-                  'Level $level',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 10.5,
-                  ),
                 ),
               ),
             ),
@@ -483,23 +437,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 padding: EdgeInsets.zero,
               ),
             ]
-          ],
-        ),
-        const SizedBox(height: 10),
-        // Details Row (Exam)
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.assignment_turned_in_outlined, color: c.ink3, size: 15),
-            const SizedBox(width: 4),
-            Text(
-              _profile?.targetExam ?? 'No target exam set',
-              style: TextStyle(
-                color: c.ink3,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
           ],
         ),
       ],
@@ -1062,12 +999,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  /// Places that used to be tabs (Progress, Community) plus tools.
+  /// Progress plus tools. (Community is a tab; the planner was removed.)
   Widget _buildMoreLinks(PrepColors c) {
     final links = [
-      (Icons.insights_rounded, 'Your progress', 'Readiness, accuracy and pace', '/analytics'),
-      (Icons.people_alt_rounded, 'Community', 'Ask, answer and share tips', '/forum'),
-      (Icons.event_note_rounded, 'Study planner', 'Your week, day by day', '/planner'),
+      (Icons.insights_rounded, 'Your progress', 'Progress, accuracy and pace', '/analytics'),
       (Icons.psychology_rounded, 'Medha Focus', 'Deep-focus sessions', '/focus/setup'),
       (Icons.settings_rounded, 'Settings', 'Theme, goals and account', '/settings'),
     ];

@@ -1,10 +1,7 @@
-import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/models/focus_session.dart';
-import 'package:exam_prep_os/models/focus_preferences.dart';
-import 'package:exam_prep_os/services/focus_service.dart';
 
 class FocusCompletionScreen extends StatefulWidget {
   final Map<String, dynamic> results;

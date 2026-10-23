@@ -13,10 +13,10 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Figtree ships with the app (assets/google_fonts); list its licence.
+  // Lexend ships with the app (assets/google_fonts); list its licence.
   LicenseRegistry.addLicense(() async* {
     final license = await rootBundle.loadString('assets/google_fonts/OFL.txt');
-    yield LicenseEntryWithLineBreaks(['Figtree'], license);
+    yield LicenseEntryWithLineBreaks(['Lexend'], license);
   });
 
   // Load environment variables
@@ -72,6 +72,11 @@ class ExamPrepApp extends StatelessWidget {
       darkTheme: buildPrepTheme(brightness: Brightness.dark),
       themeMode: themeController.themeMode,
       routerConfig: appRouter,
+      // Status bar icons follow the theme (dark icons on the white light theme).
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: prepOverlayStyle(Theme.of(context).brightness),
+        child: child!,
+      ),
     );
   }
 }

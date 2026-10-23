@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:exam_prep_os/learn/levels.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
-import 'package:exam_prep_os/widgets/content_cards.dart';
 
 class PostDetailScreen extends StatefulWidget {
   final Map<String, dynamic> post;
@@ -75,7 +73,6 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     }
   }
 
-  String _calculateTitle(int? xp) => xp == null ? Level.fromXp(0).title : Level.fromXp(xp).label;
 
   String _formatTimeAgo(String isoDate) {
     final date = DateTime.tryParse(isoDate);
@@ -91,9 +88,8 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   Widget build(BuildContext context) {
     final c = context.prep;
     final profiles = widget.post['profiles'] as Map<String, dynamic>? ?? {};
-    final userName = profiles['full_name'] ?? 'Aspirant';
+    final userName = profiles['full_name'] ?? 'Learner';
     final userXp = profiles['total_xp'] as int?;
-    final userTitle = _calculateTitle(userXp);
     final tag = widget.post['tag'] ?? 'General';
     final upvotes = widget.post['upvote_count'] ?? 0;
 
@@ -170,7 +166,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    '${_formatTimeAgo(widget.post['created_at'])} · SSC CGL',
+                                    _formatTimeAgo(widget.post['created_at']),
                                     style: TextStyle(
                                       color: c.ink3,
                                       fontSize: 12,
@@ -321,9 +317,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                         children: List.generate(_comments.length, (index) {
                           final comment = _comments[index];
                           final cProfiles = comment['profiles'] as Map<String, dynamic>? ?? {};
-                          final cName = cProfiles['full_name'] ?? 'Aspirant';
-                          final cXp = cProfiles['total_xp'] as int?;
-                          final cTitle = _calculateTitle(cXp);
+                          final cName = cProfiles['full_name'] ?? 'Learner';
                           final isAccepted = comment['is_accepted_answer'] == true;
 
                           // Seed dummy upvote count for comments visually
@@ -363,24 +357,6 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                                               fontSize: 13.5,
                                             ),
                                           ),
-                                          const SizedBox(width: 6),
-                                          if (cTitle.contains('Topper') || cXp != null && cXp > 300)
-                                            Container(
-                                              margin: const EdgeInsets.only(right: 6),
-                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                              decoration: BoxDecoration(
-                                                color: c.goodWeak,
-                                                borderRadius: BorderRadius.circular(4),
-                                              ),
-                                              child: Text(
-                                                'Topper',
-                                                style: TextStyle(
-                                                  color: c.good,
-                                                  fontWeight: FontWeight.w800,
-                                                  fontSize: 9.5,
-                                                ),
-                                              ),
-                                            ),
                                         ],
                                       ),
                                       const SizedBox(height: 3),

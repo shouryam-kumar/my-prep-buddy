@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/models/topic.dart';
-import 'package:exam_prep_os/models/profile.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:exam_prep_os/widgets/content_cards.dart';
 import 'package:provider/provider.dart';
@@ -18,7 +17,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
   int _selectedTabIndex = 0;
   Map<String, dynamic>? _analyticsData;
   Map<String, dynamic>? _dashboardStats;
-  Profile? _profile;
   bool _isLoading = true;
 
   @override
@@ -32,12 +30,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
     try {
       final data = await service.getDetailedAnalytics();
       final stats = await service.getDashboardStats();
-      final profile = await service.getProfile();
       if (mounted) {
         setState(() {
           _analyticsData = data;
           _dashboardStats = stats;
-          _profile = profile;
           _isLoading = false;
         });
       }
@@ -181,7 +177,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
     final c = context.prep;
     
     final double readiness = (_analyticsData?['readinessIndex'] as num?)?.toDouble() ?? 0.0;
-    final targetExam = _profile?.targetExam ?? 'your exam';
 
     // Stats: show a dash until there's real data behind them
     final avgScorePct = _calculateAvgScorePct();
@@ -204,7 +199,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
               Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  'EXAM READINESS',
+                  'OVERALL PROGRESS',
                   style: TextStyle(
                     color: c.ink3,
                     fontSize: 11.5,
@@ -261,7 +256,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        readiness > 0 ? 'Readiness for $targetExam' : 'Practise a few topics to build this',
+                        readiness <= 0
+                            ? 'Practise a few topics to build this'
+                            : 'Across everything you\'ve practised',
                         style: TextStyle(
                           color: c.ink2,
                           fontSize: 12.5,

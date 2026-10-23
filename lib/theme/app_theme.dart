@@ -1,15 +1,18 @@
 // ============================================================
 //  Medha — app_theme.dart
-//  Design tokens from Direction E5 (docs/design/medha-direction-e5.html).
-//  One colour system: indigo means "act", warm colours mean "reward",
-//  green/rose mean feedback, ice blue means the streak freeze.
+//  M6 black & white tokens (design/feed_mockups/feed_v2.html): the UI is
+//  black and white, the accent is the ink colour. Colour comes from the
+//  content (diagrams, subject dots), feedback (green/red), the flame and
+//  XP gold, and ice blue for the streak freeze.
 // ============================================================
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:provider/provider.dart';
 
-/// Brand (actions). Fixed: the colour roles only work if every screen agrees.
+/// Brand indigo, kept for the kolam logo only. Actions use PrepColors.accent
+/// (black on light, white on dark).
 const Color kAccent = Color(0xFF5B4EE6);
 
 /// Fixed semantic colors (do NOT derive from accent).
@@ -28,9 +31,11 @@ const List<Color> kDeckViolet    = [Color(0xFF2F8AD8), Color(0xFF6AAEF0)];
 /// Exposed as a ThemeExtension so widgets read `context.prep.surface2`
 /// etc. instead of hard-coding hexes.
 ///
-/// Roles: accent = actions · flame = streak & combo · xp/xpInk = XP, stars,
-/// trophy · good/bad = answer feedback · ice = streak freeze ·
-/// geo/pol/his/eco/ca = subject tags only (avatars, rings), never buttons.
+/// Roles: accent = actions (the ink colour; text on it uses onAccent) ·
+/// flame = streak & "Remember" · xp/xpInk = XP, stars, trophy ·
+/// good/bad = answer feedback · ice = streak freeze ·
+/// his/geo/eco/pol/ca = subject dots only (History orange, Geography blue,
+/// Economy purple, Polity teal), never buttons.
 /// ---------------------------------------------------------------
 @immutable
 class PrepColors extends ThemeExtension<PrepColors> {
@@ -52,50 +57,53 @@ class PrepColors extends ThemeExtension<PrepColors> {
   });
 
   static const PrepColors light = PrepColors(
-    bg: Color(0xFFF3F2F9),        // lilac-grey canvas
-    bg2: Color(0xFFEAE8F4),
-    surface: Color(0xFFFFFFFF),   // cards
-    surface2: Color(0xFFF8F7FC),
-    line: Color(0xFFE7E5F0),
-    lineStrong: Color(0xFFD9D6E8),
-    ink: Color(0xFF1C1A2E),
-    ink2: Color(0xFF5F5B78),
-    ink3: Color(0xFF8B87A3),
-    accent: kAccent,
-    accentWeak: Color(0xFFEDEBFD),
+    bg: Color(0xFFFFFFFF),
+    bg2: Color(0xFFF4F4F4),
+    surface: Color(0xFFF4F4F4),   // cards
+    surface2: Color(0xFFE9E9E9),
+    line: Color(0xFFE6E6E6),
+    lineStrong: Color(0xFFD4D4D4),
+    ink: Color(0xFF0A0A0A),
+    ink2: Color(0xFF525252),
+    ink3: Color(0xFF6B6B6B),
+    accent: Color(0xFF0A0A0A),
+    accentWeak: Color(0xFFEDEDED),
     onAccent: Color(0xFFFFFFFF),
-    good: kGood, goodWeak: Color(0xFFE3F5EC),
+    good: Color(0xFF16A05A), goodWeak: Color(0xFFE3F5EC),
     warn: kWarn, warnWeak: Color(0xFFFCF1DC),
-    bad: kBad, badWeak: Color(0xFFFDECEF),
+    bad: Color(0xFFD93A40), badWeak: Color(0xFFFDECEC),
     flame: Color(0xFFFF7A2E), flameWeak: Color(0xFFFFF0E6),
     xp: Color(0xFFE8A50E), xpInk: Color(0xFFB07A00),
     ice: Color(0xFF3B9EE0), iceWeak: Color(0xFFE6F3FC),
-    geo: Color(0xFF2F8AD8), pol: Color(0xFFCF5590), his: Color(0xFF149E88),
-    eco: Color(0xFFC98A14), ca: Color(0xFFE0603F),
+    geo: Color(0xFF2A78B4), pol: Color(0xFF0F8A7E), his: Color(0xFFD2601C),
+    eco: Color(0xFF7448C0), ca: Color(0xFFE0603F),
   );
 
   static const PrepColors dark = PrepColors(
-    bg: Color(0xFF121120),        // deep indigo-black canvas
-    bg2: Color(0xFF0D0C18),
-    surface: Color(0xFF1A1828),
-    surface2: Color(0xFF221F33),
-    line: Color(0xFF2A2740),
-    lineStrong: Color(0xFF383452),
-    ink: Color(0xFFEEEDF7),
-    ink2: Color(0xFFA9A6C2),
-    ink3: Color(0xFF807C99),
-    accent: Color(0xFF7B70F5),
-    accentWeak: Color(0xFF28244D),
-    onAccent: Color(0xFFFFFFFF),
-    good: Color(0xFF4FCE8F), goodWeak: Color(0xFF13301F),
+    bg: Color(0xFF000000),
+    bg2: Color(0xFF0A0A0A),
+    surface: Color(0xFF141414),   // cards
+    surface2: Color(0xFF1F1F1F),
+    line: Color(0xFF262626),
+    lineStrong: Color(0xFF333333),
+    ink: Color(0xFFF5F5F5),
+    ink2: Color(0xFFA3A3A3),
+    ink3: Color(0xFF8A8A8A),
+    accent: Color(0xFFF5F5F5),
+    accentWeak: Color(0xFF262626),
+    onAccent: Color(0xFF000000),
+    good: Color(0xFF2FBF71), goodWeak: Color(0xFF12301F),
     warn: Color(0xFFF0B44A), warnWeak: Color(0xFF33270F),
-    bad: Color(0xFFFF7D90), badWeak: Color(0xFF3A1A22),
-    flame: Color(0xFFFF8F4A), flameWeak: Color(0xFF3A2216),
+    bad: Color(0xFFF2555A), badWeak: Color(0xFF3A1A1C),
+    flame: Color(0xFFFF7A2E), flameWeak: Color(0xFF3A2216),
     xp: Color(0xFFF5C04A), xpInk: Color(0xFFF5C04A),
     ice: Color(0xFF6DBCF0), iceWeak: Color(0xFF15283A),
-    geo: Color(0xFF6AAEF0), pol: Color(0xFFEC86B5), his: Color(0xFF45C9B0),
-    eco: Color(0xFFE7B14A), ca: Color(0xFFF38A6E),
+    geo: Color(0xFF5AA0C8), pol: Color(0xFF3FB8A9), his: Color(0xFFE8793A),
+    eco: Color(0xFFA985D6), ca: Color(0xFFF38A6E),
   );
+
+  /// Readable text/icon colour on any solid [fill] (black or white).
+  Color on(Color fill) => fill.computeLuminance() > 0.4 ? const Color(0xFF0A0A0A) : const Color(0xFFFFFFFF);
 
   @override
   PrepColors copyWith({Color? accent}) => this; // tokens are fixed
@@ -153,9 +161,14 @@ const List<BoxShadow> kCardShadowDark = [
   BoxShadow(color: Color(0x66000000), blurRadius: 28, offset: Offset(0, 10)),
 ];
 
+/// Status bar and navigation bar icons for a theme brightness.
+SystemUiOverlayStyle prepOverlayStyle(Brightness brightness) =>
+    (brightness == Brightness.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+        .copyWith(statusBarColor: Colors.transparent);
+
 /// ---------------------------------------------------------------
-/// Build a ThemeData for a given brightness + accent.
-/// Font: Figtree (weights 400–800), as in the E5 mockups.
+/// Build a ThemeData for a given brightness.
+/// Font: Lexend (bundled in assets/google_fonts, weights 300–900).
 /// ---------------------------------------------------------------
 ThemeData buildPrepTheme({required Brightness brightness}) {
   final isDark = brightness == Brightness.dark;
@@ -163,7 +176,7 @@ ThemeData buildPrepTheme({required Brightness brightness}) {
   final accent = c.accent;
 
   final base = ThemeData(brightness: brightness, useMaterial3: true);
-  final textTheme = GoogleFonts.figtreeTextTheme(base.textTheme).apply(
+  final textTheme = GoogleFonts.lexendTextTheme(base.textTheme).apply(
     bodyColor: c.ink, displayColor: c.ink,
   );
 
@@ -171,9 +184,10 @@ ThemeData buildPrepTheme({required Brightness brightness}) {
     scaffoldBackgroundColor: c.bg,
     colorScheme: ColorScheme.fromSeed(
       seedColor: accent, brightness: brightness,
+      dynamicSchemeVariant: DynamicSchemeVariant.monochrome,
     ).copyWith(
-      primary: accent, surface: c.surface, onSurface: c.ink,
-      background: c.bg, secondary: accent,
+      primary: accent, onPrimary: c.onAccent, secondary: accent, onSecondary: c.onAccent,
+      surface: c.surface, onSurface: c.ink, error: c.bad,
     ),
     extensions: [c],
     textTheme: textTheme.copyWith(
@@ -186,13 +200,13 @@ ThemeData buildPrepTheme({required Brightness brightness}) {
       bodyMedium: textTheme.bodyMedium?.copyWith(fontSize: 13.5, height: 1.4, color: c.ink2),
       labelLarge: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800),                                        // button label
     ),
-    // Primary filled button = the orange CTA.
+    // Primary filled button: ink fill (black on light, white on dark).
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: accent, foregroundColor: c.onAccent,
         minimumSize: const Size(0, 52), padding: const EdgeInsets.symmetric(horizontal: 22),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
-        textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+        textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800, fontSize: 16),
       ),
     ),
     // Ghost button = outlined on surface.
@@ -202,13 +216,14 @@ ThemeData buildPrepTheme({required Brightness brightness}) {
         minimumSize: const Size(0, 52), padding: const EdgeInsets.symmetric(horizontal: 22),
         side: BorderSide(color: c.lineStrong, width: 1.5),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
-        textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+        textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800, fontSize: 16),
       ),
     ),
     dividerColor: c.line,
+    appBarTheme: AppBarTheme(systemOverlayStyle: prepOverlayStyle(brightness)),
     // Material 3 nav bar = the Android docked nav (active-indicator pill).
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: c.surface,
+      backgroundColor: c.bg,
       indicatorColor: c.accentWeak,
       labelTextStyle: WidgetStateProperty.all(
         TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c.ink2)),
@@ -218,17 +233,15 @@ ThemeData buildPrepTheme({required Brightness brightness}) {
   );
 }
 
-// Helper card decoration used everywhere (rounded surface + hairline + soft shadow).
+// Helper card decoration used everywhere (rounded surface + hairline, flat).
 BoxDecoration prepCard(BuildContext ctx, {double? radius}) {
   final c = ctx.prep;
-  final dark = Theme.of(ctx).brightness == Brightness.dark;
   // Read radius from ThemeController dynamically
   final double finalRadius = radius ?? Provider.of<ThemeController>(ctx, listen: false).cardRadius;
   return BoxDecoration(
     color: c.surface,
     borderRadius: BorderRadius.circular(finalRadius),
     border: Border.all(color: c.line, width: 1),
-    boxShadow: dark ? kCardShadowDark : kCardShadowLight,
   );
 }
 

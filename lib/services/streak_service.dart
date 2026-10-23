@@ -118,14 +118,10 @@ class StreakService extends ChangeNotifier {
     }
   }
 
-  /// On app open: the once-a-day bonus, then the settled streak.
+  /// On app open: the settled streak. (There is no daily open bonus any
+  /// more: XP comes from cards read and right answers, decided 22 Oct.)
   Future<void> onAppOpen() async {
     if (_client.auth.currentUser == null) return;
-    try {
-      await _client.rpc('claim_daily_bonus');
-    } catch (e) {
-      debugPrint('Streak: daily bonus failed: $e');
-    }
     await sync();
   }
 
@@ -137,22 +133,41 @@ class StreakService extends ChangeNotifier {
   /// Throws with the server's message (not enough XP, already have 2).
   Future<void> buyFreeze() => _call('buy_streak_freeze', rethrowErrors: true);
 
-  /// A screen learned new numbers (e.g. complete_lesson's result).
-  void refreshSoon() => sync();
+  /// Cards read in the feed (on screen about 2 seconds). The server pays
+  /// +2 XP for each first read and counts the day once 2 cards are read
+  /// (migration m6_card_reads). Returns the XP paid; throws when it can't
+  /// reach the server, so the caller keeps the cards to send later.
+  Future<int> recordCardReads(List<String> cardIds) async {
+    if (_client.auth.currentUser == null || cardIds.isEmpty) return 0;
+    final row = await _call('record_card_reads', params: {'p_card_ids': cardIds}, rethrowErrors: true);
+    return (row?['xp'] as num?)?.toInt() ?? 0;
+  }
 
-  Future<void> _call(String rpc, {bool rethrowErrors = false}) async {
-    if (_client.auth.currentUser == null) return;
+  Future<Map<String, dynamic>?> _call(String rpc, {Map<String, dynamic>? params, bool rethrowErrors = false}) async {
+    if (_client.auth.currentUser == null) return null;
     try {
-      final rows = await _client.rpc(rpc).timeout(const Duration(seconds: 10));
+      final rows = await _client.rpc(rpc, params: params).timeout(const Duration(seconds: 10));
       final row = (rows as List).first as Map<String, dynamic>;
       _set(StreakState.fromJson(row));
       (await SharedPreferences.getInstance()).setString(_cacheKey, jsonEncode(_state.toJson()));
       await _updateReminder();
+      return row;
     } catch (e) {
       debugPrint('Streak: $rpc failed: $e');
       if (rethrowErrors) rethrow;
+      return null;
     }
   }
+
+  /// XP changed on the server outside these calls (a quiz answer).
+  void setTotalXp(int total) => _set(StreakState(
+        streak: _state.streak,
+        maxStreak: _state.maxStreak,
+        freezes: _state.freezes,
+        activeToday: _state.activeToday,
+        freezeUsedYesterday: _state.freezeUsedYesterday,
+        totalXp: total,
+      ));
 
   void _set(StreakState next) {
     _state = next;
