@@ -7,9 +7,12 @@
 // which usernames exist.
 //
 // Tries are limited in two ways: 5 failures in 15 minutes per username from
-// one address (so a stranger can't lock someone out everywhere), and 50 per
-// username from all addresses together (so spreading guesses over many
-// addresses, or faking the address header, doesn't help much). A locked-out
+// one address (so a stranger can't lock someone out everywhere), and 20 per
+// username from all addresses together. The address comes from a header a
+// caller can fake, so the per-username cap is what really bounds guessing:
+// at most 20 passwords per account per 15 minutes. If the tries can't be
+// written down or counted, the function refuses rather than skipping the
+// limit. A locked-out
 // person can still sign in with email, phone or Google. Each try is written
 // down before the password is checked, so tries sent all at once still
 // count; a successful one is removed again.
@@ -26,7 +29,7 @@ const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
 });
 
 const MAX_PER_ADDRESS = 5;
-const MAX_PER_USERNAME = 50;
+const MAX_PER_USERNAME = 20;
 const WINDOW_MINUTES = 15;
 const MIN_REPLY_MS = 700;
 const USERNAME = /^[a-z0-9._]{3,20}$/;
@@ -59,11 +62,13 @@ async function signIn(username: string, password: string, ip: string | null): Pr
   const since = new Date(Date.now() - WINDOW_MINUTES * 60_000).toISOString();
   const recent = () =>
     admin.from("username_auth_attempts").select("id", { count: "exact", head: true }).eq("username", username).gte("at", since);
-  const [{ count: fromHere }, { count: overall }] = await Promise.all([
+  const [here, all] = await Promise.all([
     ip ? recent().eq("ip", ip) : recent().is("ip", null),
     recent(),
   ]);
-  if ((fromHere ?? 0) > MAX_PER_ADDRESS || (overall ?? 0) > MAX_PER_USERNAME) return reply(429, { error: "too_many" });
+  // If the tries can't be counted, the limit can't hold: refuse.
+  if (here.error || all.error || here.count == null || all.count == null) return reply(429, { error: "too_many" });
+  if (here.count > MAX_PER_ADDRESS || all.count > MAX_PER_USERNAME) return reply(429, { error: "too_many" });
 
   const account = await accountFor(username);
   if (account && (account.email || account.phone)) {
