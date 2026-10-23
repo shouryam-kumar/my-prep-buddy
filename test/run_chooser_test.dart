@@ -48,6 +48,15 @@ void main() {
     expect(c.next(skip: skip)!.id, 'g2');
   });
 
+  test('a new topic prefers an interest match among the next few', () {
+    final c = RunChooser([his, geo], likes: (id) => id == 'h3' || id == 'g2');
+    expect(c.next()!.id, 'h3'); // h1 and h2 don't match; h3 is within reach
+    expect(c.next()!.id, 'g2');
+    // No match within reach: starter order as usual.
+    final d = RunChooser([his], likes: (id) => false);
+    expect(d.next()!.id, 'h1');
+  });
+
   test('null when nothing is left', () {
     final c = RunChooser([
       [_t('a', 'S')],

@@ -54,6 +54,7 @@ List<String> _kinds(List<FeedPage> pages) => [
           CheckPage x => 'check L${x.level}',
           BridgePage _ => 'bridge',
           BundlePage x => x.bundle.id,
+          InterestsPage _ => 'interests',
         },
     ];
 

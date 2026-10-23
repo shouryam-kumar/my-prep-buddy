@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:exam_prep_os/feed/bundle_repository.dart';
 import 'package:exam_prep_os/feed/feed_models.dart';
+import 'package:exam_prep_os/feed/interests.dart';
 import 'package:exam_prep_os/feed/run_chooser.dart';
 import 'package:exam_prep_os/feed/topic_state.dart';
 import 'package:exam_prep_os/learn/feed_repository.dart';
@@ -91,17 +92,31 @@ class FeedController extends ChangeNotifier {
   /// Each loaded topic's bundles (for "Too easy" and failed checks).
   final Map<String, List<Bundle>> _bundlesOf = {};
 
+  /// The interest list and the reader's picks (they weight For you).
+  List<Interest> interests = const [];
+  Set<String> myInterests = {};
+  Map<String, Set<String>> _topicInterests = const {};
+  /// Ask with the interests card this session (not asked before, no picks).
+  bool _askInterests = false;
+  int _runsThisSession = 0;
+
   /// Fixed bundles to show instead of the endless feed (the card samples on
   /// the hidden design page).
   final List<Bundle>? samples;
 
-  FeedController({BundleRepository? repo, TopicState? topics, this.samples})
+  FeedController({BundleRepository? repo, TopicState? topics, InterestsRepository? interestsRepo, this.samples})
       : _repo = repo ?? BundleRepository(),
-        topics = topics ?? TopicState(offline: samples != null);
+        topics = topics ?? TopicState(offline: samples != null),
+        _interestsRepo = interestsRepo;
+
+  final InterestsRepository? _interestsRepo;
 
   static const _progressKey = 'feed_progress_v1';
   static const _startedKey = 'feed_started_v1';
   static const _chooserKey = 'feed_chooser_v1';
+  static const _askedKey = 'feed_interests_asked';
+  /// The interests card comes after this many runs.
+  static const askAfterRuns = 3;
 
   Future<void> start() async {
     if (samples != null) {
@@ -119,6 +134,7 @@ class FeedController extends ChangeNotifier {
       _done.addAll(List<String>.from(jsonDecode(prefs.getString(_progressKey) ?? '[]') as List));
       _started.addAll(prefs.getStringList(_startedKey) ?? const []);
       await topics.load();
+      await _loadInterests(prefs);
       // The saved topic list first (fast, and works offline); the network
       // only when nothing is saved yet.
       subjects = await _repo.subjects(cachedOnly: true).catchError((_) => <List<FeedTopic>>[]);
@@ -139,11 +155,47 @@ class FeedController extends ChangeNotifier {
     }
   }
 
+  Future<void> _loadInterests(SharedPreferences prefs) async {
+    final repo = _interestsRepo;
+    if (repo == null) return;
+    try {
+      interests = await repo.all();
+      _topicInterests = await repo.topicInterests();
+      myInterests = await repo.mine();
+    } catch (e) {
+      debugPrint('Feed: interests not loaded ($e)');
+    }
+    _askInterests = interests.isNotEmpty && myInterests.isEmpty && !(prefs.getBool(_askedKey) ?? false);
+  }
+
+  /// Whether a topic matches the reader's interests; null when they have none.
+  bool Function(String)? get _likes {
+    if (myInterests.isEmpty) return null;
+    return InterestMatcher(all: interests, topicInterests: _topicInterests, picks: myInterests).matches;
+  }
+
+  /// The interests card was answered: save the picks (none when skipped)
+  /// and use them from the next new topic.
+  Future<void> setInterests(Set<String> picks, {required bool skipped}) async {
+    _askInterests = false;
+    await (await SharedPreferences.getInstance()).setBool(_askedKey, true);
+    if (skipped) return;
+    myInterests = {...picks};
+    _chooser?.likes = _likes;
+    try {
+      await _interestsRepo?.save(picks);
+    } catch (e) {
+      debugPrint('Feed: interests not saved ($e)');
+    }
+  }
+
   void _setPlanner(SharedPreferences prefs) {
     if (selection is ForYou) {
       final saved = Map<String, dynamic>.from(jsonDecode(prefs.getString(_chooserKey) ?? '{}') as Map);
       _chooser = RunChooser(subjects,
-          active: List<String>.from(saved['active'] as List? ?? const []), runs: (saved['runs'] as num?)?.toInt() ?? 0);
+          active: List<String>.from(saved['active'] as List? ?? const []),
+          runs: (saved['runs'] as num?)?.toInt() ?? 0,
+          likes: _likes);
       _planner = null;
     } else {
       _chooser = null;
@@ -265,6 +317,10 @@ class FeedController extends ChangeNotifier {
         }
         pages.addAll(run);
         added++;
+        _runsThisSession++;
+        if (_askInterests && selection is ForYou && _runsThisSession == askAfterRuns) {
+          pages.add(const InterestsPage());
+        }
       }
     } finally {
       _adding = false;
@@ -328,6 +384,7 @@ class FeedController extends ChangeNotifier {
         QuizPage x => x.bundle.topic,
         CheckPage x => x.topic,
         BridgePage x => x.topic,
+        InterestsPage _ => null,
       };
 
   /// "Too easy": the level check for this page's topic, right after it.

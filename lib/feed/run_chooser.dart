@@ -8,20 +8,28 @@ import 'package:exam_prep_os/feed/feed_models.dart';
 ///     active; when a 4th starts, the one used longest ago is paused,
 ///   * subjects take turns: a run avoids the previous run's subject when it
 ///     can,
-///   * hidden and finished topics never come up.
-/// Interests will weight which new topics start (M6.6c).
+///   * hidden and finished topics never come up,
+///   * a new topic prefers one matching the reader's interests among the
+///     next few in starter order (so it stays easy-first and in rotation).
 class RunChooser {
   final List<List<FeedTopic>> subjects;
   static const maxActive = 3;
   static const newEvery = 4;
 
+  /// How far ahead in a subject's starter order a new topic may be picked to
+  /// match the reader's interests.
+  static const interestLookahead = 5;
+
   /// Active topic ids, least recently used first.
   final List<String> active;
+
+  /// Whether a topic matches the reader's interests (null: no picks yet).
+  bool Function(String topicId)? likes;
   int _runs;
   String? _lastSubject;
   int _subjectTurn = 0;
 
-  RunChooser(this.subjects, {List<String> active = const [], int runs = 0})
+  RunChooser(this.subjects, {List<String> active = const [], int runs = 0, this.likes})
       : active = [...active],
         _runs = runs;
 
@@ -68,9 +76,18 @@ class RunChooser {
       final topics = subjects[_subjectTurn++ % subjects.length];
       if (topics.isEmpty) continue;
       if (subjects.length > 1 && topics.first.subject == _lastSubject) continue;
-      for (final t in topics) {
-        if (!skip.contains(t.id) && !active.contains(t.id) && !started.contains(t.id)) return t;
+      final open = [
+        for (final t in topics)
+          if (!skip.contains(t.id) && !active.contains(t.id) && !started.contains(t.id)) t,
+      ];
+      if (open.isEmpty) continue;
+      final likes = this.likes;
+      if (likes != null) {
+        for (final t in open.take(interestLookahead)) {
+          if (likes(t.id)) return t;
+        }
       }
+      return open.first;
     }
     // Only the last run's subject has something left.
     for (final topics in subjects) {

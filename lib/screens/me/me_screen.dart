@@ -413,6 +413,8 @@ class _Links extends StatelessWidget {
       decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(20)),
       clipBehavior: Clip.antiAlias,
       child: Column(children: [
+        link(Icons.interests_outlined, 'Your interests', 'What For you leans towards', '/interests'),
+        Divider(height: 1, color: c.line),
         link(Icons.insights_rounded, 'Your progress', 'Accuracy and pace in tests', '/analytics'),
         Divider(height: 1, color: c.line),
         link(Icons.forum_outlined, 'Your posts', 'The forum', '/forum'),

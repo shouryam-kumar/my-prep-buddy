@@ -20,6 +20,7 @@ import 'package:exam_prep_os/screens/learn_screen.dart';
 import 'package:exam_prep_os/screens/lesson_screen.dart';
 import 'package:exam_prep_os/screens/dev/design_preview_screen.dart';
 import 'package:exam_prep_os/screens/feed/feed_screen.dart';
+import 'package:exam_prep_os/screens/me/interests_screen.dart';
 import 'package:exam_prep_os/screens/me/me_screen.dart';
 import 'package:exam_prep_os/screens/notifications_screen.dart';
 
@@ -118,6 +119,10 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/me-new',
       builder: (context, state) => const MeScreen(),
+    ),
+    GoRoute(
+      path: '/interests',
+      builder: (context, state) => const InterestsScreen(),
     ),
     GoRoute(
       path: '/search',

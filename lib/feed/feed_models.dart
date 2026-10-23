@@ -155,6 +155,11 @@ class BridgePage extends FeedPage {
   const BridgePage(this.topic, {required this.headline, required this.line});
 }
 
+/// "What pulls you in?": the interests card, once, after the first runs.
+class InterestsPage extends FeedPage {
+  const InterestsPage();
+}
+
 /// The pages for a bundle, in order.
 List<FeedPage> pagesFor(Bundle b) => b.presentation == BundlePresentation.feed
     ? [for (var i = 0; i < b.cards.length; i++) CardPage(b, i)]

@@ -6,11 +6,13 @@ import 'package:share_plus/share_plus.dart';
 import 'package:exam_prep_os/feed/feed_controller.dart';
 import 'package:exam_prep_os/feed/feed_models.dart';
 import 'package:exam_prep_os/feed/feed_samples.dart';
+import 'package:exam_prep_os/feed/interests.dart';
 import 'package:exam_prep_os/feed/read_tracker.dart';
 import 'package:exam_prep_os/learn/revision_store.dart';
 import 'package:exam_prep_os/screens/feed/feed_cards.dart';
 import 'package:exam_prep_os/screens/feed/feed_picker.dart';
 import 'package:exam_prep_os/screens/feed/feed_widgets.dart';
+import 'package:exam_prep_os/screens/feed/interests_picker.dart';
 import 'package:exam_prep_os/screens/feed/quiz_views.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 
@@ -26,7 +28,9 @@ class FeedScreen extends StatefulWidget {
 }
 
 class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  late final _feed = FeedController(samples: widget.samples ? sampleBundles() : null);
+  late final _feed = widget.samples
+      ? FeedController(samples: sampleBundles())
+      : FeedController(interestsRepo: InterestsRepository());
   var _pager = PageController();
   final Set<String> _saved = {};
   int _current = 0;
@@ -211,6 +215,7 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
                       QuizPage p => QuizView(page: p, answer: _feed.topics.answer),
                       CheckPage p => CheckView(page: p, answer: _feed.topics.answer, finish: (right) => _feed.finishCheck(i, p, right)),
                       BridgePage p => BridgeView(page: p),
+                      InterestsPage _ => InterestsCard(all: _feed.interests, answer: _feed.setInterests),
                       _ => const SizedBox.shrink(),
                     },
                   );
