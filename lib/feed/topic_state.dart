@@ -38,6 +38,13 @@ class TopicState {
     if (saved != null) _apply(List<Map<String, dynamic>>.from(jsonDecode(saved) as List));
     final client = _client;
     if (client == null || client.auth.currentUser == null) return;
+    final refresh = _refresh(client, prefs);
+    // With a saved copy, start from it and let the refresh land when it can
+    // (offline starts don't wait on the network).
+    if (saved == null) await refresh;
+  }
+
+  Future<void> _refresh(SupabaseClient client, SharedPreferences prefs) async {
     try {
       final rows = List<Map<String, dynamic>>.from(await client
           .from('user_topic_state')
@@ -49,6 +56,16 @@ class TopicState {
     } catch (e) {
       debugPrint('Topics: levels from the saved copy ($e)');
     }
+  }
+
+  /// Keeps the saved copy in step with changes made here (a level passed, a
+  /// topic hidden), since the next start reads it first.
+  Future<void> _save() async {
+    final rows = [
+      for (final id in {...levels.keys, ...hidden})
+        {'topic_id': id, 'level': levelOf(id), 'status': hidden.contains(id) ? 'hidden' : 'active'},
+    ];
+    await (await SharedPreferences.getInstance()).setString(_key, jsonEncode(rows));
   }
 
   void _apply(List<Map<String, dynamic>> rows) {
@@ -63,6 +80,7 @@ class TopicState {
   /// "Not interested": the topic stops coming up in For you.
   Future<void> hide(String topicId) async {
     hidden.add(topicId);
+    await _save();
     try {
       await _client?.rpc('set_topic_status', params: {'p_topic_id': topicId, 'p_status': 'hidden'});
     } catch (e) {
@@ -105,6 +123,7 @@ class TopicState {
       final passed = row['passed'] == true;
       final next = (row['level'] as num).toInt();
       levels[topic.id] = next;
+      await _save();
       return (passed, next);
     } catch (e) {
       debugPrint('Topics: level check not saved ($e)');

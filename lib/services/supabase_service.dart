@@ -1329,8 +1329,9 @@ class SupabaseService {
   }
 
   /// Fetch forum posts, optionally filtered by tag or by the card they're
-  /// about (a post's card comes with its title and topic).
-  Future<List<Map<String, dynamic>>> getForumPosts({String? tag, String? cardId}) async {
+  /// about (a post's card comes with its title and topic). Null when they
+  /// couldn't be loaded (offline), so the screen doesn't say "no posts".
+  Future<List<Map<String, dynamic>>?> getForumPosts({String? tag, String? cardId}) async {
     try {
       var query = _client
           .from('forum_posts')
@@ -1344,11 +1345,11 @@ class SupabaseService {
         query = query.eq('card_id', cardId);
       }
 
-      final response = await query.order('created_at', ascending: false).limit(50);
+      final response = await query.order('created_at', ascending: false).limit(50).timeout(const Duration(seconds: 10));
       return List<Map<String, dynamic>>.from(response as List);
     } catch (e) {
       debugPrint('ERROR fetching forum posts: $e');
-      return [];
+      return null;
     }
   }
 
