@@ -7,7 +7,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Moments that get a short sound and a light vibration.
-enum Cue { right, wrong, streak, xp }
+enum Cue { right, wrong, combo, streak, xp }
 
 /// Short, soft feedback sounds (assets/audio/fb_*.wav, made by
 /// tool/make_sounds.py) and light haptics. Each has a switch in Settings.
@@ -68,6 +68,16 @@ class FeedbackService extends ChangeNotifier {
     notifyListeners();
     await (await SharedPreferences.getInstance()).setBool(_hapticsKey, on);
     if (on) HapticFeedback.lightImpact();
+  }
+
+  /// Right answers in a row this session (feed quizzes and level checks).
+  int _run = 0;
+
+  /// An answer to a quiz question: the right or wrong cue, or the combo cue
+  /// on every third right answer in a row.
+  void answered(bool right) {
+    _run = right ? _run + 1 : 0;
+    play(!right ? Cue.wrong : (_run % 3 == 0 ? Cue.combo : Cue.right));
   }
 
   /// Plays [cue]: the sound (if on and the phone isn't silenced) and a light

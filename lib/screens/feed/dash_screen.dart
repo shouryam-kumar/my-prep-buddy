@@ -83,7 +83,8 @@ class _DashScreenState extends State<DashScreen> {
     final q = _current;
     if (q == null || _phase != _Phase.playing) return;
     final right = saysTrue == q.isTrue;
-    FeedbackService.instance.play(right ? Cue.right : Cue.wrong);
+    // The combo sound when the combo meter reaches 3, 6, 9…
+    FeedbackService.instance.play(!right ? Cue.wrong : ((_combo + 1) % 3 == 0 ? Cue.combo : Cue.right));
     setState(() {
       _answered++;
       if (right) {
