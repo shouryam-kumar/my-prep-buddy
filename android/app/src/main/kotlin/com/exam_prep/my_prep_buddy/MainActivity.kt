@@ -7,6 +7,7 @@ import android.content.Intent
 import android.provider.Settings
 import android.text.TextUtils
 import android.content.Context
+import android.media.AudioManager
 
 class MainActivity : FlutterActivity() {
     private val CHANNEL = "exam_prep_os/focus_channel"
@@ -33,6 +34,11 @@ class MainActivity : FlutterActivity() {
                 "stopStrictFocus" -> {
                     FocusAccessibilityService.isStrictFocusActive = false
                     result.success(true)
+                }
+                // 0 silent, 1 vibrate, 2 normal: feedback sounds play only on normal.
+                "ringerMode" -> {
+                    val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                    result.success(audio.ringerMode)
                 }
                 else -> {
                     result.notImplemented()
