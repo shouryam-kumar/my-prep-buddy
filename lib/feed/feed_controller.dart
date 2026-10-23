@@ -100,6 +100,10 @@ class FeedController extends ChangeNotifier {
   bool _askInterests = false;
   int _runsThisSession = 0;
 
+  /// Bundles finished this session, most recent last (the dash's questions).
+  final List<Bundle> _doneThisSession = [];
+  bool _dashOffered = false;
+
   /// Fixed bundles to show instead of the endless feed (the card samples on
   /// the hidden design page).
   final List<Bundle>? samples;
@@ -115,6 +119,11 @@ class FeedController extends ChangeNotifier {
   static const _startedKey = 'feed_started_v1';
   static const _chooserKey = 'feed_chooser_v1';
   static const _askedKey = 'feed_interests_asked';
+  static const _dashKey = 'feed_dash_day';
+  /// The dash comes after this many bundles finished in a session, at most
+  /// once a session and [dashPerDay] times a day.
+  static const dashAfterBundles = 2;
+  static const dashPerDay = 2;
   /// The interests card comes after this many runs.
   static const askAfterRuns = 3;
 
@@ -318,6 +327,8 @@ class FeedController extends ChangeNotifier {
         pages.addAll(run);
         added++;
         _runsThisSession++;
+        final dash = await _maybeDash();
+        if (dash != null) pages.add(dash);
         if (_askInterests && selection is ForYou && _runsThisSession == askAfterRuns) {
           pages.add(const InterestsPage());
         }
@@ -385,6 +396,7 @@ class FeedController extends ChangeNotifier {
         CheckPage x => x.topic,
         BridgePage x => x.topic,
         InterestsPage _ => null,
+        DashPage _ => null,
       };
 
   /// "Too easy": the level check for this page's topic, right after it.
@@ -473,8 +485,45 @@ class FeedController extends ChangeNotifier {
     return index + (page.bundle.cards.length - page.index);
   }
 
+  /// The dash, when it's due: 2 bundles finished this session, not offered
+  /// yet this session, under twice today and not skipped today.
+  Future<DashPage?> _maybeDash() async {
+    if (_dashOffered || selection is! ForYou || _doneThisSession.length < dashAfterBundles) return null;
+    final prefs = await SharedPreferences.getInstance();
+    final day = jsonDecode(prefs.getString(_dashKey) ?? '{}') as Map;
+    if (day['date'] == _today() && ((day['shown'] as num? ?? 0) >= dashPerDay || day['skipped'] == true)) return null;
+    // Recent reads first, then up to 10 from bundles finished earlier.
+    final recent = [for (final b in _doneThisSession.reversed) for (final c in b.cards) (c, b.topic)];
+    final earlier = [
+      for (final bundles in _bundlesOf.values)
+        for (final b in bundles)
+          if (_done.contains(b.id) && !_doneThisSession.contains(b))
+            for (final c in b.cards) (c, b.topic),
+    ]..shuffle(_rnd);
+    final cards = [...recent, ...earlier.take(10)];
+    if (cards.length < 4) return null;
+    _dashOffered = true;
+    return DashPage(cards);
+  }
+
+  /// The dash was started (counts towards twice a day) or skipped for today.
+  Future<void> dashUsed({bool skippedToday = false}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final day = Map<String, dynamic>.from(jsonDecode(prefs.getString(_dashKey) ?? '{}') as Map);
+    final today = _today();
+    final shown = day['date'] == today ? (day['shown'] as num? ?? 0).toInt() : 0;
+    await prefs.setString(_dashKey, jsonEncode({
+      'date': today,
+      'shown': skippedToday ? shown : shown + 1,
+      'skipped': skippedToday || (day['date'] == today && day['skipped'] == true),
+    }));
+  }
+
+  static String _today() => DateTime.now().toIso8601String().substring(0, 10);
+
   Future<void> _markDone(Bundle b) async {
     if (!_done.add(b.id)) return;
+    _doneThisSession.add(b);
     _started.add(b.topic.id);
     await _saveProgress();
   }

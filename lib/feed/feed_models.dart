@@ -155,6 +155,14 @@ class BridgePage extends FeedPage {
   const BridgePage(this.topic, {required this.headline, required this.line});
 }
 
+/// The 90-sec dash, offered after 2 bundles are finished in a session.
+/// [cards] (each with its topic) are recent reads first, then a few from
+/// earlier.
+class DashPage extends FeedPage {
+  final List<(BundleCard, FeedTopic)> cards;
+  const DashPage(this.cards);
+}
+
 /// "What pulls you in?": the interests card, once, after the first runs.
 class InterestsPage extends FeedPage {
   const InterestsPage();

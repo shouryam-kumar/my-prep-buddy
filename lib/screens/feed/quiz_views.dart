@@ -4,6 +4,8 @@ import 'package:exam_prep_os/feed/card_content.dart';
 import 'package:exam_prep_os/feed/feed_models.dart';
 import 'package:exam_prep_os/feed/topic_state.dart';
 import 'package:exam_prep_os/learn/course_style.dart';
+import 'package:exam_prep_os/learn/feed_builder.dart';
+import 'package:exam_prep_os/screens/feed/dash_screen.dart';
 import 'package:exam_prep_os/screens/feed/feed_widgets.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 
@@ -219,6 +221,72 @@ class BridgeView extends StatelessWidget {
       Text(page.line, style: TextStyle(fontSize: 18, height: 1.4, color: c.ink2)),
       const SizedBox(height: 24),
       Text('Swipe up', style: TextStyle(fontSize: 13, color: c.ink3)),
+    ]);
+  }
+}
+
+/// The 90-sec dash offered in the feed: Start opens the dash with these
+/// cards; Skip asks whether to stop it for today.
+class DashOffer extends StatefulWidget {
+  final DashPage page;
+  final Future<void> Function({bool skippedToday}) used;
+  const DashOffer({super.key, required this.page, required this.used});
+
+  @override
+  State<DashOffer> createState() => _DashOfferState();
+}
+
+class _DashOfferState extends State<DashOffer> {
+  String? _note;
+
+  Future<void> _start() async {
+    await widget.used();
+    if (!mounted) return;
+    final cards = [
+      for (final (c, t) in widget.page.cards) FeedCard(card: c.legacy, topicId: t.id, topicName: t.name, course: t.subject),
+    ];
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => DashScreen(cards: cards)));
+    if (mounted) setState(() => _note = 'Nice. Swipe up to keep reading.');
+  }
+
+  Future<void> _skip() async {
+    final c = context.prep;
+    final today = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: c.surface,
+        title: Text('Skip the dash for today?', style: TextStyle(fontWeight: FontWeight.w800, color: c.ink)),
+        content: Text("It won't come up again until tomorrow.", style: TextStyle(color: c.ink2)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Just this once', style: TextStyle(color: c.ink2))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Yes, for today')),
+        ],
+      ),
+    );
+    if (today == null || !mounted) return;
+    if (today) await widget.used(skippedToday: true);
+    if (mounted) setState(() => _note = 'Skipped. Swipe up to keep reading.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.prep;
+    return FitPage(mainAxisAlignment: MainAxisAlignment.center, children: [
+      Icon(Icons.bolt_rounded, size: 44, color: c.xp),
+      const SizedBox(height: 10),
+      Text('90-second dash', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: c.ink)),
+      const SizedBox(height: 8),
+      Text('True or false, mostly from what you just read. How many can you get right?',
+          style: TextStyle(fontSize: 16, height: 1.4, color: c.ink2)),
+      const SizedBox(height: 22),
+      if (_note != null)
+        Text(_note!, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: c.ink))
+      else
+        Row(children: [
+          TextButton(onPressed: _skip, child: Text('Skip', style: TextStyle(color: c.ink2))),
+          const Spacer(),
+          FilledButton.icon(onPressed: _start, icon: const Icon(Icons.play_arrow_rounded), label: const Text('Start')),
+        ]),
     ]);
   }
 }

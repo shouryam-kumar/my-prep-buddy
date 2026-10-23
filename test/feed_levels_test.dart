@@ -55,8 +55,33 @@ List<String> _kinds(List<FeedPage> pages) => [
           BridgePage _ => 'bridge',
           BundlePage x => x.bundle.id,
           InterestsPage _ => 'interests',
+          DashPage _ => 'dash',
         },
     ];
+
+const _topic2 = FeedTopic(id: 't2', name: 'Inflation', subject: 'Economy');
+
+class _TwoTopicRepo extends BundleRepository {
+  @override
+  Future<List<List<FeedTopic>>> subjects({bool cachedOnly = false}) async => [
+        [_topic],
+        [_topic2],
+      ];
+
+  @override
+  Future<List<Bundle>> bundles(FeedTopic topic) async => [
+        for (var i = 1; i <= 4; i++)
+          Bundle(
+            id: '${topic.id}-b$i',
+            topic: topic,
+            level: 1,
+            position: i,
+            title: 'Bundle $i',
+            presentation: BundlePresentation.feed,
+            cards: [BundleCard(LessonCard(id: '${topic.id}-$i-a', title: 'A')), BundleCard(LessonCard(id: '${topic.id}-$i-b', title: 'B'))],
+          ),
+      ];
+}
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -107,5 +132,24 @@ void main() {
     final feed = FeedController(repo: _FakeRepo(), topics: topics);
     await feed.start();
     expect(feed.pages, isEmpty);
+  });
+
+  test('the dash comes after 2 bundles are finished, once a session', () async {
+    final feed = FeedController(repo: _TwoTopicRepo(), topics: TopicState(offline: true));
+    await feed.start();
+    expect(feed.pages.whereType<DashPage>(), isEmpty);
+    // Finish the first two bundles (their last cards read).
+    for (var i = 0, finished = 0; i < feed.pages.length && finished < 2; i++) {
+      final p = feed.pages[i];
+      if (p is CardPage && p.isLast) {
+        await feed.cardRead(i, p.card.id);
+        finished++;
+      }
+    }
+    await feed.addRuns(3);
+    expect(feed.pages.whereType<DashPage>().length, 1);
+    expect(feed.pages.whereType<DashPage>().single.cards.length, greaterThanOrEqualTo(4));
+    await feed.addRuns(3);
+    expect(feed.pages.whereType<DashPage>().length, 1);
   });
 }

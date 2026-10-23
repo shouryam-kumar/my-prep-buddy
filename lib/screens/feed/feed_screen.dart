@@ -216,6 +216,7 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
                       CheckPage p => CheckView(page: p, answer: _feed.topics.answer, finish: (right) => _feed.finishCheck(i, p, right)),
                       BridgePage p => BridgeView(page: p),
                       InterestsPage _ => InterestsCard(all: _feed.interests, answer: _feed.setInterests),
+                      DashPage p => DashOffer(page: p, used: _feed.dashUsed),
                       _ => const SizedBox.shrink(),
                     },
                   );
