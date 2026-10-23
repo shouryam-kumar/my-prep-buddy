@@ -159,6 +159,16 @@ class StreakService extends ChangeNotifier {
     }
   }
 
+  /// XP changed on the server outside these calls (a quiz answer).
+  void setTotalXp(int total) => _set(StreakState(
+        streak: _state.streak,
+        maxStreak: _state.maxStreak,
+        freezes: _state.freezes,
+        activeToday: _state.activeToday,
+        freezeUsedYesterday: _state.freezeUsedYesterday,
+        totalXp: total,
+      ));
+
   void _set(StreakState next) {
     _state = next;
     notifyListeners();

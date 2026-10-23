@@ -11,6 +11,7 @@ import 'package:exam_prep_os/learn/revision_store.dart';
 import 'package:exam_prep_os/screens/feed/feed_cards.dart';
 import 'package:exam_prep_os/screens/feed/feed_picker.dart';
 import 'package:exam_prep_os/screens/feed/feed_widgets.dart';
+import 'package:exam_prep_os/screens/feed/quiz_views.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 
 /// The new feed (M6.6): full-screen pages, one post each, never ending.
@@ -75,13 +76,17 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
     super.dispose();
   }
 
-  String _cardId(FeedPage p) => switch (p) {
-        CardPage c => c.card.id,
-        BundlePage b => b.bundle.cards.first.id,
+  /// The card a page is about: what Save and Share act on (none for quiz,
+  /// check and bridge pages).
+  BundleCard? _cardOf(FeedPage p) => switch (p) {
+        CardPage c => c.card,
+        BundlePage b => b.bundle.cards.first,
+        _ => null,
       };
 
   Future<void> _toggleSave(FeedPage p, {bool onlySave = false}) async {
-    final id = _cardId(p);
+    final id = _cardOf(p)?.id;
+    if (id == null) return;
     final was = _saved.contains(id);
     if (was && onlySave) {
       _pop.forward(from: 0);
@@ -95,10 +100,8 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
 
   /// Opens the phone's share sheet with the card's question and answer.
   Future<void> _share(FeedPage p) async {
-    final card = switch (p) {
-      CardPage c => c.card,
-      BundlePage b => b.bundle.cards.first,
-    };
+    final card = _cardOf(p);
+    if (card == null) return;
     final box = context.findRenderObject() as RenderBox?;
     await SharePlus.instance.share(ShareParams(
       text: '${card.hook}\n\n${card.answer}\n\nFrom Medha',
@@ -147,14 +150,26 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            row('Too easy', 'Show me harder cards on this topic', () => _toast('Got it. The quick quiz to level up comes soon.')),
+            row('Too easy', 'Three quick questions to move up a level', () {
+              if (_feed.checkNow(index)) {
+                _pager.animateToPage(index + 1, duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
+              } else {
+                _toast('No quick quiz for this topic yet');
+              }
+            }),
             row('Skip this topic', 'Jump to the next topic in the feed', () {
               final to = _feed.skipTarget(index);
               if (to < _feed.pages.length) {
                 _pager.animateToPage(to, duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
               }
             }),
-            row('Not interested', 'See less of this topic', () => _toast("Got it. You'll see less of this topic.")),
+            row('Not interested', 'Stop showing this topic in For you', () async {
+              final to = await _feed.hideTopic(index);
+              _toast("Got it. This topic won't come up in For you.");
+              if (to < _feed.pages.length) {
+                _pager.animateToPage(to, duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
+              }
+            }),
             row('Report a mistake', 'Something on this card is wrong', () => _toast("Thanks, we'll check this card.")),
           ],
         ),
@@ -187,6 +202,19 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
               },
               itemBuilder: (context, i) {
                 final page = _feed.pages[i];
+                final card = _cardOf(page);
+                // Quiz, check and bridge pages have no card actions.
+                if (card == null) {
+                  return Padding(
+                    padding: EdgeInsets.fromLTRB(18, top + 60, 18, 16),
+                    child: switch (page) {
+                      QuizPage p => QuizView(page: p, answer: _feed.topics.answer),
+                      CheckPage p => CheckView(page: p, answer: _feed.topics.answer, finish: (right) => _feed.finishCheck(i, p, right)),
+                      BridgePage p => BridgeView(page: p),
+                      _ => const SizedBox.shrink(),
+                    },
+                  );
+                }
                 return GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onDoubleTap: () => _toggleSave(page, onlySave: true),
@@ -198,13 +226,14 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
                         child: switch (page) {
                           CardPage p => cardPageView(p, active: i == _current),
                           BundlePage p => bundlePageView(p, active: i == _current),
+                          _ => const SizedBox.shrink(),
                         },
                       ),
                       Positioned(
                         right: 6,
                         bottom: 20,
                         child: FeedRail(
-                          saved: _saved.contains(_cardId(page)),
+                          saved: _saved.contains(card.id),
                           onDiscuss: () => context.push('/forum'),
                           onShare: () => _share(page),
                           onSave: () => _toggleSave(page),

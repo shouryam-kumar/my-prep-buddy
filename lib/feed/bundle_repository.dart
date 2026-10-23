@@ -15,18 +15,22 @@ import 'package:exam_prep_os/learn/lesson_engine.dart';
 /// its cards in order. Both are kept on the device, so a topic once seen
 /// works offline.
 class BundleRepository {
-  final LearnRepository _learn;
-  final SupabaseClient _client;
+  final LearnRepository? _learnArg;
+  final SupabaseClient? _clientArg;
+  // Made on first use, so a test can subclass this without Supabase.
+  late final LearnRepository _learn = _learnArg ?? LearnRepository();
+  late final SupabaseClient _client = _clientArg ?? Supabase.instance.client;
 
   BundleRepository({LearnRepository? learn, SupabaseClient? client})
-      : _learn = learn ?? LearnRepository(),
-        _client = client ?? Supabase.instance.client;
+      : _learnArg = learn,
+        _clientArg = client;
 
-  /// Each subject's topics in curriculum order (subjects in their order too).
-  /// Retired topics (`is_active = false`) are left out.
+  /// Each subject's topics: first those with a starter order (the order new
+  /// topics start in For you, set by the content work), then the rest in
+  /// curriculum order. Retired topics (`is_active = false`) are left out.
   Future<List<List<FeedTopic>>> subjects({bool cachedOnly = false}) async {
     final courses = await _learn.courses(cachedOnly: cachedOnly);
-    final retired = await _retiredTopics(cachedOnly: cachedOnly);
+    final (retired, starter) = await _topicFlags(cachedOnly: cachedOnly);
     final out = <List<FeedTopic>>[];
     for (final c in courses) {
       try {
@@ -36,7 +40,7 @@ class BundleRepository {
             if (!retired.contains(u.topicId))
               FeedTopic(id: u.topicId, name: u.name, subject: c.name, section: u.sectionName),
         ];
-        if (topics.isNotEmpty) out.add(topics);
+        if (topics.isNotEmpty) out.add(sortByStarter(topics, starter));
       } catch (e) {
         debugPrint('Feed: subject ${c.name} not available ($e)');
       }
@@ -44,21 +48,30 @@ class BundleRepository {
     return out;
   }
 
-  /// Ids of retired topics, kept on the device for offline starts.
-  Future<Set<String>> _retiredTopics({bool cachedOnly = false}) async {
+  /// Retired topic ids and each topic's starter order, kept on the device
+  /// for offline starts.
+  Future<(Set<String>, Map<String, int>)> _topicFlags({bool cachedOnly = false}) async {
     final prefs = await SharedPreferences.getInstance();
-    const key = 'feed_retired_topics';
+    const key = 'feed_topic_flags';
+    var rows = <Map<String, dynamic>>[];
     if (!cachedOnly) {
       try {
-        final rows = await _client.from('topics').select('id').eq('is_active', false).timeout(const Duration(seconds: 8));
-        final ids = [for (final r in rows as List) r['id'] as String];
-        await prefs.setStringList(key, ids);
-        return ids.toSet();
+        rows = List<Map<String, dynamic>>.from(await _client
+            .from('topics')
+            .select('id, is_active, starter_order')
+            .or('is_active.eq.false,starter_order.not.is.null')
+            .timeout(const Duration(seconds: 8)));
+        await prefs.setString(key, jsonEncode(rows));
       } catch (e) {
-        debugPrint('Feed: retired topics not refreshed ($e)');
+        debugPrint('Feed: topic flags not refreshed ($e)');
+        rows = [];
       }
     }
-    return (prefs.getStringList(key) ?? const []).toSet();
+    if (rows.isEmpty) rows = List<Map<String, dynamic>>.from(jsonDecode(prefs.getString(key) ?? '[]') as List);
+    return (
+      {for (final r in rows) if (r['is_active'] == false) r['id'] as String},
+      {for (final r in rows) if (r['starter_order'] != null) r['id'] as String: (r['starter_order'] as num).toInt()},
+    );
   }
 
   /// A topic's bundles in teaching order (level, then position). Uses the
@@ -101,6 +114,14 @@ class BundleRepository {
     if (live.isNotEmpty) return live;
     return Bundle.fallback(topic, await _learn.unitCards(topic.id));
   }
+}
+
+/// Topics with a starter order first (in that order), then the rest as they
+/// were.
+@visibleForTesting
+List<FeedTopic> sortByStarter(List<FeedTopic> topics, Map<String, int> starter) {
+  final ranked = [for (final t in topics) if (starter.containsKey(t.id)) t]..sort((a, b) => starter[a.id]!.compareTo(starter[b.id]!));
+  return [...ranked, for (final t in topics) if (!starter.containsKey(t.id)) t];
 }
 
 /// A `card_bundles` row with its cards; null when it has no cards.

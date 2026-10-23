@@ -14,6 +14,14 @@ const _steelImage = 'iron_steel_plants_raw_materials_map.png';
 
 BundleCard _card(String id, String kind, Map<String, dynamic> data, {String? image, String? hook, String? answer}) {
   final json = {
+    'quiz': [
+      {
+        'q': 'Why is iron and steel called a basic industry?',
+        'options': ['Its products are inputs for many other industries', 'It needs very little money', 'It uses only farm produce'],
+        'answer': 0,
+        'why': 'Steel goes into machines, railways, buildings and ships.',
+      },
+    ],
     'hook': hook ?? 'Why is steel called a basic industry?',
     'answer': answer ?? 'Because other industries are built on it: machines, railways, ships and buildings all start with steel.',
     'remember': 'Basic industry: its output is the input of many others.',

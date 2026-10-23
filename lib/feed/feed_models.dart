@@ -128,6 +128,33 @@ class BundlePage extends FeedPage {
   const BundlePage(this.bundle);
 }
 
+/// One quiz question from a card just read (+5 XP when right).
+class QuizPage extends FeedPage {
+  final Bundle bundle;
+  final BundleCard card;
+  final int question;
+  const QuizPage(this.bundle, this.card, this.question);
+  CardQuiz get quiz => card.content!.quiz[question];
+}
+
+/// The 3-question level-up check for [topic] at [level] (end of a level, or
+/// "Too easy"). [cards] each give their first quiz question.
+class CheckPage extends FeedPage {
+  final FeedTopic topic;
+  final int level;
+  final List<BundleCard> cards;
+  const CheckPage(this.topic, this.level, this.cards);
+}
+
+/// A one-line link back into a topic ("Last time: … Next: …"), or a level
+/// unlocked.
+class BridgePage extends FeedPage {
+  final FeedTopic topic;
+  final String headline;
+  final String line;
+  const BridgePage(this.topic, {required this.headline, required this.line});
+}
+
 /// The pages for a bundle, in order.
 List<FeedPage> pagesFor(Bundle b) => b.presentation == BundlePresentation.feed
     ? [for (var i = 0; i < b.cards.length; i++) CardPage(b, i)]
