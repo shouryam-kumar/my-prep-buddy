@@ -4,8 +4,19 @@
 // the account and signs in or sends the reset email on the server, so the
 // account's email or phone never reaches the app. Every failure looks the
 // same and takes at least the same time, so it can't be used to find out
-// which usernames exist. Failed sign-ins are counted per username and
-// limited (5 in 15 minutes).
+// which usernames exist.
+//
+// Tries are limited in two ways: 5 failures in 15 minutes per username from
+// one address (so a stranger can't lock someone out everywhere), and 50 per
+// username from all addresses together (so spreading guesses over many
+// addresses, or faking the address header, doesn't help much). A locked-out
+// person can still sign in with email, phone or Google. Each try is written
+// down before the password is checked, so tries sent all at once still
+// count; a successful one is removed again.
+//
+// Known limit: Supabase's own sign-in limit is per address, and every
+// username sign-in reaches it from this function, so it's shared by all
+// username sign-ins. Fine at today's size; revisit with many users.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const url = Deno.env.get("SUPABASE_URL")!;
@@ -14,7 +25,8 @@ const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-const MAX_FAILS = 5;
+const MAX_PER_ADDRESS = 5;
+const MAX_PER_USERNAME = 50;
 const WINDOW_MINUTES = 15;
 const MIN_REPLY_MS = 700;
 const USERNAME = /^[a-z0-9._]{3,20}$/;
@@ -37,13 +49,21 @@ async function accountFor(username: string): Promise<{ email?: string; phone?: s
 }
 
 async function signIn(username: string, password: string, ip: string | null): Promise<Response> {
+  // Write the try down first, then count, so tries sent together all count.
+  const { data: attempt } = await admin.from("username_auth_attempts").insert({ username, ip }).select("id").single();
+  // If the try can't be written down, the limit can't hold: refuse.
+  if (!attempt) return reply(401, { error: "invalid" });
+  // Old tries aren't needed after a day.
+  const dayAgo = new Date(Date.now() - 86_400_000).toISOString();
+  await admin.from("username_auth_attempts").delete().eq("username", username).lt("at", dayAgo);
   const since = new Date(Date.now() - WINDOW_MINUTES * 60_000).toISOString();
-  const { count } = await admin
-    .from("username_auth_attempts")
-    .select("id", { count: "exact", head: true })
-    .eq("username", username)
-    .gte("at", since);
-  if ((count ?? 0) >= MAX_FAILS) return reply(429, { error: "too_many" });
+  const recent = () =>
+    admin.from("username_auth_attempts").select("id", { count: "exact", head: true }).eq("username", username).gte("at", since);
+  const [{ count: fromHere }, { count: overall }] = await Promise.all([
+    ip ? recent().eq("ip", ip) : recent().is("ip", null),
+    recent(),
+  ]);
+  if ((fromHere ?? 0) > MAX_PER_ADDRESS || (overall ?? 0) > MAX_PER_USERNAME) return reply(429, { error: "too_many" });
 
   const account = await accountFor(username);
   if (account && (account.email || account.phone)) {
@@ -54,10 +74,11 @@ async function signIn(username: string, password: string, ip: string | null): Pr
     });
     if (res.ok) {
       const session = await res.json();
+      // A successful sign-in doesn't count against the limit.
+      await admin.from("username_auth_attempts").delete().eq("id", attempt.id);
       return reply(200, { access_token: session.access_token, refresh_token: session.refresh_token });
     }
   }
-  await admin.from("username_auth_attempts").insert({ username, ip });
   return reply(401, { error: "invalid" });
 }
 

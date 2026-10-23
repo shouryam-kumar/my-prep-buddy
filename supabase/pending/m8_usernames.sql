@@ -88,4 +88,5 @@ create table public.username_auth_attempts (
   at timestamptz not null default now()
 );
 create index username_auth_attempts_recent on public.username_auth_attempts (username, at desc);
+create index username_auth_attempts_recent_ip on public.username_auth_attempts (username, ip, at desc);
 alter table public.username_auth_attempts enable row level security;
