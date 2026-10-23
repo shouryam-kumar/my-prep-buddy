@@ -56,6 +56,7 @@ List<String> _kinds(List<FeedPage> pages) => [
           BundlePage x => x.bundle.id,
           InterestsPage _ => 'interests',
           DashPage _ => 'dash',
+          AdPage _ => 'ad',
         },
     ];
 

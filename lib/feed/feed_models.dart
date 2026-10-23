@@ -163,6 +163,12 @@ class DashPage extends FeedPage {
   const DashPage(this.cards);
 }
 
+/// An ad slot between runs (placeholder until ads are chosen; Premium will
+/// remove it).
+class AdPage extends FeedPage {
+  const AdPage();
+}
+
 /// "What pulls you in?": the interests card, once, after the first runs.
 class InterestsPage extends FeedPage {
   const InterestsPage();

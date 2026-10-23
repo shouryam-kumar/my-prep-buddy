@@ -23,7 +23,10 @@ class FeedScreen extends StatefulWidget {
   final bool samples;
   /// What to show first (For you when null).
   final FeedSelection? initial;
-  const FeedScreen({super.key, this.samples = false, this.initial});
+  /// The owner's draft preview (hidden design page): draft bundles and card
+  /// text, every level, nothing recorded.
+  final bool preview;
+  const FeedScreen({super.key, this.samples = false, this.initial, this.preview = false});
 
   @override
   State<FeedScreen> createState() => _FeedScreenState();
@@ -32,7 +35,9 @@ class FeedScreen extends StatefulWidget {
 class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final _feed = widget.samples
       ? FeedController(samples: sampleBundles())
-      : (FeedController(interestsRepo: InterestsRepository())..selection = widget.initial ?? const ForYou());
+      : widget.preview
+          ? FeedController(preview: true)
+          : (FeedController(interestsRepo: InterestsRepository())..selection = widget.initial ?? const ForYou());
   var _pager = PageController();
   final Set<String> _saved = {};
   int _current = 0;
@@ -62,7 +67,10 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
   /// A page came on screen: start its 2-second read timer and maybe add runs.
   void _shown(int index) {
     if (index >= _feed.pages.length) return;
-    ReadTracker.instance.pageShown(_feed.cardIdsOn(index), onRead: (id) => _feed.cardRead(index, id));
+    // The preview records no reads (no XP, streak or progress from reviewing).
+    if (!widget.preview) {
+      ReadTracker.instance.pageShown(_feed.cardIdsOn(index), onRead: (id) => _feed.cardRead(index, id));
+    }
     _feed.onPageShown(index);
   }
 
@@ -228,6 +236,7 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
                       BridgePage p => BridgeView(page: p),
                       InterestsPage _ => InterestsCard(all: _feed.interests, answer: _feed.setInterests),
                       DashPage p => DashOffer(page: p, used: _feed.dashUsed),
+                      AdPage _ => const AdSlotView(),
                       _ => const SizedBox.shrink(),
                     },
                   );
@@ -308,6 +317,13 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
                       ),
                     ),
                   ),
+                  if (widget.preview)
+                    Container(
+                      margin: const EdgeInsets.only(right: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(color: c.warnWeak, borderRadius: BorderRadius.circular(99)),
+                      child: Text('DRAFTS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: c.warn)),
+                    ),
                   const SizedBox(width: 8),
                   _ModeButton(),
                 ],

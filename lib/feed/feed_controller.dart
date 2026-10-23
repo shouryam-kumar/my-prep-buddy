@@ -109,10 +109,14 @@ class FeedController extends ChangeNotifier {
   /// the hidden design page).
   final List<Bundle>? samples;
 
-  FeedController({BundleRepository? repo, TopicState? topics, InterestsRepository? interestsRepo, this.samples})
-      : _repo = repo ?? BundleRepository(),
-        topics = topics ?? TopicState(offline: samples != null),
-        _interestsRepo = interestsRepo;
+  /// The owner's draft preview: every level shows, and nothing is saved
+  /// (progress, the chooser, levels, interests, the dash).
+  final bool preview;
+
+  FeedController({BundleRepository? repo, TopicState? topics, InterestsRepository? interestsRepo, this.samples, this.preview = false})
+      : _repo = repo ?? BundleRepository(drafts: preview),
+        topics = topics ?? TopicState(offline: samples != null || preview),
+        _interestsRepo = preview ? null : interestsRepo;
 
   final InterestsRepository? _interestsRepo;
 
@@ -125,6 +129,10 @@ class FeedController extends ChangeNotifier {
   /// once a session and [dashPerDay] times a day.
   static const dashAfterBundles = 2;
   static const dashPerDay = 2;
+  /// Ads are off until the owner picks a network; the slot comes every
+  /// [adEveryRuns] runs of For you once they're on.
+  static const adsEnabled = false;
+  static const adEveryRuns = 6;
   /// The interests card comes after this many runs.
   static const askAfterRuns = 3;
 
@@ -141,8 +149,10 @@ class FeedController extends ChangeNotifier {
     notifyListeners();
     try {
       final prefs = await SharedPreferences.getInstance();
-      _done.addAll(List<String>.from(jsonDecode(prefs.getString(_progressKey) ?? '[]') as List));
-      _started.addAll(prefs.getStringList(_startedKey) ?? const []);
+      if (!preview) {
+        _done.addAll(List<String>.from(jsonDecode(prefs.getString(_progressKey) ?? '[]') as List));
+        _started.addAll(prefs.getStringList(_startedKey) ?? const []);
+      }
       await topics.load();
       await _loadInterests(prefs);
       // The saved topic list first (fast, and works offline); the network
@@ -203,8 +213,8 @@ class FeedController extends ChangeNotifier {
     if (selection is ForYou) {
       final saved = Map<String, dynamic>.from(jsonDecode(prefs.getString(_chooserKey) ?? '{}') as Map);
       _chooser = RunChooser(subjects,
-          active: List<String>.from(saved['active'] as List? ?? const []),
-          runs: (saved['runs'] as num?)?.toInt() ?? 0,
+          active: preview ? const [] : List<String>.from(saved['active'] as List? ?? const []),
+          runs: preview ? 0 : (saved['runs'] as num?)?.toInt() ?? 0,
           likes: _likes);
       _planner = null;
     } else {
@@ -285,8 +295,10 @@ class FeedController extends ChangeNotifier {
     final chooser = _chooser;
     if (chooser != null) {
       final t = chooser.next(skip: skip, started: _started);
-      unawaited(SharedPreferences.getInstance().then((p) =>
-          p.setString(_chooserKey, jsonEncode({'active': chooser.active, 'runs': chooser.runs}))));
+      if (!preview) {
+        unawaited(SharedPreferences.getInstance().then((p) =>
+            p.setString(_chooserKey, jsonEncode({'active': chooser.active, 'runs': chooser.runs}))));
+      }
       return t;
     }
     // A topic picked on purpose still shows when hidden.
@@ -330,6 +342,7 @@ class FeedController extends ChangeNotifier {
         _runsThisSession++;
         final dash = await _maybeDash();
         if (dash != null) pages.add(dash);
+        if (adsEnabled && !preview && selection is ForYou && _runsThisSession % adEveryRuns == 0) pages.add(const AdPage());
         if (_askInterests && selection is ForYou && _runsThisSession == askAfterRuns) {
           pages.add(const InterestsPage());
         }
@@ -343,7 +356,8 @@ class FeedController extends ChangeNotifier {
   /// The pages of one run of [topic], or null when the topic has nothing
   /// left at the reader's level (and no level check to take).
   List<FeedPage>? _runFor(FeedTopic topic, List<Bundle> bundles) {
-    final level = topics.levelOf(topic.id);
+    // The preview shows every level, so Level 2 and 3 can be reviewed too.
+    final level = preview ? 99 : topics.levelOf(topic.id);
     final showRead = _again || topic.id == _replayTopic;
     final open = [
       for (final b in bundles)
@@ -403,6 +417,7 @@ class FeedController extends ChangeNotifier {
         BridgePage x => x.topic,
         InterestsPage _ => null,
         DashPage _ => null,
+        AdPage _ => null,
       };
 
   /// "Too easy": the level check for this page's topic, right after it.
@@ -494,7 +509,7 @@ class FeedController extends ChangeNotifier {
   /// The dash, when it's due: 2 bundles finished this session, not offered
   /// yet this session, under twice today and not skipped today.
   Future<DashPage?> _maybeDash() async {
-    if (_dashOffered || selection is! ForYou || _doneThisSession.length < dashAfterBundles) return null;
+    if (preview || _dashOffered || selection is! ForYou || _doneThisSession.length < dashAfterBundles) return null;
     final prefs = await SharedPreferences.getInstance();
     final day = jsonDecode(prefs.getString(_dashKey) ?? '{}') as Map;
     if (day['date'] == _today() && ((day['shown'] as num? ?? 0) >= dashPerDay || day['skipped'] == true)) return null;
@@ -535,6 +550,7 @@ class FeedController extends ChangeNotifier {
   }
 
   Future<void> _saveProgress() async {
+    if (preview) return;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_progressKey, jsonEncode(_done.toList()));
     await prefs.setStringList(_startedKey, _started.toList());
@@ -556,6 +572,7 @@ class FeedController extends ChangeNotifier {
         ..add(BridgePage(first.topic, headline: '${first.topic.name} · Level 1 done', line: 'Three quick questions to open Level 2.'))
         ..add(CheckPage(first.topic, 1, quizzable.skip(1).take(3).toList()));
     }
+    out.add(const AdPage());
     return out;
   }
 }

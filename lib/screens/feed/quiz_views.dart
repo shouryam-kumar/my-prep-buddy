@@ -290,3 +290,31 @@ class _DashOfferState extends State<DashOffer> {
     ]);
   }
 }
+
+/// The ad slot (placeholder until ads are chosen).
+class AdSlotView extends StatelessWidget {
+  const AdSlotView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.prep;
+    return FitPage(mainAxisAlignment: MainAxisAlignment.center, children: [
+      Text('SPONSORED', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 1, color: c.ink3)),
+      const SizedBox(height: 10),
+      AspectRatio(
+        aspectRatio: 4 / 5,
+        child: Container(
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: c.line),
+          ),
+          child: Text('Ad space', style: TextStyle(fontSize: 16, color: c.ink3)),
+        ),
+      ),
+      const SizedBox(height: 12),
+      Text('Ads keep Medha free. Premium will remove them.', style: TextStyle(fontSize: 13.5, color: c.ink2)),
+    ]);
+  }
+}

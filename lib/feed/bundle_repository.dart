@@ -21,7 +21,11 @@ class BundleRepository {
   late final LearnRepository _learn = _learnArg ?? LearnRepository();
   late final SupabaseClient _client = _clientArg ?? Supabase.instance.client;
 
-  BundleRepository({LearnRepository? learn, SupabaseClient? client})
+  /// Include draft bundles and draft card text (the owner's preview on the
+  /// hidden design page); readers only ever get live ones.
+  final bool drafts;
+
+  BundleRepository({LearnRepository? learn, SupabaseClient? client, this.drafts = false})
       : _learnArg = learn,
         _clientArg = client;
 
@@ -79,7 +83,7 @@ class BundleRepository {
   /// quietly.
   Future<List<Bundle>> bundles(FeedTopic topic) async {
     final prefs = await SharedPreferences.getInstance();
-    final key = 'feed_bundles_${topic.id}';
+    final key = 'feed_bundles_${drafts ? 'draft_' : ''}${topic.id}';
     final saved = prefs.getString(key);
     if (saved != null) {
       unawaited(_fetchLive(topic).then((rows) => prefs.setString(key, jsonEncode(rows))).catchError((_) => false));
@@ -96,13 +100,14 @@ class BundleRepository {
   }
 
   Future<List<Map<String, dynamic>>> _fetchLive(FeedTopic topic) async {
-    final res = await _client
+    var query = _client
         .from('card_bundles')
         .select('id, level, position, title, presentation, '
             'knowledge_capsules(id, title, subtitle, glossary_term, glossary_definition, tip_text, image_url, '
             'kind, content, content_status, position_in_bundle)')
-        .eq('topic_id', topic.id)
-        .eq('status', 'live')
+        .eq('topic_id', topic.id);
+    if (!drafts) query = query.eq('status', 'live');
+    final res = await query
         .order('level', ascending: true)
         .order('position', ascending: true)
         .timeout(const Duration(seconds: 8));
@@ -110,7 +115,7 @@ class BundleRepository {
   }
 
   Future<List<Bundle>> _toBundles(FeedTopic topic, List<Map<String, dynamic>> rows) async {
-    final live = [for (final r in rows) ?bundleFromRow(topic, r)];
+    final live = [for (final r in rows) ?bundleFromRow(topic, r, drafts: drafts)];
     if (live.isNotEmpty) return live;
     return Bundle.fallback(topic, await _learn.unitCards(topic.id));
   }
@@ -126,7 +131,7 @@ List<FeedTopic> sortByStarter(List<FeedTopic> topics, Map<String, int> starter) 
 
 /// A `card_bundles` row with its cards; null when it has no cards.
 @visibleForTesting
-Bundle? bundleFromRow(FeedTopic topic, Map<String, dynamic> row) {
+Bundle? bundleFromRow(FeedTopic topic, Map<String, dynamic> row, {bool drafts = false}) {
   final cards = List<Map<String, dynamic>>.from((row['knowledge_capsules'] as List?) ?? const [])
     ..sort((a, b) => ((a['position_in_bundle'] as int?) ?? 0).compareTo((b['position_in_bundle'] as int?) ?? 0));
   if (cards.isEmpty) return null;
@@ -134,8 +139,9 @@ Bundle? bundleFromRow(FeedTopic topic, Map<String, dynamic> row) {
     for (final c in cards)
       BundleCard(
         LessonCard.fromCapsule(c),
-        // Draft text never shows; the card stays basic until it is live.
-        content: c['content_status'] == 'live' ? CardContent.tryParse(c['kind'] as String?, c['content']) : null,
+        // Draft text never shows to readers; the card stays basic until it
+        // is live (the owner's preview shows drafts).
+        content: drafts || c['content_status'] == 'live' ? CardContent.tryParse(c['kind'] as String?, c['content']) : null,
       ),
   ];
   var presentation = switch (row['presentation']) {
