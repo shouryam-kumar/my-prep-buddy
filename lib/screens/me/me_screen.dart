@@ -407,7 +407,8 @@ class _Links extends StatelessWidget {
           title: Text(title, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: c.ink)),
           subtitle: Text(sub, style: TextStyle(fontSize: 12.5, color: c.ink2)),
           trailing: Icon(Icons.chevron_right_rounded, color: c.ink2),
-          onTap: () => context.push(route),
+          // Community is a tab: switch to it; the rest open over Me.
+          onTap: () => route == '/community' ? context.go(route) : context.push(route),
         );
     return Container(
       decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(20)),
@@ -417,7 +418,7 @@ class _Links extends StatelessWidget {
         Divider(height: 1, color: c.line),
         link(Icons.insights_rounded, 'Your progress', 'Accuracy and pace in tests', '/analytics'),
         Divider(height: 1, color: c.line),
-        link(Icons.forum_outlined, 'Your posts', 'The forum', '/forum'),
+        link(Icons.forum_outlined, 'Your posts', 'In Community', '/community'),
         Divider(height: 1, color: c.line),
         link(Icons.emoji_events_outlined, 'Achievements and strengths', 'Your full profile', '/profile'),
         Divider(height: 1, color: c.line),

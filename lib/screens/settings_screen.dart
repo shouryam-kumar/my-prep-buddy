@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import 'package:exam_prep_os/services/notification_service.dart';
 import 'package:exam_prep_os/services/streak_service.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
-import 'package:exam_prep_os/models/profile.dart';
 import 'package:go_router/go_router.dart';
 import 'package:exam_prep_os/widgets/content_cards.dart';
 
@@ -16,151 +15,10 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  bool _isLoading = true;
-  Profile? _profile;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadSettings();
-  }
-
-  Future<void> _loadSettings() async {
-    final service = context.read<SupabaseService>();
-    try {
-      final userId = service.currentUser?.id;
-      if (userId != null) {
-        final profile = await service.getProfile();
-        if (mounted) {
-          setState(() {
-            _profile = profile;
-          });
-        }
-      }
-      
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      debugPrint('ERROR loading settings: $e');
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
-    }
-  }
-
-  Future<void> _showDailyStudyGoalPicker() async {
-    if (_profile == null) return;
-    final service = context.read<SupabaseService>();
-    final c = context.prep;
-    
-    int selectedHours = _profile!.studyHoursDaily;
-
-    final selected = await showDialog<int>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setModalState) {
-          return AlertDialog(
-            backgroundColor: c.surface,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-              side: BorderSide(color: c.line),
-            ),
-            title: Text(
-              'Daily Study Goal',
-              style: TextStyle(color: c.ink, fontWeight: FontWeight.w800, fontSize: 18),
-            ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Select target study hours per day:',
-                  style: TextStyle(color: c.ink2, fontSize: 13, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    IconButton(
-                      icon: Icon(Icons.remove_circle_outline_rounded, color: c.accent, size: 30),
-                      onPressed: selectedHours > 1 ? () => setModalState(() => selectedHours--) : null,
-                    ),
-                    const SizedBox(width: 20),
-                    Text(
-                      '$selectedHours Hrs',
-                      style: TextStyle(color: c.ink, fontSize: 24, fontWeight: FontWeight.w800),
-                    ),
-                    const SizedBox(width: 20),
-                    IconButton(
-                      icon: Icon(Icons.add_circle_outline_rounded, color: c.accent, size: 30),
-                      onPressed: selectedHours < 16 ? () => setModalState(() => selectedHours++) : null,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: Text('Cancel', style: TextStyle(color: c.ink3, fontWeight: FontWeight.w700)),
-              ),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(ctx, selectedHours),
-                style: ElevatedButton.styleFrom(backgroundColor: c.accent),
-                child: Text('Save', style: TextStyle(color: c.onAccent, fontWeight: FontWeight.bold)),
-              ),
-            ],
-          );
-        }
-      ),
-    );
-
-    if (selected != null && selected != _profile?.studyHoursDaily) {
-      setState(() {
-        _isLoading = true;
-      });
-      
-      try {
-        await service.updateProfileFields({'study_hours_daily': selected});
-      } catch (e) {
-        debugPrint('Updating daily goal failed: $e');
-        if (mounted) {
-          setState(() => _isLoading = false);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: const Text("Couldn't save that. Try again."), backgroundColor: c.bad),
-          );
-        }
-        return;
-      }
-      await _loadSettings();
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Daily study goal updated successfully!'),
-            backgroundColor: c.good,
-            duration: const Duration(seconds: 1),
-          ),
-        );
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = context.prep;
     final themeController = Provider.of<ThemeController>(context);
-
-    if (_isLoading) {
-      return Scaffold(
-        backgroundColor: c.bg,
-        body: Center(child: CircularProgressIndicator(color: c.accent)),
-      );
-    }
 
     return Scaffold(
       backgroundColor: c.bg,
@@ -212,16 +70,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               
 
-              const SizedBox(height: 20),
-
-              _buildSectionHeader('Study Preferences'),
-              _buildSettingTile(
-                context,
-                'Daily Study Goal',
-                '${_profile?.studyHoursDaily ?? 2} Hours / Day',
-                icon: Icons.timer_rounded,
-                onTap: _showDailyStudyGoalPicker,
-              ),
               const SizedBox(height: 20),
 
               _buildSectionHeader('Notifications'),

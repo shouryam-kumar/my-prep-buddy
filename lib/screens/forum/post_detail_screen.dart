@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:exam_prep_os/learn/levels.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
@@ -74,7 +73,6 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     }
   }
 
-  String _calculateTitle(int? xp) => xp == null ? Level.fromXp(0).title : Level.fromXp(xp).label;
 
   String _formatTimeAgo(String isoDate) {
     final date = DateTime.tryParse(isoDate);
@@ -320,8 +318,6 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                           final comment = _comments[index];
                           final cProfiles = comment['profiles'] as Map<String, dynamic>? ?? {};
                           final cName = cProfiles['full_name'] ?? 'Learner';
-                          final cXp = cProfiles['total_xp'] as int?;
-                          final cTitle = _calculateTitle(cXp);
                           final isAccepted = comment['is_accepted_answer'] == true;
 
                           // Seed dummy upvote count for comments visually
@@ -361,24 +357,6 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                                               fontSize: 13.5,
                                             ),
                                           ),
-                                          const SizedBox(width: 6),
-                                          if (cTitle.contains('Topper') || cXp != null && cXp > 300)
-                                            Container(
-                                              margin: const EdgeInsets.only(right: 6),
-                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                              decoration: BoxDecoration(
-                                                color: c.goodWeak,
-                                                borderRadius: BorderRadius.circular(4),
-                                              ),
-                                              child: Text(
-                                                'Topper',
-                                                style: TextStyle(
-                                                  color: c.good,
-                                                  fontWeight: FontWeight.w800,
-                                                  fontSize: 9.5,
-                                                ),
-                                              ),
-                                            ),
                                         ],
                                       ),
                                       const SizedBox(height: 3),

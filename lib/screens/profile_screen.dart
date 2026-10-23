@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:exam_prep_os/learn/levels.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -277,10 +276,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
 
     final displayName = _profile?.fullName ?? 'Learner';
-    final int xp = _isOwnProfile ? context.watch<StreakService>().state.totalXp : (_profile?.totalXp ?? 0);
-    final lvl = Level.fromXp(xp); // same formula as Community
-    final int level = lvl.level;
-    final double levelProgress = lvl.progress;
 
     return Scaffold(
       backgroundColor: c.bg,
@@ -325,7 +320,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Avatar, Name, Bio Header
-                  Center(child: _buildAvatarHeader(displayName, level, levelProgress, c)),
+                  Center(child: _buildAvatarHeader(displayName, c)),
                   const SizedBox(height: 24),
 
                   // Posts / Mocks / Joined
@@ -378,7 +373,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   _buildSectionHeader(
                     'RECENT POSTS',
                     actionText: 'Forum',
-                    onAction: () => context.push('/forum'),
+                    onAction: () => context.go('/community'),
                   ),
                   const SizedBox(height: 12),
                   _buildRecentPosts(c),
@@ -392,31 +387,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildAvatarHeader(String name, int level, double progress, PrepColors c) {
+  Widget _buildAvatarHeader(String name, PrepColors c) {
     return Column(
       children: [
         Stack(
           alignment: Alignment.center,
           children: [
-            // Outer progress ring
-            Container(
-              width: 104,
-              height: 104,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: context.prep.xp.withValues(alpha: 0.2),
-                  width: 3.5,
-                ),
-              ),
-              child: CircularProgressIndicator(
-                value: progress,
-                strokeWidth: 3.5,
-                color: context.prep.xp,
-                backgroundColor: Colors.transparent,
-              ),
-            ),
-            // Solid Green Avatar Circle
+            // Avatar (no level ring or pill: user levels were removed 22 Oct)
             Container(
               width: 86,
               height: 86,
@@ -431,29 +408,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   color: context.prep.onAccent,
                   fontSize: 38,
                   fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            // Level Pill
-            Positioned(
-              bottom: 0,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                decoration: BoxDecoration(
-                  color: context.prep.ink2,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: Theme.of(context).scaffoldBackgroundColor,
-                    width: 2,
-                  ),
-                ),
-                child: Text(
-                  'Level $level',
-                  style: TextStyle(
-                    color: context.prep.bg,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 10.5,
-                  ),
                 ),
               ),
             ),
@@ -1045,12 +999,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  /// Places that used to be tabs (Progress, Community) plus tools.
+  /// Progress plus tools. (Community is a tab; the planner was removed.)
   Widget _buildMoreLinks(PrepColors c) {
     final links = [
       (Icons.insights_rounded, 'Your progress', 'Progress, accuracy and pace', '/analytics'),
-      (Icons.people_alt_rounded, 'Community', 'Ask, answer and share tips', '/forum'),
-      (Icons.event_note_rounded, 'Study planner', 'Your week, day by day', '/planner'),
       (Icons.psychology_rounded, 'Medha Focus', 'Deep-focus sessions', '/focus/setup'),
       (Icons.settings_rounded, 'Settings', 'Theme, goals and account', '/settings'),
     ];

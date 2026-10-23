@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:exam_prep_os/screens/main_scaffold.dart';
-import 'package:exam_prep_os/learn/explore_repository.dart';
-import 'package:exam_prep_os/screens/explore_screen.dart';
 import 'package:exam_prep_os/screens/tests_screen.dart';
 import 'package:exam_prep_os/screens/analytics_screen.dart';
 import 'package:exam_prep_os/screens/ai_assistant_screen.dart';
@@ -15,8 +13,6 @@ import 'package:exam_prep_os/screens/active_practice_screen.dart';
 import 'package:exam_prep_os/screens/live_test_screen.dart';
 import 'package:exam_prep_os/screens/concept_deck_screen.dart';
 import 'package:exam_prep_os/screens/search_screen.dart';
-import 'package:exam_prep_os/screens/learn_screen.dart';
-import 'package:exam_prep_os/screens/lesson_screen.dart';
 import 'package:exam_prep_os/screens/dev/design_preview_screen.dart';
 import 'package:exam_prep_os/feed/feed_models.dart';
 import 'package:exam_prep_os/screens/community/community_screen.dart';
@@ -26,7 +22,6 @@ import 'package:exam_prep_os/screens/me/me_screen.dart';
 import 'package:exam_prep_os/screens/notifications_screen.dart';
 
 import 'package:exam_prep_os/screens/profile_setup_screen.dart';
-import 'package:exam_prep_os/screens/league_screen.dart';
 import 'package:exam_prep_os/screens/feed/story_screen.dart';
 import 'package:exam_prep_os/screens/feed/dash_screen.dart';
 import 'package:exam_prep_os/learn/feed_builder.dart';
@@ -41,7 +36,6 @@ import 'package:exam_prep_os/models/question.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:exam_prep_os/screens/forum/forum_screen.dart';
 import 'package:exam_prep_os/screens/forum/create_post_screen.dart';
 import 'package:exam_prep_os/screens/forum/post_detail_screen.dart';
 
@@ -74,7 +68,7 @@ Future<bool?> _onboardingCompleted(String userId) async {
   }
 }
 
-const _legacyTabs = {'/home': '/feed', '/practice': '/feed', '/learn': '/feed', '/me-new': '/me'};
+const _legacyTabs = {'/home': '/feed', '/practice': '/feed', '/learn': '/feed', '/me-new': '/me', '/forum': '/community'};
 
 final GoRouter appRouter = GoRouter(
   navigatorKey: _rootNavigatorKey,
@@ -129,15 +123,11 @@ final GoRouter appRouter = GoRouter(
       path: '/samples',
       builder: (context, state) => const FeedScreen(samples: true),
     ),
-    // Pages of the screens retired in M6.10, still opened from places that
-    // remain (old profile, practice, search, concept deck).
+    // Pages still opened from screens that remain (the full profile,
+    // practice, search, the concept deck).
     GoRoute(
       path: '/home/ai-assistant',
       builder: (context, state) => const AIAssistantScreen(),
-    ),
-    GoRoute(
-      path: '/home/league',
-      builder: (context, state) => const LeagueScreen(),
     ),
     GoRoute(
       path: '/home/dash',
@@ -146,14 +136,6 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/home/story',
       builder: (context, state) => StoryScreen(args: state.extra as StoryArgs),
-    ),
-    GoRoute(
-      path: '/learn/lesson',
-      builder: (context, state) => LessonScreen(args: state.extra as LessonArgs),
-    ),
-    GoRoute(
-      path: '/practice/explore',
-      builder: (context, state) => ExploreTopicScreen(node: state.extra as ExploreNode),
     ),
     GoRoute(
       path: '/practice/active',
@@ -249,10 +231,6 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/focus/analytics',
       builder: (context, state) => const FocusAnalyticsScreen(),
-    ),
-    GoRoute(
-      path: '/forum',
-      builder: (context, state) => const ForumScreen(),
     ),
     GoRoute(
       path: '/analytics',
