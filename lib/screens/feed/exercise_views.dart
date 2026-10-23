@@ -28,6 +28,9 @@ class OrderView extends StatefulWidget {
 }
 
 class _OrderViewState extends State<OrderView> with SingleTickerProviderStateMixin {
+  /// Notes up to this long (years, "1,200 km") sit beside the label.
+  static const _sideNote = 8;
+
   /// Indexes into the items, shuffled, never already in order.
   late final List<int> _chips = () {
     final n = widget.data.items.length;
@@ -80,8 +83,9 @@ class _OrderViewState extends State<OrderView> with SingleTickerProviderStateMix
           padding: const EdgeInsets.only(bottom: 6),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 220),
-            height: 46,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            // At least one line high; a long label wraps to a second line.
+            constraints: const BoxConstraints(minHeight: 46),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
               color: i < _placed ? c.surface : Colors.transparent,
               borderRadius: BorderRadius.circular(12),
@@ -97,14 +101,25 @@ class _OrderViewState extends State<OrderView> with SingleTickerProviderStateMix
                     style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: i < _placed ? c.on(accent) : c.ink2)),
               ),
               const SizedBox(width: 12),
+              // A short note (a year) sits on the right; a longer one goes
+              // under the label so neither gets cut off on a narrow phone.
               Expanded(
-                child: Text(i < _placed ? items[i].label : '',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: c.ink)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(i < _placed ? items[i].label : '',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: c.ink)),
+                  if (i < _placed && items[i].note.length > _sideNote)
+                    Text(items[i].note,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.ink2)),
+                ]),
               ),
-              if (i < _placed && items[i].note.isNotEmpty)
+              if (i < _placed && items[i].note.isNotEmpty && items[i].note.length <= _sideNote) ...[
+                const SizedBox(width: 10),
                 Text(items[i].note, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.ink2)),
+              ],
             ]),
           ),
         ),
