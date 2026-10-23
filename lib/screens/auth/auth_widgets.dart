@@ -152,7 +152,9 @@ class MedhaLockup extends StatelessWidget {
 }
 
 /// A sign-in step: back at the top, the content at the bottom so it sits
-/// just above the keyboard, in reach of the thumb.
+/// just above the keyboard, in reach of the thumb. The space above shows the
+/// logo and "medha."; it gives way when the keyboard needs the room, and on
+/// very short screens the whole page scrolls instead.
 class ThumbLayout extends StatelessWidget {
   final List<Widget> children;
   final bool showBack;
@@ -161,33 +163,48 @@ class ThumbLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.prep;
+    final back = showBack
+        ? Align(
+            alignment: Alignment.centerLeft,
+            child: IconButton(
+              tooltip: 'Back',
+              onPressed: () => context.canPop() ? context.pop() : context.go('/auth'),
+              icon: Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: c.ink2),
+            ),
+          )
+        : const SizedBox(height: 48);
+    final content = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
     return Scaffold(
       backgroundColor: c.bg,
       resizeToAvoidBottomInset: true,
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, box) => SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(Gap.pad, 4, Gap.pad, 20),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: box.maxHeight - 24),
-              child: IntrinsicHeight(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  if (showBack)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: IconButton(
-                        tooltip: 'Back',
-                        onPressed: () => context.canPop() ? context.pop() : context.go('/auth'),
-                        icon: Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: c.ink2),
-                      ),
-                    ),
-                  const Spacer(),
-                  ...children,
-                ]),
+        child: LayoutBuilder(builder: (context, box) {
+          const pad = EdgeInsets.fromLTRB(Gap.pad, 4, Gap.pad, 20);
+          // Too short for a fixed layout (small phone with the keyboard up).
+          if (box.maxHeight < 420) {
+            return SingleChildScrollView(
+              padding: pad,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [back, content]),
+            );
+          }
+          return Padding(
+            padding: pad,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              back,
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, room) => AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 180),
+                    child: room.maxHeight >= 150
+                        ? Center(child: MedhaLockup(size: room.maxHeight >= 260 ? 76 : 52))
+                        : const SizedBox.shrink(),
+                  ),
+                ),
               ),
-            ),
-          ),
-        ),
+              content,
+            ]),
+          );
+        }),
       ),
     );
   }

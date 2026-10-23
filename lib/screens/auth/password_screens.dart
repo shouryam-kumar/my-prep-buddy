@@ -192,7 +192,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
           const SizedBox(height: 10),
           AuthField(
             controller: _password,
-            hint: 'Password (8 or more characters)',
+            hint: 'Password',
             obscure: _hide,
             autofillHints: const [AutofillHints.newPassword],
             action: TextInputAction.done,
@@ -207,6 +207,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
           ),
         ]),
       ),
+      const SizedBox(height: 8),
+      Text('At least 8 characters.', style: TextStyle(color: c.ink3, fontSize: 12.5)),
       const SizedBox(height: 14),
       AuthButton(label: 'Create account', loading: _busy, onPressed: _create),
       const SizedBox(height: 4),
