@@ -106,10 +106,6 @@ class SupabaseService {
     return await _client.auth.signInWithPassword(email: email, password: password);
   }
 
-  Future<AuthResponse> signInAnonymously() async {
-    return await _client.auth.signInAnonymously();
-  }
-
   Future<AuthResponse> signUp({required String email, required String password}) async {
     return await _client.auth.signUp(email: email, password: password);
   }

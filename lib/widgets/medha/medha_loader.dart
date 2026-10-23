@@ -6,9 +6,12 @@ import 'package:exam_prep_os/widgets/medha/kolam_mark.dart';
 /// line (no tile). Use it wherever a spinner would go.
 class MedhaLoader extends StatelessWidget {
   final double size;
-  const MedhaLoader({super.key, this.size = 40});
+
+  /// Line colour; the accent (ink) by default. Use onAccent on a filled button.
+  final Color? color;
+  const MedhaLoader({super.key, this.size = 40, this.color});
 
   @override
   Widget build(BuildContext context) =>
-      Center(child: KolamMark(size: size, motion: KolamMotion.loading, tile: false));
+      Center(child: KolamMark(size: size, motion: KolamMotion.loading, tile: false, lineColor: color));
 }

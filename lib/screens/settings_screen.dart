@@ -324,7 +324,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         );
         
-        context.go('/profile-setup');
+        context.go('/onboarding');
       } catch (e) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(

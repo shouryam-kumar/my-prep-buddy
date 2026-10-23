@@ -8,7 +8,9 @@ import 'package:exam_prep_os/screens/ai_assistant_screen.dart';
 import 'package:exam_prep_os/screens/settings_screen.dart';
 import 'package:exam_prep_os/screens/profile_screen.dart';
 import 'package:exam_prep_os/screens/result_detail_screen.dart';
-import 'package:exam_prep_os/screens/auth_screen.dart';
+import 'package:exam_prep_os/screens/auth/password_screens.dart';
+import 'package:exam_prep_os/screens/auth/phone_screen.dart';
+import 'package:exam_prep_os/screens/auth/welcome_screen.dart';
 import 'package:exam_prep_os/screens/auth/splash_screen.dart';
 import 'package:exam_prep_os/screens/active_practice_screen.dart';
 import 'package:exam_prep_os/screens/live_test_screen.dart';
@@ -22,7 +24,7 @@ import 'package:exam_prep_os/screens/me/interests_screen.dart';
 import 'package:exam_prep_os/screens/me/me_screen.dart';
 import 'package:exam_prep_os/screens/notifications_screen.dart';
 
-import 'package:exam_prep_os/screens/profile_setup_screen.dart';
+import 'package:exam_prep_os/screens/auth/onboarding_screen.dart';
 import 'package:exam_prep_os/screens/feed/story_screen.dart';
 import 'package:exam_prep_os/screens/feed/dash_screen.dart';
 import 'package:exam_prep_os/learn/feed_builder.dart';
@@ -82,23 +84,23 @@ final GoRouter appRouter = GoRouter(
     final legacy = _legacyTabs[state.matchedLocation];
     if (legacy != null) return legacy;
     final session = Supabase.instance.client.auth.currentSession;
-    final isLoggingIn = state.matchedLocation == '/auth';
+    final isLoggingIn = state.matchedLocation.startsWith('/auth');
 
     if (session == null && !isLoggingIn) {
       return '/auth';
     }
     
     if (session != null) {
-      final isOnboardingScreen = state.matchedLocation == '/profile-setup';
+      final isOnboardingScreen = state.matchedLocation == '/onboarding';
 
-      if (!isOnboardingScreen && state.matchedLocation != '/auth') {
+      if (!isOnboardingScreen && !isLoggingIn) {
         // Unknown (offline or slow network): let them stay where they are.
         final done = await onboardingCompleted(session.user.id);
-        if (done == false) return '/profile-setup';
+        if (done == false) return '/onboarding';
       } else if (isLoggingIn) {
         // Unknown on startup: assume a returning user so cached data works offline.
         final done = await onboardingCompleted(session.user.id);
-        return done == false ? '/profile-setup' : '/feed';
+        return done == false ? '/onboarding' : '/feed';
       }
     }
     return null;
@@ -216,11 +218,20 @@ final GoRouter appRouter = GoRouter(
     ),
     GoRoute(
       path: '/auth',
-      builder: (context, state) => const AuthScreen(),
+      builder: (context, state) => const WelcomeScreen(),
+      routes: [
+        GoRoute(path: 'phone', builder: (context, state) => const PhoneScreen()),
+        GoRoute(
+          path: 'password',
+          builder: (context, state) => PasswordSignInScreen(byUsername: state.uri.queryParameters['by'] == 'username'),
+        ),
+        GoRoute(path: 'signup', builder: (context, state) => const SignUpScreen()),
+        GoRoute(path: 'forgot', builder: (context, state) => const ForgotPasswordScreen()),
+      ],
     ),
     GoRoute(
-      path: '/profile-setup',
-      builder: (context, state) => const ProfileSetupScreen(),
+      path: '/onboarding',
+      builder: (context, state) => const OnboardingScreen(),
     ),
     GoRoute(
       path: '/focus/setup',

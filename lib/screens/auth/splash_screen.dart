@@ -63,7 +63,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
       return;
     }
     final done = await onboardingCompleted(session.user.id);
-    if (mounted) context.go(done == false ? '/profile-setup' : '/feed');
+    if (mounted) context.go(done == false ? '/onboarding' : '/feed');
   }
 
   @override
