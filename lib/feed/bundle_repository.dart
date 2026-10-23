@@ -36,18 +36,23 @@ class BundleRepository {
     final courses = await _learn.courses(cachedOnly: cachedOnly);
     final (retired, starter) = await _topicFlags(cachedOnly: cachedOnly);
     final out = <List<FeedTopic>>[];
-    for (final c in courses) {
-      try {
-        final course = await _learn.loadCourse(c, cachedOnly: cachedOnly);
-        final topics = [
-          for (final u in course.units)
-            if (!retired.contains(u.topicId))
-              FeedTopic(id: u.topicId, name: u.name, subject: c.name, section: u.sectionName),
-        ];
-        if (topics.isNotEmpty) out.add(sortByStarter(topics, starter));
-      } catch (e) {
-        debugPrint('Feed: subject ${c.name} not available ($e)');
-      }
+    // The subjects load together, not one after another (first launch speed).
+    final loaded = await Future.wait([
+      for (final c in courses)
+        _learn.loadCourse(c, cachedOnly: cachedOnly).then<LearnCourse?>((course) => course).catchError((Object e) {
+          debugPrint('Feed: subject ${c.name} not available ($e)');
+          return null;
+        }),
+    ]);
+    for (var i = 0; i < courses.length; i++) {
+      final course = loaded[i];
+      if (course == null) continue;
+      final topics = [
+        for (final u in course.units)
+          if (!retired.contains(u.topicId))
+            FeedTopic(id: u.topicId, name: u.name, subject: courses[i].name, section: u.sectionName),
+      ];
+      if (topics.isNotEmpty) out.add(sortByStarter(topics, starter));
     }
     return out;
   }

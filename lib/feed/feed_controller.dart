@@ -153,12 +153,17 @@ class FeedController extends ChangeNotifier {
         _done.addAll(List<String>.from(jsonDecode(prefs.getString(_progressKey) ?? '[]') as List));
         _started.addAll(prefs.getStringList(_startedKey) ?? const []);
       }
-      await topics.load();
-      await _loadInterests(prefs);
-      // The saved topic list first (fast, and works offline); the network
-      // only when nothing is saved yet.
-      subjects = await _repo.subjects(cachedOnly: true).catchError((_) => <List<FeedTopic>>[]);
+      final clock = Stopwatch()..start();
+      // Levels, interests and topics load together (first launch speed).
+      final loads = await Future.wait<Object?>([
+        topics.load(),
+        _loadInterests(prefs),
+        // The saved topic list first (fast, and works offline).
+        _repo.subjects(cachedOnly: true).catchError((_) => <List<FeedTopic>>[]),
+      ]);
+      subjects = loads[2] as List<List<FeedTopic>>;
       if (subjects.isEmpty) {
+        // Nothing saved yet (first launch): the network.
         subjects = await _repo.subjects();
       } else {
         // Topics change as content is reworked (renames, merges): refresh
@@ -167,6 +172,7 @@ class FeedController extends ChangeNotifier {
       }
       _setPlanner(prefs);
       await addRuns(3);
+      debugPrint('Feed: first pages ready in ${clock.elapsedMilliseconds} ms');
     } catch (e) {
       debugPrint('Feed: could not start ($e)');
     } finally {

@@ -119,8 +119,10 @@ class LearnRepository {
           .order('sort_order', ascending: true, nullsFirst: false)
           .order('name', ascending: true);
       final withCards = <Map<String, dynamic>>[];
-      for (final row in rows) {
-        if (await _hasCards(row['id'] as String)) withCards.add({'id': row['id'], 'name': row['name']});
+      // Checked together, not one after another (first launch speed).
+      final hasCards = await Future.wait([for (final row in rows) _hasCards(row['id'] as String)]);
+      for (var i = 0; i < rows.length; i++) {
+        if (hasCards[i]) withCards.add({'id': rows[i]['id'], 'name': rows[i]['name']});
       }
       return withCards;
     });
