@@ -218,7 +218,14 @@ class FeedRail extends StatelessWidget {
                   Icon(icon, size: size, color: context.prep.ink),
                   if (label.isNotEmpty) ...[
                     const SizedBox(height: 4),
-                    Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: context.prep.ink)),
+                    // One line even with large text: shrinks rather than breaking "Discuss".
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(label,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: context.prep.ink)),
+                    ),
                   ],
                 ],
               ),

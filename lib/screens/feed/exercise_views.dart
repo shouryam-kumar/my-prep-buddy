@@ -235,7 +235,7 @@ class _LocateViewState extends State<LocateView> with SingleTickerProviderStateM
                 // Room for two lines, so a long name doesn't shrink the map
                 // and move the dots between taps.
                 SizedBox(
-                  height: 50,
+                  height: MediaQuery.textScalerOf(context).scale(19) * 1.3 * 2 + 2,
                   child: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 200),
                     layoutBuilder: (current, previous) =>

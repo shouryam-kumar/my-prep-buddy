@@ -53,20 +53,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               _buildSectionHeader('Appearance'),
               
-              _buildSettingTile(
-                context,
-                'Theme',
-                'Follow your phone, or pick one',
-                trailing: SegmentedButton<ThemeMode>(
-                  showSelectedIcon: false,
-                  style: const ButtonStyle(visualDensity: VisualDensity.compact),
-                  segments: const [
-                    ButtonSegment(value: ThemeMode.system, label: Text('Auto')),
-                    ButtonSegment(value: ThemeMode.light, label: Text('Light')),
-                    ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
-                  ],
-                  selected: {themeController.themeMode},
-                  onSelectionChanged: (modes) => themeController.setThemeMode(modes.first),
+              // The choice sits under the title, so large text doesn't squeeze it.
+              Container(
+                margin: const EdgeInsets.only(bottom: Gap.gap),
+                child: GlassCard(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Theme', style: TextStyle(color: c.ink, fontWeight: FontWeight.w800, fontSize: 14.5)),
+                      const SizedBox(height: 2),
+                      Text('Follow your phone, or pick one',
+                          style: TextStyle(color: c.ink3, fontSize: 12, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: SegmentedButton<ThemeMode>(
+                          showSelectedIcon: false,
+                          style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                          segments: const [
+                            ButtonSegment(value: ThemeMode.system, label: Text('Auto')),
+                            ButtonSegment(value: ThemeMode.light, label: Text('Light')),
+                            ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
+                          ],
+                          selected: {themeController.themeMode},
+                          onSelectionChanged: (modes) => themeController.setThemeMode(modes.first),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               
