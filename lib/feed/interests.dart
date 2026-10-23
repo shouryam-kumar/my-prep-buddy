@@ -56,7 +56,7 @@ class InterestsRepository {
 
   Future<List<Interest>> all() async {
     final rows = await _cached('interests_all', () async => List<Map<String, dynamic>>.from(
-        await _client.from('interests').select('id, name, parent_id, sort_order').order('sort_order')));
+        await _client.from('interests').select('id, name, parent_id, sort_order').order('sort_order', ascending: true)));
     return [
       for (final r in rows)
         Interest(
