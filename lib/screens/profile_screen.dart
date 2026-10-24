@@ -267,9 +267,47 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) => MedhaBusy(
         busy: _isLoading,
-        loader: Scaffold(backgroundColor: context.prep.bg, body: const MedhaLoader()),
+        // The page's bar shows while it loads, so it isn't a blank screen.
+        loader: Scaffold(
+          backgroundColor: context.prep.bg,
+          appBar: _appBar(context, menu: false),
+          body: const MedhaLoader(),
+        ),
         builder: _loaded,
       );
+
+  PreferredSizeWidget _appBar(BuildContext context, {bool menu = true}) {
+    final c = context.prep;
+    return AppBar(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      automaticallyImplyLeading: false,
+      leading: !widget.isTab
+          ? IconButton(
+              icon: Icon(Icons.arrow_back_ios_new_rounded, color: c.ink, size: 20),
+              onPressed: () => context.pop(),
+            )
+          : null,
+      title: Text(
+        'Profile',
+        style: TextStyle(
+          color: c.ink,
+          fontWeight: FontWeight.w800,
+          fontSize: 19,
+          letterSpacing: -0.4,
+        ),
+      ),
+      actions: [
+        if (menu)
+          IconButton(
+            icon: Icon(Icons.more_vert_rounded, color: c.ink, size: 24),
+            onPressed: () => _showProfileOptionsMenu(context),
+          ),
+        const SizedBox(width: 8),
+      ],
+    );
+  }
 
   Widget _loaded(BuildContext context) {
     final c = context.prep;
@@ -279,34 +317,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     return Scaffold(
       backgroundColor: c.bg,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        automaticallyImplyLeading: false,
-        leading: !widget.isTab
-            ? IconButton(
-                icon: Icon(Icons.arrow_back_ios_new_rounded, color: c.ink, size: 20),
-                onPressed: () => context.pop(),
-              )
-            : null,
-        title: Text(
-          'Profile',
-          style: TextStyle(
-            color: c.ink,
-            fontWeight: FontWeight.w800,
-            fontSize: 19,
-            letterSpacing: -0.4,
-          ),
-        ),
-        actions: [
-          IconButton(
-            icon: Icon(Icons.more_vert_rounded, color: c.ink, size: 24),
-            onPressed: () => _showProfileOptionsMenu(context),
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
+      appBar: _appBar(context),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 800),

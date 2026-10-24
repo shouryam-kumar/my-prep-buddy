@@ -231,14 +231,27 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           padding: const EdgeInsets.fromLTRB(Gap.pad, 4, Gap.pad, 20),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             _top(context, skip: skip),
+            // The step and its button together in the middle of the free
+            // space (just above the keyboard when it's up); scrolls when long.
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.only(top: 18),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+              child: LayoutBuilder(
+                builder: (context, box) => SingleChildScrollView(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: box.maxHeight),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SizedBox(height: 18),
+                        ...children,
+                        const SizedBox(height: 24),
+                        button,
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
-            const SizedBox(height: 12),
-            button,
           ]),
         ),
       ),
