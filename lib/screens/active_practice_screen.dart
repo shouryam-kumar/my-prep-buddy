@@ -259,7 +259,7 @@ class _ActivePracticeScreenState extends State<ActivePracticeScreen> {
               const SizedBox(height: 24),
               SizedBox(
                 width: double.infinity,
-                height: 48,
+                height: 52,
                 child: FilledButton(
                   onPressed: _loadFailed
                       ? () {
@@ -382,7 +382,7 @@ class _ActivePracticeScreenState extends State<ActivePracticeScreen> {
                   padding: const EdgeInsets.all(Gap.pad),
                   child: SizedBox(
                     width: double.infinity,
-                    height: 56,
+                    height: 52,
                     child: ElevatedButton(
                       // While checking it keeps its colour, so the loader shows, but ignores taps.
                       onPressed: _selectedOption == null ? null : (_checking ? () {} : _submitAnswer),

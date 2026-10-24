@@ -173,7 +173,7 @@ class SessionSummaryScreen extends StatelessWidget {
                     // New CTA: Fast Theory Review
                     Container(
                       margin: const EdgeInsets.only(bottom: 12),
-                      height: 56,
+                      height: 52,
                       width: double.infinity,
                       child: OutlinedButton.icon(
                         onPressed: () {
@@ -202,7 +202,7 @@ class SessionSummaryScreen extends StatelessWidget {
                     // Existing CTA: Practice Review
                     Container(
                       margin: const EdgeInsets.only(bottom: Gap.gap),
-                      height: 56,
+                      height: 52,
                       width: double.infinity,
                       child: OutlinedButton.icon(
                         onPressed: () {
@@ -234,7 +234,7 @@ class SessionSummaryScreen extends StatelessWidget {
 
               // Safe stack clearing unmount redirect
               SizedBox(
-                height: 56,
+                height: 52,
                 child: ElevatedButton(
                   onPressed: () => context.go('/practice'),
                   style: ElevatedButton.styleFrom(

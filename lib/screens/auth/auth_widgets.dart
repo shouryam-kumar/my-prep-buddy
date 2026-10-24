@@ -33,7 +33,7 @@ class AuthButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.prep;
     final primary = kind == AuthButtonKind.primary;
-    final text = Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 15.5, fontWeight: FontWeight.w600);
+    final text = Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 16, fontWeight: FontWeight.w700);
     final child = MedhaBusy(
       busy: loading,
       delay: Duration.zero,
@@ -45,7 +45,7 @@ class AuthButton extends StatelessWidget {
     );
     final style = ButtonStyle(
       minimumSize: WidgetStatePropertyAll(Size.fromHeight(kind == AuthButtonKind.quiet ? 44 : 52)),
-      shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+      shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn))),
       textStyle: WidgetStatePropertyAll(text),
       elevation: const WidgetStatePropertyAll(0),
       backgroundColor: WidgetStateProperty.resolveWith((s) {
@@ -58,7 +58,7 @@ class AuthButton extends StatelessWidget {
         return kind == AuthButtonKind.quiet ? c.ink2 : c.ink;
       }),
       side: WidgetStatePropertyAll(
-          kind == AuthButtonKind.outline ? BorderSide(color: c.line, width: 1.5) : BorderSide.none),
+          kind == AuthButtonKind.outline ? BorderSide(color: c.lineStrong, width: 1.5) : BorderSide.none),
     );
     // While loading the button keeps its colours (a disabled look would hide
     // the loader) but ignores taps.
@@ -86,6 +86,7 @@ class AuthField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final List<TextInputFormatter>? formatters;
   final String? error;
+  final TextCapitalization capitalization;
 
   const AuthField({
     super.key,
@@ -103,13 +104,14 @@ class AuthField extends StatelessWidget {
     this.onChanged,
     this.formatters,
     this.error,
+    this.capitalization = TextCapitalization.none,
   });
 
   @override
   Widget build(BuildContext context) {
     final c = context.prep;
     OutlineInputBorder border(Color color, [double w = 1.5]) =>
-        OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: color, width: w));
+        OutlineInputBorder(borderRadius: BorderRadius.circular(R.btn), borderSide: BorderSide(color: color, width: w));
     return TextField(
       controller: controller,
       obscureText: obscure,
@@ -120,6 +122,7 @@ class AuthField extends StatelessWidget {
       onSubmitted: onSubmitted,
       onChanged: onChanged,
       inputFormatters: formatters,
+      textCapitalization: capitalization,
       autocorrect: false,
       enableSuggestions: !obscure,
       style: TextStyle(color: c.ink, fontSize: 16, fontWeight: FontWeight.w500),

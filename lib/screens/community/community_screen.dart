@@ -99,7 +99,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
               ),
               if (_thread)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+                  padding: const EdgeInsets.fromLTRB(Gap.pad, 0, Gap.pad, 12),
                   child: Text(widget.cardTitle ?? '', style: TextStyle(fontSize: 16, height: 1.35, color: c.ink2)),
                 )
               else
@@ -107,7 +107,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                   height: 48,
                   child: ListView(
                     scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: Gap.pad, vertical: 6),
                     children: [
                       for (final t in _tags)
                         Padding(
@@ -178,7 +178,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
     return InkWell(
       onTap: () => context.push('/forum/post', extra: p).then((_) => _load()),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+        padding: const EdgeInsets.fromLTRB(Gap.pad, 14, Gap.pad, 14),
         decoration: BoxDecoration(border: Border(top: BorderSide(color: c.line))),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -214,11 +214,11 @@ class _CommunityScreenState extends State<CommunityScreen> {
                 onPressed: () => context.push('/topic',
                     extra: TopicFeed(FeedTopic(id: card['topic_id'] as String, name: (topic?['name'] as String?) ?? '', subject: ''))),
                 style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, 36),
+                  minimumSize: const Size(0, 40),
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   side: BorderSide(color: c.line),
                   backgroundColor: c.surface,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.sm)),
                 ),
                 child: Text.rich(
                   TextSpan(children: [

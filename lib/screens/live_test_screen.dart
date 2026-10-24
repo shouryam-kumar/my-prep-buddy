@@ -685,9 +685,9 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
                     OutlinedButton(
                       onPressed: _toggleMarkForReview,
                       style: OutlinedButton.styleFrom(
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.sm)),
-                        padding: const EdgeInsets.all(14),
-                        minimumSize: Size.zero,
+                        padding: EdgeInsets.zero,
+                        // Square, as tall as Previous and Next beside it.
+                        minimumSize: const Size(52, 52),
                         side: BorderSide(
                           color: _markedForReview.contains(_currentQuestion - 1) ? c.accent : c.lineStrong,
                         ),
@@ -702,12 +702,9 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
                     // Prev Button
                     Expanded(
                       child: SizedBox(
-                        height: 48,
+                        height: 52,
                         child: OutlinedButton(
                           onPressed: currentIndexInList > 0 ? _previousQuestion : null,
-                          style: OutlinedButton.styleFrom(
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.sm)),
-                          ),
                           child: const Text('Previous'),
                         ),
                       ),
@@ -716,12 +713,9 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
                     // Next / Save Button
                     Expanded(
                       child: SizedBox(
-                        height: 48,
+                        height: 52,
                         child: FilledButton(
                           onPressed: _saveAndNext,
-                          style: FilledButton.styleFrom(
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.sm)),
-                          ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [

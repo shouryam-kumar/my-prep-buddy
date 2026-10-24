@@ -109,7 +109,7 @@ class ResultDetailScreen extends StatelessWidget {
               icon: const Icon(Icons.share),
               label: const Text('Share Result'),
               style: ElevatedButton.styleFrom(
-                minimumSize: const Size(double.infinity, 50),
+                minimumSize: const Size(double.infinity, 52),
                 backgroundColor: c.accent,
                 foregroundColor: c.onAccent,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),

@@ -1054,7 +1054,7 @@ class _ConceptDeckScreenState extends State<ConceptDeckScreen> {
                 if (isSkipped && !_isAnswerRevealed) ...[
                   SizedBox(
                     width: double.infinity,
-                    height: 48,
+                    height: 52,
                     child: OutlinedButton(
                       onPressed: _nextCard,
                       child: const Text('Skip (Already Answered)'),

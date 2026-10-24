@@ -163,7 +163,7 @@ class _FeedPickerState extends State<_FeedPicker> {
                       filled: true,
                       fillColor: c.surface,
                       contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(R.btn), borderSide: BorderSide.none),
                     ),
                   ),
                 ),

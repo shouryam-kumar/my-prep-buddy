@@ -269,7 +269,7 @@ class _TestsScreenState extends State<TestsScreen> {
                     // Start CTA
                     SizedBox(
                       width: double.infinity,
-                      height: 48,
+                      height: 52,
                       child: FilledButton(
                         onPressed: _launchCustomSimulation,
                         child: const Text('Start practice set'),

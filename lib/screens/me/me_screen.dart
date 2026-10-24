@@ -54,7 +54,7 @@ class _MeScreenState extends State<MeScreen> {
           onRefresh: _refresh,
           color: c.ink,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
+            padding: const EdgeInsets.fromLTRB(Gap.pad, 8, Gap.pad, 28),
             children: [
               Row(children: [
                 if (Navigator.of(context).canPop())

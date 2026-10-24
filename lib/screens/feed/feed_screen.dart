@@ -230,7 +230,7 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
                   // Quiz, check and bridge pages have no card actions.
                   if (card == null) {
                     return Padding(
-                      padding: EdgeInsets.fromLTRB(18, top + 60, 18, 16),
+                      padding: EdgeInsets.fromLTRB(Gap.pad, top + 60, Gap.pad, 16),
                       child: switch (page) {
                         QuizPage p => QuizView(page: p, answer: _feed.topics.answer),
                         CheckPage p => CheckView(page: p, answer: _feed.topics.answer, finish: (right) => _feed.finishCheck(i, p, right)),
@@ -249,7 +249,7 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
                     child: Stack(
                       children: [
                         Padding(
-                          padding: EdgeInsets.fromLTRB(18, top + 60, kRailWidth, 16),
+                          padding: EdgeInsets.fromLTRB(Gap.pad, top + 60, kRailWidth, 16),
                           child: switch (page) {
                             CardPage p => cardPageView(p, active: i == _current),
                             BundlePage p => bundlePageView(p, active: i == _current),

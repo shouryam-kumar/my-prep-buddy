@@ -142,12 +142,12 @@ extension PrepThemeX on BuildContext {
 /// ---------------------------------------------------------------
 class R {
   static const card = 22.0;
-  static const btn  = 16.0;
+  static const btn  = 14.0; // buttons and text fields
   static const sm   = 12.0;
   static const pill = 999.0;
 }
 class Gap {
-  static const pad = 20.0; // screen horizontal padding
+  static const pad = 18.0; // screen horizontal padding
   static const gap = 16.0; // between cards
 }
 
@@ -180,6 +180,16 @@ ThemeData buildPrepTheme({required Brightness brightness}) {
     bodyColor: c.ink, displayColor: c.ink,
   );
 
+  final buttonText = textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700, fontSize: 16);
+  final primaryButton = FilledButton.styleFrom(
+    backgroundColor: accent, foregroundColor: c.onAccent,
+    disabledBackgroundColor: c.surface2, disabledForegroundColor: c.ink3,
+    elevation: 0,
+    minimumSize: const Size(0, 52), padding: const EdgeInsets.symmetric(horizontal: 22),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
+    textStyle: buttonText,
+  );
+
   return base.copyWith(
     scaffoldBackgroundColor: c.bg,
     colorScheme: ColorScheme.fromSeed(
@@ -200,23 +210,25 @@ ThemeData buildPrepTheme({required Brightness brightness}) {
       bodyMedium: textTheme.bodyMedium?.copyWith(fontSize: 13.5, height: 1.4, color: c.ink2),
       labelLarge: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800),                                        // button label
     ),
-    // Primary filled button: ink fill (black on light, white on dark).
-    filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        backgroundColor: accent, foregroundColor: c.onAccent,
-        minimumSize: const Size(0, 52), padding: const EdgeInsets.symmetric(horizontal: 22),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
-        textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800, fontSize: 16),
-      ),
-    ),
-    // Ghost button = outlined on surface.
+    // One button system (same as the sign-in buttons): 52 high, R.btn
+    // corners. Primary = ink fill (black on light, white on dark); Elevated
+    // looks the same as Filled. Outlined = a line on the page. Text = quiet.
+    filledButtonTheme: FilledButtonThemeData(style: primaryButton),
+    elevatedButtonTheme: ElevatedButtonThemeData(style: primaryButton),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: c.ink, backgroundColor: c.surface,
+        foregroundColor: c.ink, backgroundColor: Colors.transparent,
         minimumSize: const Size(0, 52), padding: const EdgeInsets.symmetric(horizontal: 22),
         side: BorderSide(color: c.lineStrong, width: 1.5),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
-        textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800, fontSize: 16),
+        textStyle: buttonText,
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: c.ink2,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
+        textStyle: buttonText,
       ),
     ),
     dividerColor: c.line,

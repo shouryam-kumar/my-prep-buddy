@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:exam_prep_os/screens/auth/auth_widgets.dart';
 import 'package:exam_prep_os/services/streak_service.dart';
 import 'package:intl/intl.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
@@ -145,30 +146,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
               style: TextStyle(color: c.ink2, fontSize: 13, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 16),
-            TextField(
+            AuthField(
               controller: controller,
-              style: TextStyle(color: c.ink),
-              textCapitalization: TextCapitalization.words,
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: c.bg2,
-                hintText: 'Enter your full name',
-                hintStyle: TextStyle(color: c.ink3),
-                prefixIcon: Icon(Icons.person, color: c.accent),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide(color: c.line),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide(color: c.line),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide(color: c.accent, width: 1.5),
-                ),
-              ),
+              hint: 'Your name',
+              capitalization: TextCapitalization.words,
+              autofillHints: const [AutofillHints.name],
+              prefix: Icon(Icons.person_outline_rounded, color: c.ink2, size: 20),
             ),
           ],
         ),
@@ -196,7 +179,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: c.accent,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
             ),
             child: Text('Save Name', style: TextStyle(color: c.onAccent, fontWeight: FontWeight.bold)),
           ),

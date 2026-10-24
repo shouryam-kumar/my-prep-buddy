@@ -494,7 +494,7 @@ class _AITutorBottomSheetState extends State<AITutorBottomSheet> {
             const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
-              height: 38,
+              height: 40,
               child: FilledButton(
                 onPressed: () {
                   setState(() {

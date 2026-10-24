@@ -65,7 +65,7 @@ class _InterestsScreenState extends State<InterestsScreen> {
       body: MedhaBusy(
         busy: all == null,
         builder: (context) => ListView(
-          padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
+          padding: const EdgeInsets.fromLTRB(Gap.pad, 8, Gap.pad, 28),
           children: [
             Text(
               'New topics in For you lean towards what you pick here.',

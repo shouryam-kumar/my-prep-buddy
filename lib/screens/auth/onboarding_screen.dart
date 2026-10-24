@@ -268,6 +268,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         AuthField(
           controller: _name,
           hint: 'Your name',
+          capitalization: TextCapitalization.words,
           autofocus: _name.text.isEmpty,
           autofillHints: const [AutofillHints.name],
           action: TextInputAction.done,
