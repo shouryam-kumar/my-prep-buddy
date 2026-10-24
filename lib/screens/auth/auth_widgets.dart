@@ -66,11 +66,16 @@ class AuthButton extends StatelessWidget {
   }
 }
 
-/// A sign-in text field: filled, rounded, with an optional prefix.
+/// A sign-in text field: filled, rounded, with an optional icon or text
+/// before what's typed.
 class AuthField extends StatelessWidget {
   final TextEditingController controller;
   final String hint;
   final Widget? prefix;
+
+  /// Text before what's typed ("+91", "@"), on the same line as it and always
+  /// shown.
+  final String? prefixText;
   final Widget? suffix;
   final bool obscure;
   final bool autofocus;
@@ -87,6 +92,7 @@ class AuthField extends StatelessWidget {
     required this.controller,
     required this.hint,
     this.prefix,
+    this.prefixText,
     this.suffix,
     this.obscure = false,
     this.autofocus = false,
@@ -123,6 +129,10 @@ class AuthField extends StatelessWidget {
         hintText: hint,
         hintStyle: TextStyle(color: c.ink3, fontWeight: FontWeight.w400),
         prefixIcon: prefix,
+        prefixText: prefixText,
+        prefixStyle: TextStyle(color: c.ink2, fontSize: 16, fontWeight: FontWeight.w600),
+        // With no label, this only keeps the prefix text shown when empty.
+        floatingLabelBehavior: FloatingLabelBehavior.always,
         prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
         suffixIcon: suffix,
         errorText: error,

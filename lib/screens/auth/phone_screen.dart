@@ -87,7 +87,6 @@ class _PhoneScreenState extends State<PhoneScreen> {
   Widget build(BuildContext context) => _sent ? _codeStep(context) : _numberStep(context);
 
   Widget _numberStep(BuildContext context) {
-    final c = context.prep;
     return ThumbLayout(children: [
       const AuthTitle("What's your number?",
           sub: "We'll text you a 6-digit code. New here? The same code makes your account."),
@@ -102,13 +101,7 @@ class _PhoneScreenState extends State<PhoneScreen> {
         action: TextInputAction.done,
         onChanged: (_) => setState(() {}),
         onSubmitted: (_) => _send(),
-        prefix: Padding(
-          padding: const EdgeInsets.only(left: 16, right: 10),
-          child: Center(
-            widthFactor: 1,
-            child: Text('+91', style: TextStyle(color: c.ink2, fontSize: 16, fontWeight: FontWeight.w600, height: 1)),
-          ),
-        ),
+        prefixText: '+91  ',
       ),
       const SizedBox(height: 12),
       AuthButton(label: 'Send code', loading: _busy, onPressed: _numberReady ? _send : null),
