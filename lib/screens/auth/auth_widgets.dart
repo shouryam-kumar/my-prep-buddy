@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:exam_prep_os/router/app_router.dart';
+import 'package:exam_prep_os/screens/auth/onboarding_screen.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/widgets/medha/medha.dart';
 
@@ -228,12 +229,19 @@ class AuthTitle extends StatelessWidget {
   }
 }
 
-/// After any sign-in: onboarding for a new account, else the feed.
+/// After any sign-in: onboarding for a new account; the username step for an
+/// account made before usernames; else the feed.
 Future<void> goAfterSignIn(BuildContext context) async {
   final user = Supabase.instance.client.auth.currentUser;
   if (user == null) return;
   final done = await onboardingCompleted(user.id);
-  if (context.mounted) context.go(done == true ? '/feed' : '/onboarding');
+  if (!context.mounted) return;
+  if (done != true) {
+    context.go('/onboarding');
+    return;
+  }
+  final pick = await needsUsername();
+  if (context.mounted) context.go(pick ? '/username' : '/feed');
 }
 
 /// A sign-in error in plain words.

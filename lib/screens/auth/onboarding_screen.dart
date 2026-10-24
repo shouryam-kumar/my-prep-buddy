@@ -14,8 +14,11 @@ import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 
 /// Before the first card: name, username, interests, how the feed works.
+/// With [usernameOnly], just the username step: for accounts made before
+/// usernames, once, after the splash ([needsUsername]).
 class OnboardingScreen extends StatefulWidget {
-  const OnboardingScreen({super.key});
+  final bool usernameOnly;
+  const OnboardingScreen({super.key, this.usernameOnly = false});
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -23,7 +26,7 @@ class OnboardingScreen extends StatefulWidget {
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
   static const _steps = 4;
-  int _step = 0;
+  late int _step = widget.usernameOnly ? 1 : 0;
   bool _busy = false;
 
   final _name = TextEditingController(text: GoogleAuth.displayName ?? '');
@@ -36,6 +39,32 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final Set<String> _picked = {};
 
   SupabaseClient get _db => Supabase.instance.client;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.usernameOnly) _suggestFromProfile();
+  }
+
+  /// Existing accounts: suggestions from the name already on the profile.
+  Future<void> _suggestFromProfile() async {
+    try {
+      final id = _db.auth.currentUser?.id;
+      final row = id == null ? null : await _db.from('profiles').select('full_name').eq('id', id).maybeSingle();
+      final name = (row?['full_name'] as String?) ?? GoogleAuth.displayName ?? '';
+      final s = await _db.rpc('suggest_usernames', params: {'p_name': name});
+      if (!mounted) return;
+      setState(() {
+        _suggestions = [for (final x in (s as List? ?? const [])) x.toString()];
+        if (_username.text.isEmpty && _suggestions.isNotEmpty) {
+          _username.text = _suggestions.first;
+          _free = true;
+        }
+      });
+    } catch (e) {
+      debugPrint('Onboarding: no username suggestions ($e)');
+    }
+  }
 
   @override
   void dispose() {
@@ -111,6 +140,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           }
           rethrow;
         }
+        await rememberUsernameSet();
+        if (widget.usernameOnly) {
+          if (mounted) context.go('/feed');
+          return;
+        }
         await _loadInterests();
         if (mounted) setState(() => _step = 2);
       });
@@ -145,7 +179,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: _step == 0,
+      canPop: _step == 0 && !widget.usernameOnly,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },
@@ -161,7 +195,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _top(BuildContext context, {VoidCallback? skip}) {
     final c = context.prep;
     return Row(children: [
-      if (_step > 0)
+      if (_step > 0 && !widget.usernameOnly)
         IconButton(
           tooltip: 'Back',
           onPressed: _back,
@@ -170,7 +204,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       else
         const SizedBox(height: 48),
       const Spacer(),
-      for (var i = 0; i < _steps; i++)
+      for (var i = 0; i < (widget.usernameOnly ? 0 : _steps); i++)
         Container(
           width: 22,
           height: 4,
@@ -251,7 +285,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return _page(
       context,
       children: [
-        const AuthTitle('Pick a username', sub: 'Your name in Community, and a way to sign in with a password.'),
+        AuthTitle('Pick a username',
+            sub: widget.usernameOnly
+                ? 'Medha now gives everyone a username: your name in Community, and a way to sign in with a password.'
+                : 'Your name in Community, and a way to sign in with a password.'),
         const SizedBox(height: 18),
         AuthField(
           controller: _username,
@@ -411,4 +448,30 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       button: AuthButton(label: 'Start reading', loading: _busy, onPressed: _finish),
     );
   }
+}
+
+String _usernameKey(String id) => 'username_set_$id';
+
+/// Whether the signed-in account still has to pick a username (made before
+/// usernames). Remembered once known; offline it says no, so it never blocks.
+Future<bool> needsUsername() async {
+  final db = Supabase.instance.client;
+  final id = db.auth.currentUser?.id;
+  if (id == null) return false;
+  final prefs = await SharedPreferences.getInstance();
+  if (prefs.getBool(_usernameKey(id)) == true) return false;
+  try {
+    final row = await db.from('profiles').select('username').eq('id', id).maybeSingle().timeout(const Duration(seconds: 4));
+    final has = row?['username'] != null;
+    if (has) await prefs.setBool(_usernameKey(id), true);
+    return !has;
+  } catch (e) {
+    debugPrint('Onboarding: username check skipped ($e)');
+    return false;
+  }
+}
+
+Future<void> rememberUsernameSet() async {
+  final id = Supabase.instance.client.auth.currentUser?.id;
+  if (id != null) await (await SharedPreferences.getInstance()).setBool(_usernameKey(id), true);
 }

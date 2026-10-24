@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:exam_prep_os/router/app_router.dart';
+import 'package:exam_prep_os/screens/auth/onboarding_screen.dart';
 import 'package:exam_prep_os/services/app_startup.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/widgets/medha/medha.dart';
@@ -61,7 +62,14 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
       return;
     }
     final done = await onboardingCompleted(session.user.id);
-    if (mounted) context.go(done == false ? '/onboarding' : '/feed');
+    if (!mounted) return;
+    if (done == false) {
+      context.go('/onboarding');
+    } else {
+      // Accounts made before usernames pick one, once.
+      final pick = await needsUsername();
+      if (mounted) context.go(pick ? '/username' : '/feed');
+    }
   }
 
   @override

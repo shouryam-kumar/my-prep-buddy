@@ -233,6 +233,11 @@ final GoRouter appRouter = GoRouter(
       path: '/onboarding',
       builder: (context, state) => const OnboardingScreen(),
     ),
+    // Accounts made before usernames pick one (once, after the splash).
+    GoRoute(
+      path: '/username',
+      builder: (context, state) => const OnboardingScreen(usernameOnly: true),
+    ),
     GoRoute(
       path: '/focus/setup',
       builder: (context, state) => const FocusSetupScreen(),
