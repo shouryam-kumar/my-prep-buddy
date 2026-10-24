@@ -6,8 +6,10 @@ import 'package:go_router/go_router.dart';
 import 'package:exam_prep_os/screens/auth/auth_widgets.dart';
 import 'package:exam_prep_os/services/google_auth.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
+import 'package:exam_prep_os/widgets/medha/medha.dart';
 
-/// Sign in: the logo centred, then Google, phone, and email or username.
+/// Sign in: the logo draws itself, then Google, phone, and email or
+/// username, all as one centred block.
 /// Google and phone sign in and sign up in one step.
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
@@ -72,43 +74,55 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.prep;
+    // Logo, words and buttons as one block in the middle of the screen; the
+    // page scrolls instead when it doesn't fit (small phone, large text).
     return Scaffold(
       backgroundColor: c.bg,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(Gap.pad, 0, Gap.pad, 20),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Spacer(flex: 3),
-            const Center(child: MedhaLockup()),
-            const Spacer(flex: 4),
-            Text(
-              'Learn a little,\nevery day.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: c.ink, fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: -0.8, height: 1.1),
+        child: LayoutBuilder(
+          builder: (context, box) => SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: Gap.pad, vertical: 20),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: box.maxHeight - 40),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Center(
+                    child: KolamMark(size: 100, motion: KolamMotion.drawOn, showName: true, glint: true),
+                  ),
+                  const SizedBox(height: 30),
+                  Text(
+                    'Learn a little,\nevery day.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: c.ink, fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: -0.8, height: 1.1),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Picture cards you can read in a minute: on the bus, in a queue, between things.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: c.ink2, fontSize: 15, height: 1.45),
+                  ),
+                  const SizedBox(height: 32),
+                  AuthButton(
+                    label: 'Continue with Google',
+                    icon: const _GoogleG(),
+                    loading: _google,
+                    onPressed: _continueWithGoogle,
+                  ),
+                  const SizedBox(height: 10),
+                  AuthButton(
+                    label: 'Continue with phone',
+                    kind: AuthButtonKind.outline,
+                    icon: const Icon(Icons.smartphone_rounded, size: 20),
+                    onPressed: () => context.push('/auth/phone'),
+                  ),
+                  const SizedBox(height: 6),
+                  AuthButton(label: 'Use email or username', kind: AuthButtonKind.quiet, onPressed: _moreWays),
+                ],
+              ),
             ),
-            const SizedBox(height: 10),
-            Text(
-              'Picture cards you can read in a minute: on the bus, in a queue, between things.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: c.ink2, fontSize: 15, height: 1.45),
-            ),
-            const SizedBox(height: 28),
-            AuthButton(
-              label: 'Continue with Google',
-              icon: const _GoogleG(),
-              loading: _google,
-              onPressed: _continueWithGoogle,
-            ),
-            const SizedBox(height: 10),
-            AuthButton(
-              label: 'Continue with phone',
-              kind: AuthButtonKind.outline,
-              icon: const Icon(Icons.smartphone_rounded, size: 20),
-              onPressed: () => context.push('/auth/phone'),
-            ),
-            const SizedBox(height: 6),
-            AuthButton(label: 'Use email or username', kind: AuthButtonKind.quiet, onPressed: _moreWays),
-          ]),
+          ),
         ),
       ),
     );
