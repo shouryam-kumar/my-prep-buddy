@@ -98,15 +98,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           Padding(
             padding: const EdgeInsets.only(right: 8.0),
             child: _isPosting 
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: const MedhaLoader(size: 18),
-                      ),
-                    ),
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 14),
+                    child: MedhaLoader.inline(size: 26),
                   )
                 : TextButton(
                     onPressed: _handlePost,

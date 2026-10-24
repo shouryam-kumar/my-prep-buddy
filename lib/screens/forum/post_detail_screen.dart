@@ -449,12 +449,9 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                   ),
                 ),
                 const SizedBox(width: 12),
+                // The loader takes the send button's exact space, so nothing moves.
                 _isPosting
-                    ? SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: const MedhaLoader(size: 24),
-                      )
+                    ? const SizedBox.square(dimension: 38, child: MedhaLoader.inline(size: 26))
                     : GestureDetector(
                         onTap: _handlePostComment,
                         child: Container(

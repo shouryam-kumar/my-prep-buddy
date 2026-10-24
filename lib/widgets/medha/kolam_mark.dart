@@ -48,6 +48,9 @@ class KolamMark extends StatefulWidget {
     this.glint = false,
   });
 
+  /// One lap of [KolamMotion.loading].
+  static const loadingLap = Duration(milliseconds: 1100);
+
   @override
   State<KolamMark> createState() => _KolamMarkState();
 }
@@ -60,7 +63,6 @@ class _KolamMarkState extends State<KolamMark> with TickerProviderStateMixin {
 
   static const _drawOn = Duration(milliseconds: 1700);
   static const _name = Duration(milliseconds: 600);
-  static const _lap = Duration(milliseconds: 1600);
   static const _glintEvery = Duration(milliseconds: 4000);
   static const _glintRun = 0.35;
 
@@ -89,7 +91,7 @@ class _KolamMarkState extends State<KolamMark> with TickerProviderStateMixin {
         if (mounted && widget.glint && _c.isCompleted) _g.repeat();
       });
     } else {
-      _c.duration = _lap;
+      _c.duration = KolamMark.loadingLap;
       _c.repeat();
     }
   }
@@ -251,7 +253,7 @@ class _KolamPainter extends CustomPainter {
         pop = ((t - 0.55) / 0.45).clamp(0.0, 1.0);
         if (traced > 0) canvas.drawPath(metric.extractPath(0, metric.length * traced), stroke);
       case KolamMotion.loading:
-        canvas.drawPath(path, Paint.from(stroke)..color = line.withValues(alpha: 0.28));
+        canvas.drawPath(path, Paint.from(stroke)..color = line.withValues(alpha: 0.4));
         // A lit stretch a third of the line long, wrapping round the closed path.
         final len = metric.length, head = len * t, tail = head - len / 3;
         canvas.drawPath(metric.extractPath(math.max(0, tail), head), stroke);

@@ -114,9 +114,9 @@ class _FocusAnalyticsScreenState extends State<FocusAnalyticsScreen> {
           onPressed: () => context.pop(),
         ),
       ),
-      body: _isLoading
-          ? const MedhaLoader()
-          : RefreshIndicator(
+      body: MedhaBusy(
+          busy: _isLoading,
+          builder: (context) => RefreshIndicator(
               onRefresh: _loadData,
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -146,6 +146,7 @@ class _FocusAnalyticsScreenState extends State<FocusAnalyticsScreen> {
                 ),
               ),
             ),
+      ),
     );
   }
 

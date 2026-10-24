@@ -36,11 +36,15 @@ class _InterestsScreenState extends State<InterestsScreen> {
     try {
       await _repo.save(picks);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Saved. New topics will lean towards these.')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Saved. New topics will lean towards these.')));
       Navigator.of(context).pop();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Couldn't save. Check your connection.")));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("Couldn't save. Check your connection.")));
     }
   }
 
@@ -52,20 +56,26 @@ class _InterestsScreenState extends State<InterestsScreen> {
       backgroundColor: c.bg,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        title: Text('Your interests', style: TextStyle(fontWeight: FontWeight.w800, color: c.ink)),
+        title: Text(
+          'Your interests',
+          style: TextStyle(fontWeight: FontWeight.w800, color: c.ink),
+        ),
         iconTheme: IconThemeData(color: c.ink),
       ),
-      body: all == null
-          ? const MedhaLoader()
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
-              children: [
-                Text('New topics in For you lean towards what you pick here.',
-                    style: TextStyle(fontSize: 15, height: 1.4, color: c.ink2)),
-                const SizedBox(height: 18),
-                InterestsPicker(all: all, initial: _mine, onDone: _save, doneLabel: 'Save', allowEmpty: true),
-              ],
+      body: MedhaBusy(
+        busy: all == null,
+        builder: (context) => ListView(
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
+          children: [
+            Text(
+              'New topics in For you lean towards what you pick here.',
+              style: TextStyle(fontSize: 15, height: 1.4, color: c.ink2),
             ),
+            const SizedBox(height: 18),
+            InterestsPicker(all: all!, initial: _mine, onDone: _save, doneLabel: 'Save', allowEmpty: true),
+          ],
+        ),
+      ),
     );
   }
 }

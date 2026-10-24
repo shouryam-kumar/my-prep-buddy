@@ -345,15 +345,15 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => MedhaBusy(
+        busy: _isLoading,
+        loader: Scaffold(backgroundColor: context.prep.bg, body: const MedhaLoader()),
+        builder: _loaded,
+      );
+
+  Widget _loaded(BuildContext context) {
     final c = context.prep;
 
-    if (_isLoading) {
-      return Scaffold(
-        backgroundColor: c.bg,
-        body: const MedhaLoader(),
-      );
-    }
     
     if (_mockQuestionsBundle.isEmpty) {
       return Scaffold(

@@ -549,11 +549,7 @@ class _AITutorBottomSheetState extends State<AITutorBottomSheet> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            SizedBox(
-              width: 12,
-              height: 12,
-              child: const MedhaLoader(size: 14),
-            ),
+            const MedhaLoader.inline(size: 20),
             const SizedBox(width: 8),
             Text(
               'Tutor thinking...',

@@ -278,14 +278,14 @@ class _ActivePracticeScreenState extends State<ActivePracticeScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.prep;
-    if (_isLoading) {
-      return Scaffold(
-        backgroundColor: c.bg,
-        body: const MedhaLoader(),
+  Widget build(BuildContext context) => MedhaBusy(
+        busy: _isLoading,
+        loader: Scaffold(backgroundColor: context.prep.bg, body: const MedhaLoader()),
+        builder: _loaded,
       );
-    }
+
+  Widget _loaded(BuildContext context) {
+    final c = context.prep;
 
     if (_questions!.isEmpty) return _buildEmptyState(c);
 
@@ -384,18 +384,15 @@ class _ActivePracticeScreenState extends State<ActivePracticeScreen> {
                     width: double.infinity,
                     height: 56,
                     child: ElevatedButton(
-                      onPressed: _selectedOption != null && !_checking ? _submitAnswer : null,
+                      // While checking it keeps its colour, so the loader shows, but ignores taps.
+                      onPressed: _selectedOption == null ? null : (_checking ? () {} : _submitAnswer),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: c.accent,
                         disabledBackgroundColor: c.line,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
                       ),
                       child: _checking
-                          ? SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: const MedhaLoader(size: 22),
-                            )
+                          ? MedhaLoader.inline(color: c.onAccent)
                           : Text(
                               'CHECK ANSWER',
                               style: TextStyle(

@@ -12,6 +12,7 @@ import 'package:exam_prep_os/screens/auth/auth_widgets.dart';
 import 'package:exam_prep_os/services/google_auth.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
+import 'package:exam_prep_os/widgets/medha/medha.dart';
 
 /// Before the first card: name, username, interests, how the feed works.
 /// With [usernameOnly], just the username step: for accounts made before
@@ -311,7 +312,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        Text(msg, style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w500)),
+        Row(children: [
+          if (shapeOk && (_checking || _free == null)) ...[
+            const MedhaLoader.inline(size: 18),
+            const SizedBox(width: 8),
+          ],
+          Expanded(child: Text(msg, style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w500))),
+        ]),
         if (others.isNotEmpty) ...[
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 8, children: [

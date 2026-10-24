@@ -64,13 +64,13 @@ class _FocusSetupScreenState extends State<FocusSetupScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    if (_isLoading) {
-      return Scaffold(
-        backgroundColor: context.prep.bg,
-        body: const MedhaLoader(),
+  Widget build(BuildContext context) => MedhaBusy(
+        busy: _isLoading,
+        loader: Scaffold(backgroundColor: context.prep.bg, body: const MedhaLoader()),
+        builder: _loaded,
       );
-    }
+
+  Widget _loaded(BuildContext context) {
 
     return Scaffold(
       backgroundColor: context.prep.bg,

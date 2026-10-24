@@ -93,9 +93,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
         ],
       ),
       body: SafeArea(
-        child: _isLoading
-            ? const MedhaLoader()
-            : Column(
+        child: MedhaBusy(
+            busy: _isLoading,
+            builder: (context) => Column(
                 children: [
                   const SizedBox(height: 12),
                   _buildTabSelector(),
@@ -109,6 +109,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with SingleTickerProv
                   ),
                 ],
               ),
+        ),
       ),
     );
   }

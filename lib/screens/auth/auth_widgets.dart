@@ -34,12 +34,15 @@ class AuthButton extends StatelessWidget {
     final c = context.prep;
     final primary = kind == AuthButtonKind.primary;
     final text = Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 15.5, fontWeight: FontWeight.w600);
-    final child = loading
-        ? MedhaLoader(size: 24, color: primary ? c.onAccent : null)
-        : Row(mainAxisSize: MainAxisSize.min, children: [
-            if (icon != null) ...[icon!, const SizedBox(width: 10)],
-            Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
-          ]);
+    final child = MedhaBusy(
+      busy: loading,
+      delay: Duration.zero,
+      loader: MedhaLoader.inline(color: primary ? c.onAccent : c.ink),
+      builder: (context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        if (icon != null) ...[icon!, const SizedBox(width: 10)],
+        Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+      ]),
+    );
     final style = ButtonStyle(
       minimumSize: WidgetStatePropertyAll(Size.fromHeight(kind == AuthButtonKind.quiet ? 44 : 52)),
       shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
@@ -57,7 +60,9 @@ class AuthButton extends StatelessWidget {
       side: WidgetStatePropertyAll(
           kind == AuthButtonKind.outline ? BorderSide(color: c.line, width: 1.5) : BorderSide.none),
     );
-    return TextButton(onPressed: loading ? null : onPressed, style: style, child: child);
+    // While loading the button keeps its colours (a disabled look would hide
+    // the loader) but ignores taps.
+    return TextButton(onPressed: loading ? () {} : onPressed, style: style, child: child);
   }
 }
 
