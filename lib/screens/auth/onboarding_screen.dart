@@ -301,9 +301,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ],
           onChanged: _usernameChanged,
           action: TextInputAction.done,
+          // Centred like the typed text (a bare Text prefix sat high).
           prefix: Padding(
-            padding: const EdgeInsets.only(left: 16, right: 6),
-            child: Text('@', style: TextStyle(color: c.ink2, fontSize: 16, fontWeight: FontWeight.w600)),
+            padding: const EdgeInsets.only(left: 16, right: 4),
+            child: Center(
+              widthFactor: 1,
+              child: Text('@', style: TextStyle(color: c.ink2, fontSize: 16, fontWeight: FontWeight.w500, height: 1)),
+            ),
           ),
         ),
         const SizedBox(height: 8),

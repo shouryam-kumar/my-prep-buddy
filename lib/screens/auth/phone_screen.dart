@@ -104,7 +104,10 @@ class _PhoneScreenState extends State<PhoneScreen> {
         onSubmitted: (_) => _send(),
         prefix: Padding(
           padding: const EdgeInsets.only(left: 16, right: 10),
-          child: Text('+91', style: TextStyle(color: c.ink2, fontSize: 16, fontWeight: FontWeight.w600)),
+          child: Center(
+            widthFactor: 1,
+            child: Text('+91', style: TextStyle(color: c.ink2, fontSize: 16, fontWeight: FontWeight.w600, height: 1)),
+          ),
         ),
       ),
       const SizedBox(height: 12),
