@@ -6,11 +6,13 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import 'package:exam_prep_os/me/me_repository.dart';
+import 'package:exam_prep_os/screens/me/edit_profile_sheet.dart';
 import 'package:exam_prep_os/services/streak_service.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 
 /// The new Me tab (M6.9a, design/feed_mockups/feed_v2.html): streak, what
-/// you read most, XP, activity, then links to the rest of today's profile.
+/// you read most, XP, activity, then links. Me is the profile: the older
+/// Profile page (cards by subject, my cards, achievements) was removed 25 Oct.
 /// No user levels, no league, no daily goal (decided 22 Oct).
 class MeScreen extends StatefulWidget {
   const MeScreen({super.key});
@@ -66,7 +68,13 @@ class _MeScreenState extends State<MeScreen> {
                 Text('Me', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -0.5, color: c.ink)),
               ]),
               const SizedBox(height: 14),
-              _Header(me: me, freezes: streak.freezes),
+              _Header(
+                me: me,
+                freezes: streak.freezes,
+                onEdit: () async {
+                  if (await showEditProfileSheet(context, name: me.name, username: me.username)) _refresh();
+                },
+              ),
               const SizedBox(height: 16),
               _StreakCard(streak: streak.streak, best: streak.maxStreak, activeToday: streak.activeToday, activeDays: me.activeDays),
               const SizedBox(height: 12),
@@ -116,7 +124,8 @@ class _Card extends StatelessWidget {
 class _Header extends StatelessWidget {
   final MeSnapshot me;
   final int freezes;
-  const _Header({required this.me, required this.freezes});
+  final VoidCallback onEdit;
+  const _Header({required this.me, required this.freezes, required this.onEdit});
 
   @override
   Widget build(BuildContext context) {
@@ -140,10 +149,16 @@ class _Header extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(name, style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: c.ink)),
+              if (me.username != null) Text('@${me.username}', style: TextStyle(fontSize: 13.5, color: c.ink2)),
               if (me.joined != null)
                 Text('Learning since ${DateFormat('MMM yyyy').format(me.joined!.toLocal())}',
                     style: TextStyle(fontSize: 13.5, color: c.ink2)),
             ]),
+          ),
+          IconButton(
+            tooltip: 'Edit name and username',
+            onPressed: onEdit,
+            icon: Icon(Icons.edit_outlined, color: c.ink2, size: 22),
           ),
         ]),
         const SizedBox(height: 14),
@@ -436,8 +451,6 @@ class _Links extends StatelessWidget {
         link(Icons.insights_rounded, 'Your progress', 'Accuracy and pace in tests', '/analytics'),
         Divider(height: 1, color: c.line),
         link(Icons.forum_outlined, 'Your posts', 'In Community', '/community'),
-        Divider(height: 1, color: c.line),
-        link(Icons.emoji_events_outlined, 'Achievements and strengths', 'Your full profile', '/profile'),
         Divider(height: 1, color: c.line),
         link(Icons.settings_outlined, 'Settings', 'Theme, notifications, account', '/settings'),
       ]),

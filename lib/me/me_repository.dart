@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 @immutable
 class MeSnapshot {
   final String name;
+  final String? username;
   final DateTime? joined;
   final int posts;
   final int mocks;
@@ -25,6 +26,7 @@ class MeSnapshot {
 
   const MeSnapshot({
     this.name = '',
+    this.username,
     this.joined,
     this.posts = 0,
     this.mocks = 0,
@@ -36,6 +38,7 @@ class MeSnapshot {
 
   Map<String, dynamic> toJson() => {
         'name': name,
+        'username': username,
         'joined': joined?.toIso8601String(),
         'posts': posts,
         'mocks': mocks,
@@ -47,6 +50,7 @@ class MeSnapshot {
 
   factory MeSnapshot.fromJson(Map<String, dynamic> j) => MeSnapshot(
         name: j['name'] as String? ?? '',
+        username: j['username'] as String?,
         joined: DateTime.tryParse(j['joined'] as String? ?? ''),
         posts: (j['posts'] as num?)?.toInt() ?? 0,
         mocks: (j['mocks'] as num?)?.toInt() ?? 0,
@@ -100,7 +104,7 @@ class MeRepository {
     final since30 = DateTime.now().toUtc().subtract(const Duration(days: 30));
 
     final results = await Future.wait(<Future<dynamic>>[
-      _client.from('profiles').select('full_name, created_at').eq('id', user).maybeSingle(),
+      _client.from('profiles').select('full_name, username, created_at').eq('id', user).maybeSingle(),
       _client.from('forum_posts').select('id').eq('user_id', user),
       _client.from('tests').select('id').eq('user_id', user).gt('time_taken_seconds', 0),
       _client.from('xp_events').select('amount, source, created_at').eq('user_id', user).gte('created_at', since45),
@@ -159,6 +163,7 @@ class MeRepository {
 
     final snap = MeSnapshot(
       name: (profile?['full_name'] as String?)?.trim() ?? '',
+      username: profile?['username'] as String?,
       joined: DateTime.tryParse(profile?['created_at'] as String? ?? ''),
       posts: (results[1] as List).length,
       mocks: (results[2] as List).length,

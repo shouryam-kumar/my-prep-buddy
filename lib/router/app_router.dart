@@ -6,7 +6,6 @@ import 'package:exam_prep_os/screens/tests_screen.dart';
 import 'package:exam_prep_os/screens/analytics_screen.dart';
 import 'package:exam_prep_os/screens/ai_assistant_screen.dart';
 import 'package:exam_prep_os/screens/settings_screen.dart';
-import 'package:exam_prep_os/screens/profile_screen.dart';
 import 'package:exam_prep_os/screens/result_detail_screen.dart';
 import 'package:exam_prep_os/screens/auth/password_screens.dart';
 import 'package:exam_prep_os/screens/auth/phone_screen.dart';
@@ -25,7 +24,6 @@ import 'package:exam_prep_os/screens/me/me_screen.dart';
 import 'package:exam_prep_os/screens/notifications_screen.dart';
 
 import 'package:exam_prep_os/screens/auth/onboarding_screen.dart';
-import 'package:exam_prep_os/screens/feed/story_screen.dart';
 import 'package:exam_prep_os/screens/feed/dash_screen.dart';
 import 'package:exam_prep_os/learn/feed_builder.dart';
 import 'package:exam_prep_os/screens/focus/focus_setup_screen.dart';
@@ -148,10 +146,6 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) => DashScreen(cards: state.extra as List<FeedCard>),
     ),
     GoRoute(
-      path: '/home/story',
-      builder: (context, state) => StoryScreen(args: state.extra as StoryArgs),
-    ),
-    GoRoute(
       path: '/practice/active',
       builder: (context, state) {
         if (state.extra is Map<String, dynamic>) {
@@ -267,13 +261,6 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/settings',
       builder: (context, state) => const SettingsScreen(),
-    ),
-    GoRoute(
-      path: '/profile',
-      builder: (context, state) {
-        final userId = state.uri.queryParameters['userId'];
-        return ProfileScreen(targetUserId: userId);
-      },
     ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) {
