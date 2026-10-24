@@ -333,10 +333,10 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
               Navigator.of(context).pop();
               _submitSection();
             },
-            style: ElevatedButton.styleFrom(backgroundColor: c.warn),
+            style: ElevatedButton.styleFrom(backgroundColor: c.accent),
             child: Text(
               isLastSection ? 'Final Submit' : 'Lock Section', 
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+              style: TextStyle(color: c.onAccent, fontWeight: FontWeight.bold),
             ),
           ),
         ],
@@ -399,7 +399,8 @@ class _LiveTestScreenState extends State<LiveTestScreen> {
                       Navigator.pop(context);
                       context.pop();
                     },
-                    style: ElevatedButton.styleFrom(backgroundColor: c.warn),
+                    // Red: leaving loses the attempt.
+                    style: ElevatedButton.styleFrom(backgroundColor: c.bad),
                     child: const Text('Exit', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                   ),
                 ],

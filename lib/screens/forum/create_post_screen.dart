@@ -26,14 +26,10 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   Future<void> _handlePost() async {
     final title = _titleController.text.trim();
     final content = _contentController.text.trim();
-    final c = context.prep;
     
     if (title.isEmpty || content.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Title and content are required'),
-          backgroundColor: c.warn,
-        ),
+        const SnackBar(content: Text('Add a title and some text first.')),
       );
       return;
     }
@@ -49,10 +45,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to post: $e'),
-            backgroundColor: c.warn,
-          ),
+          const SnackBar(content: Text("Couldn't post. Check your connection and try again.")),
         );
         setState(() => _isPosting = false);
       }

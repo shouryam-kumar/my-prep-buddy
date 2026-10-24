@@ -297,7 +297,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: c.warn),
+            // Red for a step that can't be undone; white reads well on it.
+            style: ElevatedButton.styleFrom(backgroundColor: c.bad),
             child: const Text('Reset', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],

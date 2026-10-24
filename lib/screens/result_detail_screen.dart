@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/widgets/content_cards.dart';
 
@@ -96,12 +97,21 @@ class ResultDetailScreen extends StatelessWidget {
             ),
             const SizedBox(height: 30),
             ElevatedButton.icon(
-              onPressed: () {},
+              onPressed: () {
+                final box = context.findRenderObject() as RenderBox?;
+                SharePlus.instance.share(ShareParams(
+                  text: 'I scored ${score.toInt()}/$total (${percentage.toStringAsFixed(0)}%) on $title in Medha.',
+                  subject: title,
+                  // iPad needs a point to anchor the share sheet to.
+                  sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
+                ));
+              },
               icon: const Icon(Icons.share),
               label: const Text('Share Result'),
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size(double.infinity, 50),
                 backgroundColor: c.accent,
+                foregroundColor: c.onAccent,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
               ),
             ),
