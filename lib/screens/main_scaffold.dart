@@ -5,8 +5,6 @@ import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:exam_prep_os/models/profile.dart';
 import 'package:provider/provider.dart';
 import 'package:exam_prep_os/services/streak_service.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 
 import 'package:exam_prep_os/services/notification_service.dart';
 

@@ -40,7 +40,6 @@ void main() async {
   final notificationService = NotificationService();
   final streakService = StreakService();
   AppStartup.ready = Future.wait([
-    supabaseService.init(),
     notificationService.initialize(),
     streakService.loadCached(),
   ]).catchError((Object e) {

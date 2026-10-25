@@ -299,7 +299,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                               color: c.accentWeak,
                               borderRadius: BorderRadius.circular(R.sm),
                               border: Border.all(
-                                color: c.accent.withOpacity(0.3),
+                                color: c.accent.withValues(alpha: 0.3),
                               ),
                             ),
                             child: Row(
