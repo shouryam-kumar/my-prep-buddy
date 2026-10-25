@@ -164,7 +164,6 @@ class _Header extends StatelessWidget {
         const SizedBox(height: 14),
         Row(children: [
           stat('${me.posts}', 'Posts'),
-          stat('${me.mocks}', 'Mocks'),
           stat('$freezes', freezes == 1 ? 'Streak freeze' : 'Streak freezes'),
         ]),
       ],

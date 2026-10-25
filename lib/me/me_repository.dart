@@ -12,7 +12,6 @@ class MeSnapshot {
   final String? username;
   final DateTime? joined;
   final int posts;
-  final int mocks;
 
   /// XP earned per day (India's date, yyyy-mm-dd), last 45 days.
   final Map<String, int> xpByDay;
@@ -29,7 +28,6 @@ class MeSnapshot {
     this.username,
     this.joined,
     this.posts = 0,
-    this.mocks = 0,
     this.xpByDay = const {},
     this.activeDays = const {},
     this.readByInterest = const [],
@@ -41,7 +39,6 @@ class MeSnapshot {
         'username': username,
         'joined': joined?.toIso8601String(),
         'posts': posts,
-        'mocks': mocks,
         'xpByDay': xpByDay,
         'activeDays': activeDays.toList(),
         'readByInterest': [for (final (n, c) in readByInterest) [n, c]],
@@ -53,7 +50,6 @@ class MeSnapshot {
         username: j['username'] as String?,
         joined: DateTime.tryParse(j['joined'] as String? ?? ''),
         posts: (j['posts'] as num?)?.toInt() ?? 0,
-        mocks: (j['mocks'] as num?)?.toInt() ?? 0,
         xpByDay: {for (final e in Map<String, dynamic>.from(j['xpByDay'] as Map? ?? {}).entries) e.key: (e.value as num).toInt()},
         activeDays: {...List<String>.from(j['activeDays'] as List? ?? const [])},
         readByInterest: [for (final x in (j['readByInterest'] as List? ?? const [])) (x[0] as String, (x[1] as num).toInt())],
@@ -106,7 +102,6 @@ class MeRepository {
     final results = await Future.wait(<Future<dynamic>>[
       _client.from('profiles').select('full_name, username, created_at').eq('id', user).maybeSingle(),
       _client.from('forum_posts').select('id').eq('user_id', user),
-      _client.from('tests').select('id').eq('user_id', user).gt('time_taken_seconds', 0),
       _client.from('xp_events').select('amount, source, created_at').eq('user_id', user).gte('created_at', since45),
       _client
           .from('card_reads')
@@ -116,8 +111,8 @@ class MeRepository {
     ]).timeout(const Duration(seconds: 10));
 
     final profile = results[0] as Map<String, dynamic>?;
-    final xpRows = List<Map<String, dynamic>>.from(results[3] as List);
-    final readRows = List<Map<String, dynamic>>.from(results[4] as List);
+    final xpRows = List<Map<String, dynamic>>.from(results[2] as List);
+    final readRows = List<Map<String, dynamic>>.from(results[3] as List);
 
     final xpByDay = <String, int>{};
     final active = <String>{};
@@ -166,7 +161,6 @@ class MeRepository {
       username: profile?['username'] as String?,
       joined: DateTime.tryParse(profile?['created_at'] as String? ?? ''),
       posts: (results[1] as List).length,
-      mocks: (results[2] as List).length,
       xpByDay: xpByDay,
       activeDays: active,
       readByInterest: byInterest,

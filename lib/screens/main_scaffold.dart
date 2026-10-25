@@ -65,7 +65,7 @@ class _MainScaffoldState extends State<MainScaffold> {
   String _getTitle(int index) => switch (index) {
         0 => 'Feed',
         1 => 'Community',
-        2 => 'Mock tests',
+        2 => 'Coming soon',
         3 => 'Me',
         _ => 'Medha',
       };
@@ -148,7 +148,7 @@ class _MainScaffoldState extends State<MainScaffold> {
                           children: [
                             _buildDesktopNavItem(0, Icons.view_agenda_outlined, Icons.view_agenda_rounded, 'Feed'),
                             _buildDesktopNavItem(1, Icons.people_outline_rounded, Icons.people_rounded, 'Community'),
-                            _buildDesktopNavItem(2, Icons.quiz_outlined, Icons.quiz, 'Mock tests'),
+                            _buildDesktopNavItem(2, Icons.auto_awesome_outlined, Icons.auto_awesome, 'Coming soon'),
                             _buildDesktopNavItem(3, Icons.person_outline_rounded, Icons.person_rounded, 'Me'),
                           ],
                         ),
@@ -433,7 +433,7 @@ class _MainScaffoldState extends State<MainScaffold> {
                     children: [
                       _buildNavItem(0, Icons.view_agenda_outlined, Icons.view_agenda_rounded, 'Feed'),
                       _buildNavItem(1, Icons.people_outline_rounded, Icons.people_rounded, 'Community'),
-                      _buildNavItem(2, Icons.quiz_outlined, Icons.quiz, 'Tests'),
+                      _buildNavItem(2, Icons.auto_awesome_outlined, Icons.auto_awesome, 'Soon'),
                       _buildNavItem(3, Icons.person_outline_rounded, Icons.person_rounded, 'Me'),
                     ],
                   ),
