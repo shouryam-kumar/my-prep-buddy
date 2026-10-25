@@ -3,9 +3,9 @@
     "short_name": "Medha",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#121120",
+    "theme_color": "#5B4EE6",
+    "description": "Learn something new in a few minutes, wherever you are.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
