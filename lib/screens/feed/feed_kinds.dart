@@ -313,7 +313,10 @@ class ClozeView extends StatefulWidget {
 class _ClozeViewState extends State<ClozeView> with SingleTickerProviderStateMixin {
   late final List<String> _chips =
       ([...widget.data.answers, ...widget.data.decoys]..shuffle(Random(widget.page.card.id.hashCode)));
-  int _filled = 0;
+  /// Gaps filled so far. A right word fills the first open gap it belongs
+  /// in, so two gaps that could swap ("the {{Chambal}} … and {{Son}}") take
+  /// their words in either order.
+  final Set<int> _filled = {};
   final Set<int> _used = {};
   int? _wrong;
   late final AnimationController _shake = AnimationController(vsync: this, duration: const Duration(milliseconds: 350));
@@ -326,12 +329,13 @@ class _ClozeViewState extends State<ClozeView> with SingleTickerProviderStateMix
 
   void _pick(int i) {
     final answers = widget.data.answers;
-    if (_filled >= answers.length || _used.contains(i)) return;
-    if (_chips[i] == answers[_filled]) {
+    if (_filled.length >= answers.length || _used.contains(i)) return;
+    final gap = [for (var k = 0; k < answers.length; k++) if (!_filled.contains(k) && answers[k] == _chips[i]) k].firstOrNull;
+    if (gap != null) {
       FeedbackService.instance.play(Cue.right);
       setState(() {
         _used.add(i);
-        _filled++;
+        _filled.add(gap);
         _wrong = null;
       });
     } else {
@@ -345,7 +349,9 @@ class _ClozeViewState extends State<ClozeView> with SingleTickerProviderStateMix
   Widget build(BuildContext context) {
     final c = context.prep;
     final card = widget.page.card;
-    final done = _filled >= widget.data.answers.length;
+    final answers = widget.data.answers;
+    final done = _filled.length >= answers.length;
+    final next = [for (var k = 0; k < answers.length; k++) if (!_filled.contains(k)) k].firstOrNull;
     var gap = 0;
     final spans = <InlineSpan>[
       for (final p in widget.data.parts)
@@ -354,7 +360,7 @@ class _ClozeViewState extends State<ClozeView> with SingleTickerProviderStateMix
         else
           () {
             final k = gap++;
-            final filled = k < _filled;
+            final filled = _filled.contains(k);
             return WidgetSpan(
               alignment: PlaceholderAlignment.baseline,
               baseline: TextBaseline.alphabetic,
@@ -362,7 +368,7 @@ class _ClozeViewState extends State<ClozeView> with SingleTickerProviderStateMix
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 constraints: const BoxConstraints(minWidth: 70),
                 decoration: BoxDecoration(
-                  border: Border(bottom: BorderSide(color: filled ? c.good : (k == _filled ? c.ink : c.lineStrong), width: 3)),
+                  border: Border(bottom: BorderSide(color: filled ? c.good : (k == next ? c.ink : c.lineStrong), width: 3)),
                 ),
                 child: Text(filled ? p.text : ' ', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: c.good)),
               ),
