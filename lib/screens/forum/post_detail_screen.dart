@@ -59,6 +59,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       await service.addForumComment(widget.post['id'], content);
       
       _commentController.clear();
+      if (!mounted) return;
       FocusScope.of(context).unfocus();
       
       // Reload comments to show the new one
