@@ -7,7 +7,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:exam_prep_os/services/notification_service.dart';
-import 'package:exam_prep_os/services/focus_service.dart';
 import 'package:exam_prep_os/services/app_startup.dart';
 import 'package:exam_prep_os/services/feedback_service.dart';
 import 'package:exam_prep_os/services/streak_service.dart';
@@ -39,12 +38,10 @@ void main() async {
   // waits for it before leaving (AppStartup.ready).
   final supabaseService = SupabaseService();
   final notificationService = NotificationService();
-  final focusService = FocusService();
   final streakService = StreakService();
   AppStartup.ready = Future.wait([
     supabaseService.init(),
     notificationService.initialize(),
-    focusService.init(),
     streakService.loadCached(),
   ]).catchError((Object e) {
     debugPrint('Startup: $e');
@@ -59,7 +56,6 @@ void main() async {
         Provider<SupabaseService>.value(value: supabaseService),
         ChangeNotifierProvider<ThemeController>(create: (_) => ThemeController()),
         ChangeNotifierProvider<NotificationService>.value(value: notificationService),
-        ChangeNotifierProvider<FocusService>.value(value: focusService),
         ChangeNotifierProvider<StreakService>.value(value: streakService),
       ],
       child: const ExamPrepApp(),

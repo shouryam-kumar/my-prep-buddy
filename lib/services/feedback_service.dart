@@ -20,7 +20,7 @@ class FeedbackService extends ChangeNotifier {
 
   static const _soundKey = 'feedback_sound_on';
   static const _hapticsKey = 'feedback_haptics_on';
-  static const _channel = MethodChannel('exam_prep_os/focus_channel');
+  static const _channel = MethodChannel('exam_prep_os/device');
 
   bool _sound = true;
   bool _haptics = true;

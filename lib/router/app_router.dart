@@ -25,10 +25,6 @@ import 'package:exam_prep_os/screens/notifications_screen.dart';
 import 'package:exam_prep_os/screens/auth/onboarding_screen.dart';
 import 'package:exam_prep_os/screens/feed/dash_screen.dart';
 import 'package:exam_prep_os/learn/feed_builder.dart';
-import 'package:exam_prep_os/screens/focus/focus_setup_screen.dart';
-import 'package:exam_prep_os/screens/focus/focus_active_screen.dart';
-import 'package:exam_prep_os/screens/focus/focus_completion_screen.dart';
-import 'package:exam_prep_os/screens/focus/focus_analytics_screen.dart';
 import 'package:exam_prep_os/screens/session_summary_screen.dart';
 import 'package:exam_prep_os/models/topic.dart';
 import 'package:exam_prep_os/models/question.dart';
@@ -230,28 +226,6 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/username',
       builder: (context, state) => const OnboardingScreen(usernameOnly: true),
-    ),
-    GoRoute(
-      path: '/focus/setup',
-      builder: (context, state) => const FocusSetupScreen(),
-    ),
-    GoRoute(
-      path: '/focus/active',
-      builder: (context, state) {
-        final config = state.extra as Map<String, dynamic>? ?? {'duration': 25, 'sound': 'none'};
-        return FocusActiveScreen(config: config);
-      },
-    ),
-    GoRoute(
-      path: '/focus/complete',
-      builder: (context, state) {
-        final results = state.extra as Map<String, dynamic>? ?? {};
-        return FocusCompletionScreen(results: results);
-      },
-    ),
-    GoRoute(
-      path: '/focus/analytics',
-      builder: (context, state) => const FocusAnalyticsScreen(),
     ),
     GoRoute(
       path: '/settings',
