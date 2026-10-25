@@ -14,6 +14,7 @@ import 'package:exam_prep_os/screens/feed/feed_picker.dart';
 import 'package:exam_prep_os/screens/feed/feed_widgets.dart';
 import 'package:exam_prep_os/screens/feed/interests_picker.dart';
 import 'package:exam_prep_os/screens/feed/quiz_views.dart';
+import 'package:exam_prep_os/services/app_startup.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/widgets/medha/medha.dart';
 
@@ -38,7 +39,9 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
       ? FeedController(samples: sampleBundles())
       : widget.preview
           ? FeedController(preview: true)
-          : (FeedController(interestsRepo: InterestsRepository())..selection = widget.initial ?? const ForYou());
+          // For you may have been started ahead, during onboarding.
+          : (widget.initial == null ? FeedController.takePrepared() : null) ??
+              (FeedController(interestsRepo: InterestsRepository())..selection = widget.initial ?? const ForYou());
   var _pager = PageController();
   final Set<String> _saved = {};
   int _current = 0;
@@ -52,8 +55,14 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
     _feed.addListener(_changed);
     // Reads saved while offline go first.
     ReadTracker.instance.flush();
-    _feed.start().then((_) {
-      if (_feed.pages.isNotEmpty) _shown(0);
+    (_feed.started ?? _feed.start()).then((_) {
+      if (_feed.pages.isEmpty) return;
+      _shown(0);
+      final clock = AppStartup.toFirstCard;
+      if (clock != null) {
+        AppStartup.toFirstCard = null;
+        debugPrint('First experience: first card ${(clock.elapsedMilliseconds / 1000).toStringAsFixed(1)} s after sign-in');
+      }
     });
     RevisionStore.instance.all().then((all) {
       if (!mounted) return;

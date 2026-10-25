@@ -6,9 +6,14 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
+import 'package:exam_prep_os/feed/bundle_repository.dart';
+import 'package:exam_prep_os/feed/feed_controller.dart';
 import 'package:exam_prep_os/feed/interests.dart';
+import 'package:exam_prep_os/learn/learn_repository.dart';
 import 'package:exam_prep_os/screens/auth/auth_widgets.dart';
+import 'package:exam_prep_os/services/app_startup.dart';
 import 'package:exam_prep_os/services/google_auth.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
@@ -44,7 +49,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.usernameOnly) _suggestFromProfile();
+    if (widget.usernameOnly) {
+      _suggestFromProfile();
+      return;
+    }
+    AppStartup.toFirstCard = Stopwatch()..start();
+    // The topic list loads while the person answers, so the feed starts
+    // from the saved copy.
+    unawaited(BundleRepository().subjects().then<void>((_) {}).catchError((Object e) {
+      debugPrint('Onboarding: topics not loaded ahead ($e)');
+    }));
   }
 
   /// Existing accounts: suggestions from the name already on the profile.
@@ -165,8 +179,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         if (!skip && _picked.isNotEmpty) await InterestsRepository().save(_picked);
         // The feed's own interests card doesn't ask again.
         await (await SharedPreferences.getInstance()).setBool('feed_interests_asked', true);
+        _prepareFeed();
         if (mounted) setState(() => _step = 3);
       });
+
+  /// Starts the feed while "how it works" is read, with the first cards'
+  /// pictures, so the first card is there when the feed opens.
+  void _prepareFeed() {
+    final feed = FeedController.prepare();
+    unawaited(feed.started!.then((_) {
+      if (!mounted) return;
+      for (final path in feed.firstImages()) {
+        unawaited(precacheImage(CachedNetworkImageProvider(capsuleImageUrl(path)), context));
+      }
+    }));
+  }
 
   // ------------------------------------------------------------ 4 · done
 

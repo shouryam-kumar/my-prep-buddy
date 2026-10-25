@@ -57,6 +57,17 @@ void main() {
     expect(d.next()!.id, 'h1');
   });
 
+  test('the first run looks for an interest match in every subject', () {
+    final c = RunChooser([his, geo, eco], likes: (id) => id == 'g2');
+    expect(c.next()!.id, 'g2');
+    // Then the rotation carries on from the next subject.
+    expect(c.next()!.id, 'e1');
+    expect(c.next()!.id, 'h1');
+    // Later runs only look within the turn's subject.
+    final d = RunChooser([his, geo, eco], runs: 5, likes: (id) => id == 'g2');
+    expect(d.next()!.id, 'h1');
+  });
+
   test('null when nothing is left', () {
     final c = RunChooser([
       [_t('a', 'S')],

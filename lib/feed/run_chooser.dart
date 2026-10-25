@@ -10,7 +10,9 @@ import 'package:exam_prep_os/feed/feed_models.dart';
 ///     can,
 ///   * hidden and finished topics never come up,
 ///   * a new topic prefers one matching the reader's interests among the
-///     next few in starter order (so it stays easy-first and in rotation).
+///     next few in starter order (so it stays easy-first and in rotation);
+///     the very first run looks in every subject, so a reader who picked
+///     space doesn't start on History.
 class RunChooser {
   final List<List<FeedTopic>> subjects;
   static const maxActive = 3;
@@ -72,6 +74,23 @@ class RunChooser {
   /// The first topic not active, skipped or started, in the next subject's
   /// order (subjects take turns, starting from one other than the last run's).
   FeedTopic? _newTopic(Set<String> skip, Set<String> started) {
+    final likes = this.likes;
+    if (_runs == 1 && likes != null) {
+      for (var i = 0; i < subjects.length; i++) {
+        final s = (_subjectTurn + i) % subjects.length;
+        final open = [
+          for (final t in subjects[s])
+            if (!skip.contains(t.id) && !active.contains(t.id) && !started.contains(t.id)) t,
+        ];
+        for (final t in open.take(interestLookahead)) {
+          if (likes(t.id)) {
+            // Rotation carries on from the next subject.
+            _subjectTurn = s + 1;
+            return t;
+          }
+        }
+      }
+    }
     for (var tries = 0; tries < subjects.length; tries++) {
       final topics = subjects[_subjectTurn++ % subjects.length];
       if (topics.isEmpty) continue;
@@ -81,7 +100,6 @@ class RunChooser {
           if (!skip.contains(t.id) && !active.contains(t.id) && !started.contains(t.id)) t,
       ];
       if (open.isEmpty) continue;
-      final likes = this.likes;
       if (likes != null) {
         for (final t in open.take(interestLookahead)) {
           if (likes(t.id)) return t;

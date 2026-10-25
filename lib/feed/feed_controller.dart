@@ -120,6 +120,40 @@ class FeedController extends ChangeNotifier {
 
   final InterestsRepository? _interestsRepo;
 
+  /// A For you feed started ahead, during onboarding, for the feed screen to
+  /// take over, so the first card is there when it opens.
+  static FeedController? _prepared;
+
+  /// The start already running (a prepared feed), for the screen to wait on
+  /// instead of starting again.
+  Future<void>? started;
+
+  /// Starts the For you feed in the background (onboarding, once the
+  /// interests are saved, so the first run can follow them). Calling it
+  /// again replaces the earlier one (the picks changed).
+  static FeedController prepare() {
+    final c = FeedController(interestsRepo: InterestsRepository());
+    c.started = c.start();
+    return _prepared = c;
+  }
+
+  /// The prepared feed, handed over once; null when there is none.
+  static FeedController? takePrepared() {
+    final c = _prepared;
+    _prepared = null;
+    return c;
+  }
+
+  /// The pictures on the first [count] pages, to fetch ahead.
+  List<String> firstImages({int count = 4}) => [
+        for (final p in pages.take(count))
+          ...switch (p) {
+            CardPage x => [?x.card.imageUrl],
+            BundlePage x => [for (final c in x.bundle.cards) ?c.imageUrl],
+            _ => const <String>[],
+          },
+      ];
+
   static const _progressKey = 'feed_progress_v1';
   static const _startedKey = 'feed_started_v1';
   static const _chooserKey = 'feed_chooser_v1';
