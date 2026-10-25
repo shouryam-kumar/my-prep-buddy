@@ -448,8 +448,6 @@ class _Links extends StatelessWidget {
       child: Column(children: [
         link(Icons.interests_outlined, 'Your interests', 'What For you leans towards', '/interests'),
         Divider(height: 1, color: c.line),
-        link(Icons.insights_rounded, 'Your progress', 'Accuracy and pace in tests', '/analytics'),
-        Divider(height: 1, color: c.line),
         link(Icons.forum_outlined, 'Your posts', 'In Community', '/community'),
         Divider(height: 1, color: c.line),
         link(Icons.settings_outlined, 'Settings', 'Theme, notifications, account', '/settings'),

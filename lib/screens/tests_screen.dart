@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
-import 'package:exam_prep_os/services/supabase_service.dart';
-import 'package:provider/provider.dart';
 
 class TestsScreen extends StatefulWidget {
   const TestsScreen({super.key});
@@ -17,36 +15,6 @@ class _TestsScreenState extends State<TestsScreen> {
   int _customTime = 20;
 
   final List<String> _subjects = ['Quantitative Aptitude', 'Reasoning', 'English', 'GA/GS'];
-
-  // Readiness strip data; null until loaded
-  double? _readiness;
-  Map<String, dynamic>? _lastMock;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadReadiness();
-  }
-
-  Future<void> _loadReadiness() async {
-    final data = await context.read<SupabaseService>().getDetailedAnalytics();
-    if (!mounted) return;
-    final List<dynamic> mocks = data['recentMocks'] ?? [];
-    setState(() {
-      _readiness = (data['readinessIndex'] as num?)?.toDouble() ?? 0.0;
-      _lastMock = mocks.isNotEmpty ? Map<String, dynamic>.from(mocks.first) : null;
-    });
-  }
-
-  String _readinessSubtitle() {
-    if (_readiness == null) return 'Loading your progress…';
-    final parts = <String>[];
-    if (_readiness! > 0) parts.add('Progress ${(_readiness! * 100).round()}%');
-    if (_lastMock != null) {
-      parts.add('last mock scored ${(_lastMock!['score'] as num).round()}/${_lastMock!['total_questions']}');
-    }
-    return parts.isEmpty ? 'Take a quick quiz to see where you stand' : parts.join(' · ');
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -72,49 +40,6 @@ class _TestsScreenState extends State<TestsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Readiness Strip Card
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Gap.pad),
-              child: GestureDetector(
-                onTap: () => context.push('/analytics'),
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: prepCard(context, radius: R.card),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: c.goodWeak,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(Icons.insights_rounded, color: c.good, size: 24),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Your progress',
-                              style: TextStyle(color: c.ink, fontWeight: FontWeight.w800, fontSize: 16),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              _readinessSubtitle(),
-                              style: TextStyle(color: c.ink3, fontSize: 12.5, fontWeight: FontWeight.w600),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Icon(Icons.chevron_right, color: c.ink3),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-
             // Choose a Format Header
             _buildSectionHeader('Choose a format'),
             
@@ -417,7 +342,7 @@ class _TestsScreenState extends State<TestsScreen> {
         'strategy': 'Balanced Precision',
         'tag': 'SSC CGL 2025', // Assuming this was intended or needed
       }
-    ).then((_) => _loadReadiness()); // the tab stays alive, so refresh after a test
+    );
   }
 
   void _launchCustomSimulation() {
@@ -436,6 +361,6 @@ class _TestsScreenState extends State<TestsScreen> {
         'strategy': 'Aggressive Attempt',
         'tag': null,
       }
-    ).then((_) => _loadReadiness());
+    );
   }
 }

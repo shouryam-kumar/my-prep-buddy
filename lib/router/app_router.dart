@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 
 import 'package:exam_prep_os/screens/main_scaffold.dart';
 import 'package:exam_prep_os/screens/tests_screen.dart';
-import 'package:exam_prep_os/screens/analytics_screen.dart';
 import 'package:exam_prep_os/screens/ai_assistant_screen.dart';
 import 'package:exam_prep_os/screens/settings_screen.dart';
 import 'package:exam_prep_os/screens/result_detail_screen.dart';
@@ -253,10 +252,6 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/focus/analytics',
       builder: (context, state) => const FocusAnalyticsScreen(),
-    ),
-    GoRoute(
-      path: '/analytics',
-      builder: (context, state) => const AnalyticsScreen(),
     ),
     GoRoute(
       path: '/settings',
