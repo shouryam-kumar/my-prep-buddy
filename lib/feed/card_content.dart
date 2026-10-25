@@ -95,7 +95,11 @@ class ClozePart {
 class ClozeData extends KindData {
   final List<ClozePart> parts;
   final List<String> decoys;
-  const ClozeData(this.parts, this.decoys);
+  /// The gaps take their words in any order (a list, like "the {{Chambal}}
+  /// and {{Son}}"). Off by default: "Rishabhanatha's {{bull}}, Mahavira's
+  /// {{lion}}" must not accept them swapped.
+  final bool anyOrder;
+  const ClozeData(this.parts, this.decoys, {this.anyOrder = false});
   List<String> get answers => [for (final p in parts) if (p.isGap) p.text];
 }
 
@@ -208,7 +212,7 @@ class CardContent {
         final parts = parseCloze(_str(d['text']));
         final decoys = [for (final x in (d['decoys'] as List?) ?? const []) x.toString()];
         if (!parts.any((p) => p.isGap) || decoys.isEmpty) return null;
-        return ClozeData(parts, decoys);
+        return ClozeData(parts, decoys, anyOrder: d['any_order'] == true);
       case CardKind.deck:
         final front = _str(d['front']);
         final back = _str(d['back']);

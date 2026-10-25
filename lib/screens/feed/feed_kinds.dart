@@ -313,9 +313,8 @@ class ClozeView extends StatefulWidget {
 class _ClozeViewState extends State<ClozeView> with SingleTickerProviderStateMixin {
   late final List<String> _chips =
       ([...widget.data.answers, ...widget.data.decoys]..shuffle(Random(widget.page.card.id.hashCode)));
-  /// Gaps filled so far. A right word fills the first open gap it belongs
-  /// in, so two gaps that could swap ("the {{Chambal}} … and {{Son}}") take
-  /// their words in either order.
+  /// Gaps filled so far: in order, or, for a list-like cloze
+  /// ([ClozeData.anyOrder]), the first open gap the word belongs in.
   final Set<int> _filled = {};
   final Set<int> _used = {};
   int? _wrong;
@@ -330,7 +329,8 @@ class _ClozeViewState extends State<ClozeView> with SingleTickerProviderStateMix
   void _pick(int i) {
     final answers = widget.data.answers;
     if (_filled.length >= answers.length || _used.contains(i)) return;
-    final gap = [for (var k = 0; k < answers.length; k++) if (!_filled.contains(k) && answers[k] == _chips[i]) k].firstOrNull;
+    final open = [for (var k = 0; k < answers.length; k++) if (!_filled.contains(k)) k];
+    final gap = (widget.data.anyOrder ? open : open.take(1)).where((k) => answers[k] == _chips[i]).firstOrNull;
     if (gap != null) {
       FeedbackService.instance.play(Cue.right);
       setState(() {
