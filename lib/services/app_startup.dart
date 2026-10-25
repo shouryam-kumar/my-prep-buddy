@@ -5,4 +5,9 @@ class AppStartup {
   AppStartup._();
 
   static Future<void> ready = Future.value();
+
+  /// Runs from the start of onboarding (just after sign-in) until the feed
+  /// shows its first card, which logs the time: the "first card within
+  /// 60 seconds" target.
+  static Stopwatch? toFirstCard;
 }
