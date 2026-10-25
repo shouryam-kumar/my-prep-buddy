@@ -10,7 +10,7 @@ import struct
 import wave
 
 RATE = 44100
-VOLUME = 0.22  # of full scale
+VOLUME = 0.4  # of full scale (played on the media volume)
 
 
 def tone(freq, dur, start=0.0, decay=6.0):

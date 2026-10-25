@@ -106,10 +106,6 @@ class SupabaseService {
     return await _client.auth.signInWithPassword(email: email, password: password);
   }
 
-  Future<AuthResponse> signInAnonymously() async {
-    return await _client.auth.signInAnonymously();
-  }
-
   Future<AuthResponse> signUp({required String email, required String password}) async {
     return await _client.auth.signUp(email: email, password: password);
   }
@@ -370,127 +366,6 @@ class SupabaseService {
         'streak': 0,
         'mockTestsCount': 0,
       };
-    }
-  }
-
-  /// Fetch comprehensive public profile data for any user
-  Future<Map<String, dynamic>> getPublicProfileData(String targetUserId) async {
-    try {
-      // 1. Fetch basic profile
-      final profileRes = await _client.from('profiles').select().eq('id', targetUserId).maybeSingle();
-      if (profileRes == null) throw Exception('Profile not found');
-      
-      final profile = Profile.fromJson(profileRes);
-
-      // 2. Fetch stats (Streak, Mock Tests Count)
-      int streak = 0;
-      try {
-        final streakRes = await _client.from('user_streaks').select('current_streak').eq('user_id', targetUserId).maybeSingle();
-        if (streakRes != null) streak = (streakRes['current_streak'] as num).toInt();
-      } catch (_) {}
-
-      int mockCount = 0;
-      try {
-        final testsRes = await _client.from('tests').select('id').eq('user_id', targetUserId).gt('time_taken_seconds', 0);
-        mockCount = (testsRes as List).length;
-      } catch (_) {}
-
-      // 3. Fetch Combat Record (Top Strength / Weakness)
-      final perfRes = await _client
-          .from('user_topic_performance')
-          .select('accuracy, total_attempts, topics(name, subject)')
-          .eq('user_id', targetUserId)
-          .gt('total_attempts', 5);
-
-      Map<String, dynamic>? topStrength;
-      Map<String, dynamic>? topWeakness;
-
-      if ((perfRes as List).isNotEmpty) {
-        final sortedList = List<Map<String, dynamic>>.from(perfRes);
-        sortedList.sort((a, b) => (a['accuracy'] as num).compareTo(b['accuracy'] as num));
-        
-        final weakest = sortedList.first;
-        final strongest = sortedList.last;
-
-        topWeakness = {
-          'subject': weakest['topics']?['subject'] ?? 'General',
-          'topic': weakest['topics']?['name'] ?? 'Unknown',
-          'accuracy': weakest['accuracy'],
-        };
-        
-        topStrength = {
-          'subject': strongest['topics']?['subject'] ?? 'General',
-          'topic': strongest['topics']?['name'] ?? 'Unknown',
-          'accuracy': strongest['accuracy'],
-        };
-      }
-
-      return {
-        'profile': profile,
-        'streak': streak,
-        'mockCount': mockCount,
-        'created_at': profileRes['created_at'],
-        'topStrength': topStrength,
-        'topWeakness': topWeakness,
-      };
-    } catch (e) {
-      debugPrint('ERROR in getPublicProfileData: $e');
-      rethrow;
-    }
-  }
-
-  /// Fetch activity intensity map for the last [days] days
-  Future<Map<String, double>> getActivityHeatmap(String targetUserId, {int days = 30}) async {
-    try {
-      final thirtyDaysAgo = DateTime.now().subtract(Duration(days: days)).toIso8601String();
-      final response = await _client
-          .from('user_activity')
-          .select('created_at, activity_type')
-          .eq('user_id', targetUserId)
-          .gte('created_at', thirtyDaysAgo);
-
-      final Map<String, double> heatmap = {};
-      
-      for (var act in (response as List)) {
-        final dateStr = (act['created_at'] as String).split('T').first;
-        final type = act['activity_type'] as String;
-        
-        // Weight activities
-        double weight = 0.2; // default e.g. app_open
-        if (type == 'practice_complete' || type == 'theory_complete') weight = 0.6;
-        if (type == 'mock_test_complete') weight = 1.0;
-
-        heatmap[dateStr] = (heatmap[dateStr] ?? 0.0) + weight;
-      }
-
-      // Normalize weights so max is 1.0 per day for the UI
-      heatmap.updateAll((key, value) => value > 1.0 ? 1.0 : value);
-      return heatmap;
-    } catch (e) {
-      debugPrint('ERROR in getActivityHeatmap: $e');
-      return {};
-    }
-  }
-
-  /// Best completed-mock score as a 0–1 fraction, or null if none are visible.
-  /// RLS only exposes the caller's own tests, so this is null for other users.
-  Future<double?> getBestMockScore(String targetUserId) async {
-    try {
-      final res = await _client
-          .from('tests')
-          .select('score, total_questions')
-          .eq('user_id', targetUserId)
-          .gt('time_taken_seconds', 0)
-          .gt('total_questions', 0);
-      double? best;
-      for (final t in (res as List)) {
-        final pct = (t['score'] as num) / (t['total_questions'] as num);
-        if (best == null || pct > best) best = pct.toDouble();
-      }
-      return best;
-    } catch (e) {
-      debugPrint('ERROR in getBestMockScore: $e');
-      return null;
     }
   }
 
@@ -1310,23 +1185,6 @@ class SupabaseService {
   }
 
   // --- Forum Operations ---
-
-  /// Fetch a user's most recent forum posts, plus their total post count
-  Future<({List<Map<String, dynamic>> posts, int total})> getUserForumPosts(String targetUserId, {int limit = 3}) async {
-    try {
-      final res = await _client
-          .from('forum_posts')
-          .select('id, title, content, tag, upvote_count, comment_count, created_at')
-          .eq('user_id', targetUserId)
-          .order('created_at', ascending: false)
-          .limit(limit)
-          .count(CountOption.exact);
-      return (posts: List<Map<String, dynamic>>.from(res.data), total: res.count);
-    } catch (e) {
-      debugPrint('ERROR in getUserForumPosts: $e');
-      return (posts: <Map<String, dynamic>>[], total: 0);
-    }
-  }
 
   /// Fetch forum posts, optionally filtered by tag or by the card they're
   /// about (a post's card comes with its title and topic). Null when they

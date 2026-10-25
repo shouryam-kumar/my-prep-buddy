@@ -15,6 +15,7 @@ import 'package:exam_prep_os/screens/feed/feed_widgets.dart';
 import 'package:exam_prep_os/screens/feed/interests_picker.dart';
 import 'package:exam_prep_os/screens/feed/quiz_views.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
+import 'package:exam_prep_os/widgets/medha/medha.dart';
 
 /// The new feed (M6.6): full-screen pages, one post each, never ending.
 /// Related cards come together as bundles ("2 of 4").
@@ -208,69 +209,71 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
       backgroundColor: c.bg,
       body: Stack(
         children: [
-          if (_feed.loading)
-            Center(child: CircularProgressIndicator(color: c.ink))
-          else if (_feed.pages.isEmpty && _feed.selection is SavedCards)
-            const _NoSaved()
-          else if (_feed.pages.isEmpty)
-            _Empty(onRetry: () => _feed.selection is ForYou ? _feed.start() : _feed.select(_feed.selection))
-          else
-            PageView.builder(
-              controller: _pager,
-              scrollDirection: Axis.vertical,
-              itemCount: _feed.pages.length,
-              onPageChanged: (i) {
-                setState(() => _current = i);
-                _shown(i);
-              },
-              itemBuilder: (context, i) {
-                final page = _feed.pages[i];
-                final card = _cardOf(page);
-                // Quiz, check and bridge pages have no card actions.
-                if (card == null) {
-                  return Padding(
-                    padding: EdgeInsets.fromLTRB(18, top + 60, 18, 16),
-                    child: switch (page) {
-                      QuizPage p => QuizView(page: p, answer: _feed.topics.answer),
-                      CheckPage p => CheckView(page: p, answer: _feed.topics.answer, finish: (right) => _feed.finishCheck(i, p, right)),
-                      BridgePage p => BridgeView(page: p),
-                      InterestsPage _ => InterestsCard(all: _feed.interests, answer: _feed.setInterests),
-                      DashPage p => DashOffer(page: p, used: _feed.dashUsed),
-                      AdPage _ => const AdSlotView(),
-                      _ => const SizedBox.shrink(),
-                    },
-                  );
-                }
-                return GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onDoubleTap: () => _toggleSave(page, onlySave: true),
-                  onLongPress: () => _more(i),
-                  child: Stack(
-                    children: [
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(18, top + 60, kRailWidth, 16),
-                        child: switch (page) {
-                          CardPage p => cardPageView(p, active: i == _current),
-                          BundlePage p => bundlePageView(p, active: i == _current),
-                          _ => const SizedBox.shrink(),
-                        },
-                      ),
-                      Positioned(
-                        right: 6,
-                        bottom: 20,
-                        child: FeedRail(
-                          saved: _saved.contains(card.id),
-                          onDiscuss: () => _discuss(card),
-                          onShare: () => _share(page),
-                          onSave: () => _toggleSave(page),
-                          onMore: () => _more(i),
+          MedhaBusy(
+            busy: _feed.loading,
+            builder: (context) {
+              if (_feed.pages.isEmpty && _feed.selection is SavedCards) return const _NoSaved();
+              if (_feed.pages.isEmpty) {
+                return _Empty(onRetry: () => _feed.selection is ForYou ? _feed.start() : _feed.select(_feed.selection));
+              }
+              return PageView.builder(
+                controller: _pager,
+                scrollDirection: Axis.vertical,
+                itemCount: _feed.pages.length,
+                onPageChanged: (i) {
+                  setState(() => _current = i);
+                  _shown(i);
+                },
+                itemBuilder: (context, i) {
+                  final page = _feed.pages[i];
+                  final card = _cardOf(page);
+                  // Quiz, check and bridge pages have no card actions.
+                  if (card == null) {
+                    return Padding(
+                      padding: EdgeInsets.fromLTRB(Gap.pad, top + 60, Gap.pad, 16),
+                      child: switch (page) {
+                        QuizPage p => QuizView(page: p, answer: _feed.topics.answer),
+                        CheckPage p => CheckView(page: p, answer: _feed.topics.answer, finish: (right) => _feed.finishCheck(i, p, right)),
+                        BridgePage p => BridgeView(page: p),
+                        InterestsPage _ => InterestsCard(all: _feed.interests, answer: _feed.setInterests),
+                        DashPage p => DashOffer(page: p, used: _feed.dashUsed),
+                        AdPage _ => const AdSlotView(),
+                        _ => const SizedBox.shrink(),
+                      },
+                    );
+                  }
+                  return GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onDoubleTap: () => _toggleSave(page, onlySave: true),
+                    onLongPress: () => _more(i),
+                    child: Stack(
+                      children: [
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(Gap.pad, top + 60, kRailWidth, 16),
+                          child: switch (page) {
+                            CardPage p => cardPageView(p, active: i == _current),
+                            BundlePage p => bundlePageView(p, active: i == _current),
+                            _ => const SizedBox.shrink(),
+                          },
                         ),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
+                        Positioned(
+                          right: 6,
+                          bottom: 20,
+                          child: FeedRail(
+                            saved: _saved.contains(card.id),
+                            onDiscuss: () => _discuss(card),
+                            onShare: () => _share(page),
+                            onSave: () => _toggleSave(page),
+                            onMore: () => _more(i),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              );
+            },
+          ),
           // Top bar: "For you ▾" (the picker comes in M6.7) and light/dark.
           Positioned(
             top: 0,

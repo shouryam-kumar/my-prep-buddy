@@ -7,7 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
 import 'package:exam_prep_os/services/notification_service.dart';
-import 'package:exam_prep_os/services/focus_service.dart';
+import 'package:exam_prep_os/services/app_startup.dart';
 import 'package:exam_prep_os/services/feedback_service.dart';
 import 'package:exam_prep_os/services/streak_service.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -34,19 +34,21 @@ void main() async {
     anonKey: dotenv.get('SUPABASE_ANON_KEY', fallback: 'YOUR_SUPABASE_ANON_KEY'),
   );
 
+  // The rest starts with the first frame: the splash plays while it runs and
+  // waits for it before leaving (AppStartup.ready).
   final supabaseService = SupabaseService();
-  await supabaseService.init();
-
   final notificationService = NotificationService();
-  await notificationService.initialize();
-  // Feedback sounds load in the background; the app doesn't wait for them.
-  FeedbackService.instance.init();
-
-  final focusService = FocusService();
-  await focusService.init();
-
   final streakService = StreakService();
-  await streakService.loadCached();
+  AppStartup.ready = Future.wait([
+    supabaseService.init(),
+    notificationService.initialize(),
+    streakService.loadCached(),
+  ]).catchError((Object e) {
+    debugPrint('Startup: $e');
+    return const <void>[];
+  });
+  // Feedback sounds load in the background; nothing waits for them.
+  FeedbackService.instance.init();
 
   runApp(
     MultiProvider(
@@ -54,7 +56,6 @@ void main() async {
         Provider<SupabaseService>.value(value: supabaseService),
         ChangeNotifierProvider<ThemeController>(create: (_) => ThemeController()),
         ChangeNotifierProvider<NotificationService>.value(value: notificationService),
-        ChangeNotifierProvider<FocusService>.value(value: focusService),
         ChangeNotifierProvider<StreakService>.value(value: streakService),
       ],
       child: const ExamPrepApp(),

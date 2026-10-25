@@ -9,6 +9,7 @@ import 'package:exam_prep_os/screens/feed/dash_screen.dart';
 import 'package:exam_prep_os/screens/feed/feed_widgets.dart';
 import 'package:exam_prep_os/services/feedback_service.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
+import 'package:exam_prep_os/widgets/medha/medha.dart';
 
 /// Marks an answer (TopicState.answer).
 typedef AnswerFn = Future<QuizResult> Function(BundleCard card, int question, int option);
@@ -195,7 +196,7 @@ class _CheckViewState extends State<CheckView> {
           style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 1, color: accent)),
       const SizedBox(height: 12),
       if (_waiting)
-        Center(child: CircularProgressIndicator(color: c.ink))
+        const MedhaLoader()
       else
         QuestionBlock(
           key: ValueKey(_at),

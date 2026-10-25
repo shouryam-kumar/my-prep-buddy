@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
+import 'package:exam_prep_os/widgets/medha/medha.dart';
 
 class PostDetailScreen extends StatefulWidget {
   final Map<String, dynamic> post;
@@ -293,7 +294,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                   if (_isLoading)
                     Padding(
                       padding: const EdgeInsets.all(40.0),
-                      child: Center(child: CircularProgressIndicator(color: c.accent)),
+                      child: const MedhaLoader(),
                     )
                   else if (_comments.isEmpty)
                     Padding(
@@ -448,12 +449,9 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                   ),
                 ),
                 const SizedBox(width: 12),
+                // The loader takes the send button's exact space, so nothing moves.
                 _isPosting
-                    ? SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: c.accent),
-                      )
+                    ? const SizedBox.square(dimension: 38, child: MedhaLoader.inline(size: 26))
                     : GestureDetector(
                         onTap: _handlePostComment,
                         child: Container(

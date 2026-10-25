@@ -7,12 +7,8 @@ import 'package:provider/provider.dart';
 import 'package:exam_prep_os/services/streak_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:just_audio/just_audio.dart';
 
 import 'package:exam_prep_os/services/notification_service.dart';
-import 'package:exam_prep_os/widgets/focus_mini_bar.dart';
-import 'package:exam_prep_os/services/focus_service.dart';
-import 'package:exam_prep_os/screens/focus/focus_urge_overlay.dart';
 
 class MainScaffold extends StatefulWidget {
   const MainScaffold({
@@ -26,95 +22,14 @@ class MainScaffold extends StatefulWidget {
   State<MainScaffold> createState() => _MainScaffoldState();
 }
 
-class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver {
+class _MainScaffoldState extends State<MainScaffold> {
   Profile? _profile;
-  AudioPlayer? _warningPlayer;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     _logSessionStart();
     _loadProfile();
-    
-    // Preload the warning sound safely
-    try {
-      _warningPlayer = AudioPlayer();
-      _warningPlayer!.setAsset('assets/audio/warning_beep.wav').catchError((e) {
-        debugPrint('Audio preload error: $e');
-        return null;
-      });
-    } catch (e) {
-      debugPrint('Audio initialization error: $e');
-    }
-
-    // Register the blocked app callback
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final focusService = context.read<FocusService>();
-      focusService.onAppBlockedCallback = () async {
-        final intervention = await focusService.triggerUrge();
-        if (!mounted) return;
-        showDialog(
-          context: context,
-          barrierDismissible: false,
-          builder: (context) => FocusUrgeOverlay(
-            interventionType: intervention,
-            focusService: focusService,
-          ),
-        );
-      };
-    });
-  }
-
-  @override
-  void dispose() {
-    _warningPlayer?.dispose();
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (kIsWeb) {
-      if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
-        final focusService = context.read<FocusService>();
-        if (focusService.hasActiveSession && !focusService.isPaused) {
-          
-          // Trigger visual and auditory web warnings
-          SystemChrome.setApplicationSwitcherDescription(
-            const ApplicationSwitcherDescription(
-              label: '🚨 COME BACK! Session Paused',
-              primaryColor: 0xFFFF0000,
-            ),
-          );
-          _warningPlayer?.seek(Duration.zero);
-          _warningPlayer?.play();
-          
-          focusService.pauseSession();
-          WidgetsBinding.instance.addPostFrameCallback((_) async {
-            final intervention = await focusService.triggerUrge();
-            if (!mounted) return;
-            showDialog(
-              context: context,
-              barrierDismissible: false,
-              builder: (context) => FocusUrgeOverlay(
-                interventionType: intervention,
-                focusService: focusService,
-              ),
-            );
-          });
-        }
-      } else if (state == AppLifecycleState.resumed) {
-        // Restore title when returning
-        SystemChrome.setApplicationSwitcherDescription(
-          const ApplicationSwitcherDescription(
-            label: 'Medha',
-            primaryColor: 0xFF0F172A,
-          ),
-        );
-      }
-    }
   }
 
   void _logSessionStart() {
@@ -150,7 +65,7 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
   String _getTitle(int index) => switch (index) {
         0 => 'Feed',
         1 => 'Community',
-        2 => 'Mock tests',
+        2 => 'Coming soon',
         3 => 'Me',
         _ => 'Medha',
       };
@@ -177,154 +92,88 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
           // --- DESKTOP SIDEBAR + TOPBAR LAYOUT ---
           return Scaffold(
             backgroundColor: c.bg,
-            body: PopScope(
-              canPop: false,
-              onPopInvoked: (didPop) async {
-                if (didPop) return;
-                final shouldPop = await _onWillPop(context);
-                if (shouldPop && context.mounted) {
-                  // Actually pop
-                }
-              },
-              child: Column(
-                children: [
-                  const FocusMiniBar(),
-                  Expanded(
-                    child: Row(
-                      children: [
-                // 1. Sidebar Left
-                Container(
-                  width: 260,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 22),
-                  decoration: BoxDecoration(
-                    color: c.surface,
-                    border: Border(right: BorderSide(color: c.line, width: 1.5)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+            body: Column(
+              children: [
+                Expanded(
+                  child: Row(
                     children: [
-                      // Brand Logo
-                      Row(
-                        children: [
-                          Container(
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(
-                              color: c.accent,
-                              borderRadius: BorderRadius.circular(12),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: c.accent.withValues(alpha: 0.13),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 4),
-                                )
-                              ],
-                            ),
-                            child: Icon(Icons.school_rounded, color: c.onAccent, size: 21),
-                          ),
-                          const SizedBox(width: 11),
-                          Text(
-                            'Medha',
-                            style: TextStyle(
-                              color: c.ink,
-                              fontSize: 21,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 30),
-                      // Navigation links
-                      Expanded(
-                        child: SingleChildScrollView(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _buildDesktopNavItem(0, Icons.view_agenda_outlined, Icons.view_agenda_rounded, 'Feed'),
-                              _buildDesktopNavItem(1, Icons.people_outline_rounded, Icons.people_rounded, 'Community'),
-                              _buildDesktopNavItem(2, Icons.quiz_outlined, Icons.quiz, 'Mock tests'),
-                              _buildDesktopNavItem(3, Icons.person_outline_rounded, Icons.person_rounded, 'Me'),
+              // 1. Sidebar Left
+              Container(
+                width: 260,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 22),
+                decoration: BoxDecoration(
+                  color: c.surface,
+                  border: Border(right: BorderSide(color: c.line, width: 1.5)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Brand Logo
+                    Row(
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: c.accent,
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: [
+                              BoxShadow(
+                                color: c.accent.withValues(alpha: 0.13),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
+                              )
                             ],
                           ),
+                          child: Icon(Icons.school_rounded, color: c.onAccent, size: 21),
+                        ),
+                        const SizedBox(width: 11),
+                        Text(
+                          'Medha',
+                          style: TextStyle(
+                            color: c.ink,
+                            fontSize: 21,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 30),
+                    // Navigation links
+                    Expanded(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _buildDesktopNavItem(0, Icons.view_agenda_outlined, Icons.view_agenda_rounded, 'Feed'),
+                            _buildDesktopNavItem(1, Icons.people_outline_rounded, Icons.people_rounded, 'Community'),
+                            _buildDesktopNavItem(2, Icons.auto_awesome_outlined, Icons.auto_awesome, 'Coming soon'),
+                            _buildDesktopNavItem(3, Icons.person_outline_rounded, Icons.person_rounded, 'Me'),
+                          ],
                         ),
                       ),
-                      // Foot widgets (Streak + Profile)
-                      Column(
-                        children: [
-                          // Streak Card
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
-                            decoration: BoxDecoration(
-                              color: c.accentWeak,
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 34,
-                                  height: 34,
-                                  decoration: BoxDecoration(
-                                    color: c.accent,
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Icon(Icons.local_fire_department_rounded, color: c.onAccent, size: 18),
-                                ),
-                                const SizedBox(width: 11),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        '${context.watch<StreakService>().state.streak}-day streak',
-                                        style: TextStyle(
-                                          color: c.accent,
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 15,
-                                        ),
-                                      ),
-                                      Text(
-                                        '${context.watch<StreakService>().state.totalXp} XP',
-                                        style: TextStyle(
-                                          color: c.ink2,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
+                    ),
+                    // Foot widgets (Streak + Profile)
+                    Column(
+                      children: [
+                        // Streak Card
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: c.accentWeak,
+                            borderRadius: BorderRadius.circular(14),
                           ),
-                          const SizedBox(height: 14),
-                          Container(height: 1, color: c.line, margin: const EdgeInsets.symmetric(horizontal: 8)),
-                          const SizedBox(height: 14),
-                          // User profile info
-                          Row(
+                          child: Row(
                             children: [
                               Container(
-                                width: 38,
-                                height: 38,
+                                width: 34,
+                                height: 34,
                                 decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  gradient: LinearGradient(
-                                    colors: [c.accent, c.accent],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  ),
+                                  color: c.accent,
+                                  borderRadius: BorderRadius.circular(10),
                                 ),
-                                child: Center(
-                                  child: Text(
-                                    (_profile?.fullName ?? 'Aarav').substring(0, 1).toUpperCase(),
-                                    style: TextStyle(
-                                      color: c.onAccent,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 15,
-                                    ),
-                                  ),
-                                ),
+                                child: Icon(Icons.local_fire_department_rounded, color: c.onAccent, size: 18),
                               ),
                               const SizedBox(width: 11),
                               Expanded(
@@ -333,178 +182,187 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(
-                                      _profile?.fullName ?? 'Aarav Sharma',
+                                      '${context.watch<StreakService>().state.streak}-day streak',
                                       style: TextStyle(
-                                        color: c.ink,
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.bold,
+                                        color: c.accent,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 15,
                                       ),
-                                      overflow: TextOverflow.ellipsis,
                                     ),
                                     Text(
-                                      'Learning with Medha',
+                                      '${context.watch<StreakService>().state.totalXp} XP',
                                       style: TextStyle(
-                                        color: c.ink3,
+                                        color: c.ink2,
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
                                       ),
-                                      overflow: TextOverflow.ellipsis,
                                     ),
                                   ],
                                 ),
                               ),
                             ],
                           ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                // 2. Right Pane (Topbar + Content Shell)
-                Expanded(
-                  child: Column(
-                    children: [
-                      // Topbar
-                      Container(
-                        height: 80,
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        decoration: BoxDecoration(
-                          color: c.surface,
-                          border: Border(bottom: BorderSide(color: c.line, width: 1.5)),
                         ),
-                        child: Row(
+                        const SizedBox(height: 14),
+                        Container(height: 1, color: c.line, margin: const EdgeInsets.symmetric(horizontal: 8)),
+                        const SizedBox(height: 14),
+                        // User profile info
+                        Row(
                           children: [
-                            // Title & Subtitle
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(
-                                  _getTitle(widget.navigationShell.currentIndex),
-                                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                                        color: c.ink,
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 22,
-                                        letterSpacing: -0.5,
-                                      ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  _getSubtitle(widget.navigationShell.currentIndex),
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                        color: c.ink2,
-                                        fontSize: 12,
-                                      ),
-                                ),
-                              ],
-                            ),
-                            const Spacer(),
-                            // Search bar
                             Container(
-                              width: 260,
-                              height: 40,
-                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              width: 38,
+                              height: 38,
                               decoration: BoxDecoration(
-                                color: c.bg,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: c.line),
+                                shape: BoxShape.circle,
+                                gradient: LinearGradient(
+                                  colors: [c.accent, c.accent],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                ),
                               ),
-                              child: Row(
+                              child: Center(
+                                child: Text(
+                                  (_profile?.fullName ?? 'Aarav').substring(0, 1).toUpperCase(),
+                                  style: TextStyle(
+                                    color: c.onAccent,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 11),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.search, color: c.ink3, size: 18),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: TextField(
-                                      decoration: InputDecoration(
-                                        hintText: 'Search topics, tests, questions…',
-                                        hintStyle: TextStyle(color: c.ink3, fontSize: 13, fontWeight: FontWeight.w500),
-                                        border: InputBorder.none,
-                                        isDense: true,
-                                      ),
-                                      style: TextStyle(color: c.ink, fontSize: 13),
-                                      onSubmitted: (val) {
-                                        if (val.trim().isNotEmpty) {
-                                          context.push('/search?q=${Uri.encodeComponent(val)}');
-                                        }
-                                      },
+                                  Text(
+                                    _profile?.fullName ?? 'Aarav Sharma',
+                                    style: TextStyle(
+                                      color: c.ink,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold,
                                     ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  Text(
+                                    'Learning with Medha',
+                                    style: TextStyle(
+                                      color: c.ink3,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ],
                               ),
                             ),
-                            const SizedBox(width: 16),
-                            // Theme Toggle
-                            Consumer<ThemeController>(
-                              builder: (context, controller, child) {
-                                final isDark = Theme.of(context).brightness == Brightness.dark;
-                                return IconButton(
-                                  icon: Icon(
-                                    isDark ? Icons.wb_sunny_outlined : Icons.nightlight_round_outlined,
-                                    color: c.ink,
-                                    size: 20,
-                                  ),
-                                  onPressed: () {
-                                    controller.setThemeMode(isDark ? ThemeMode.light : ThemeMode.dark);
-                                  },
-                                );
-                              },
-                            ),
-                            // Notifications
-                            IconButton(
-                              icon: Icon(Icons.notifications_none_rounded, color: c.ink, size: 20),
-                              onPressed: () => context.push('/notifications'),
-                            ),
                           ],
                         ),
-                      ),
-                      // Main Content Area
-                      Expanded(
-                        child: Stack(
-                          children: [
-                            widget.navigationShell,
-                            AnimatedPositioned(
-                              duration: const Duration(milliseconds: 300),
-                              curve: Curves.easeOutBack,
-                              top: activeNotif != null ? 16 : -100,
-                              left: 16,
-                              right: 16,
-                              child: activeNotif != null
-                                  ? _buildInAppNotificationBanner(context, activeNotif, notifService)
-                                  : const SizedBox.shrink(),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-        } else {
-          // --- MOBILE DOCKED BOTTOM NAV LAYOUT ---
-          return Scaffold(
-            backgroundColor: c.bg,
-            body: PopScope(
-              canPop: false,
-              onPopInvoked: (didPop) async {
-                if (didPop) return;
-                final shouldPop = await _onWillPop(context);
-                if (shouldPop && context.mounted) {
-                  // Can't manually pop easily with go_router without knowing where we are,
-                  // but usually they just close the app from the system back button.
-                }
-              },
-              child: SafeArea(
-                bottom: false,
-                maintainBottomViewPadding: true,
+              ),
+              // 2. Right Pane (Topbar + Content Shell)
+              Expanded(
                 child: Column(
                   children: [
-                    const FocusMiniBar(),
+                    // Topbar
+                    Container(
+                      height: 80,
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      decoration: BoxDecoration(
+                        color: c.surface,
+                        border: Border(bottom: BorderSide(color: c.line, width: 1.5)),
+                      ),
+                      child: Row(
+                        children: [
+                          // Title & Subtitle
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                _getTitle(widget.navigationShell.currentIndex),
+                                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                                      color: c.ink,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 22,
+                                      letterSpacing: -0.5,
+                                    ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _getSubtitle(widget.navigationShell.currentIndex),
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                      color: c.ink2,
+                                      fontSize: 12,
+                                    ),
+                              ),
+                            ],
+                          ),
+                          const Spacer(),
+                          // Search bar
+                          Container(
+                            width: 260,
+                            height: 40,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            decoration: BoxDecoration(
+                              color: c.bg,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: c.line),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(Icons.search, color: c.ink3, size: 18),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: TextField(
+                                    decoration: InputDecoration(
+                                      hintText: 'Search topics, tests, questions…',
+                                      hintStyle: TextStyle(color: c.ink3, fontSize: 13, fontWeight: FontWeight.w500),
+                                      border: InputBorder.none,
+                                      isDense: true,
+                                    ),
+                                    style: TextStyle(color: c.ink, fontSize: 13),
+                                    onSubmitted: (val) {
+                                      if (val.trim().isNotEmpty) {
+                                        context.push('/search?q=${Uri.encodeComponent(val)}');
+                                      }
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          // Theme Toggle
+                          Consumer<ThemeController>(
+                            builder: (context, controller, child) {
+                              final isDark = Theme.of(context).brightness == Brightness.dark;
+                              return IconButton(
+                                icon: Icon(
+                                  isDark ? Icons.wb_sunny_outlined : Icons.nightlight_round_outlined,
+                                  color: c.ink,
+                                  size: 20,
+                                ),
+                                onPressed: () {
+                                  controller.setThemeMode(isDark ? ThemeMode.light : ThemeMode.dark);
+                                },
+                              );
+                            },
+                          ),
+                          // Notifications
+                          IconButton(
+                            icon: Icon(Icons.notifications_none_rounded, color: c.ink, size: 20),
+                            onPressed: () => context.push('/notifications'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    // Main Content Area
                     Expanded(
                       child: Stack(
                         children: [
@@ -512,9 +370,9 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
                           AnimatedPositioned(
                             duration: const Duration(milliseconds: 300),
                             curve: Curves.easeOutBack,
-                            top: activeNotif != null ? MediaQuery.of(context).padding.top + 10 : -100,
+                            top: activeNotif != null ? 16 : -100,
                             left: 16,
-                  right: 16,
+                            right: 16,
                             child: activeNotif != null
                                 ? _buildInAppNotificationBanner(context, activeNotif, notifService)
                                 : const SizedBox.shrink(),
@@ -524,6 +382,40 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
                     ),
                   ],
                 ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+        } else {
+          // --- MOBILE DOCKED BOTTOM NAV LAYOUT ---
+          return Scaffold(
+            backgroundColor: c.bg,
+            body: SafeArea(
+              bottom: false,
+              maintainBottomViewPadding: true,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: Stack(
+                      children: [
+                        widget.navigationShell,
+                        AnimatedPositioned(
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeOutBack,
+                          top: activeNotif != null ? MediaQuery.of(context).padding.top + 10 : -100,
+                          left: 16,
+                right: 16,
+                          child: activeNotif != null
+                              ? _buildInAppNotificationBanner(context, activeNotif, notifService)
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
             // A plain bar, like the feed mockup: Feed · Community · Tests · Me.
@@ -541,7 +433,7 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
                     children: [
                       _buildNavItem(0, Icons.view_agenda_outlined, Icons.view_agenda_rounded, 'Feed'),
                       _buildNavItem(1, Icons.people_outline_rounded, Icons.people_rounded, 'Community'),
-                      _buildNavItem(2, Icons.quiz_outlined, Icons.quiz, 'Tests'),
+                      _buildNavItem(2, Icons.auto_awesome_outlined, Icons.auto_awesome, 'Soon'),
                       _buildNavItem(3, Icons.person_outline_rounded, Icons.person_rounded, 'Me'),
                     ],
                   ),
@@ -552,35 +444,6 @@ class _MainScaffoldState extends State<MainScaffold> with WidgetsBindingObserver
         }
       },
     );
-  }
-
-  Future<bool> _onWillPop(BuildContext context) async {
-    final focusService = context.read<FocusService>();
-    if (focusService.hasActiveSession) {
-      final confirm = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          backgroundColor: context.prep.surface,
-          title: Text('Exit App?', style: TextStyle(color: context.prep.ink)),
-          content: Text('You have an active focus session. Exiting the app will end it and you will lose your progress.', style: TextStyle(color: context.prep.ink2)),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text('Cancel', style: TextStyle(color: context.prep.ink3)),
-            ),
-            TextButton(
-              onPressed: () {
-                focusService.succumbToUrge(); // End session
-                Navigator.pop(context, true);
-              },
-              child: Text('End Session & Exit', style: TextStyle(color: context.prep.warn)),
-            ),
-          ],
-        ),
-      );
-      return confirm ?? false;
-    }
-    return true;
   }
 
   Widget _buildDesktopNavItem(int index, IconData icon, IconData selectedIcon, String label) {

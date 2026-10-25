@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
+import 'package:exam_prep_os/feed/feed_models.dart';
 import 'package:exam_prep_os/models/topic.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
+import 'package:exam_prep_os/widgets/medha/medha.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -87,12 +89,12 @@ class _SearchScreenState extends State<SearchScreen> {
     }
   }
 
-  void _openTopic(Topic topic) => context.push('/practice/concepts', extra: topic);
+  // Both open the topic's feed (the old concept deck was removed 25 Oct).
+  void _openTopic(Topic topic) =>
+      context.push('/topic', extra: TopicFeed(FeedTopic(id: topic.id, name: topic.name, subject: topic.subject ?? '')));
 
-  void _openCard(Map<String, dynamic> card) {
-    final topic = Topic.fromJson(Map<String, dynamic>.from(card['topics'] as Map));
-    context.push('/practice/concepts', extra: {'topic': topic, 'capsuleId': card['id']});
-  }
+  void _openCard(Map<String, dynamic> card) =>
+      _openTopic(Topic.fromJson(Map<String, dynamic>.from(card['topics'] as Map)));
 
   @override
   Widget build(BuildContext context) {
@@ -220,7 +222,7 @@ class _SearchScreenState extends State<SearchScreen> {
       return [
         Padding(
           padding: const EdgeInsets.all(32),
-          child: Center(child: CircularProgressIndicator(color: c.accent)),
+          child: const MedhaLoader(),
         ),
       ];
     }
@@ -337,7 +339,7 @@ class _ResultRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: Gap.pad, vertical: 14),
         child: Row(
           children: [
             Container(

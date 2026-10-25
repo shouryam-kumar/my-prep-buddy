@@ -152,7 +152,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 style: OutlinedButton.styleFrom(
                   foregroundColor: c.ink,
                   side: BorderSide(color: c.lineStrong, width: 1.5),
-                  minimumSize: const Size(double.infinity, 50),
+                  minimumSize: const Size(double.infinity, 52),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
                 ),
                 child: const Text('Sign Out', style: TextStyle(fontWeight: FontWeight.w800)),
@@ -166,7 +166,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   backgroundColor: c.warn.withValues(alpha: 0.08),
                   foregroundColor: c.warn,
                   side: BorderSide(color: c.warn.withValues(alpha: 0.4), width: 1.5),
-                  minimumSize: const Size(double.infinity, 50),
+                  minimumSize: const Size(double.infinity, 52),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
                   elevation: 0,
                 ),
@@ -181,7 +181,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   backgroundColor: context.prep.bad.withValues(alpha: 0.08),
                   foregroundColor: context.prep.bad,
                   side: BorderSide(color: context.prep.bad.withValues(alpha: 0.4), width: 1.5),
-                  minimumSize: const Size(double.infinity, 50),
+                  minimumSize: const Size(double.infinity, 52),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.btn)),
                   elevation: 0,
                 ),
@@ -297,7 +297,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: c.warn),
+            // Red for a step that can't be undone; white reads well on it.
+            style: ElevatedButton.styleFrom(backgroundColor: c.bad),
             child: const Text('Reset', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
@@ -324,7 +325,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         );
         
-        context.go('/profile-setup');
+        context.go('/onboarding');
       } catch (e) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(

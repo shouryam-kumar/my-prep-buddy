@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:audio_session/audio_session.dart';
@@ -19,7 +20,7 @@ class FeedbackService extends ChangeNotifier {
 
   static const _soundKey = 'feedback_sound_on';
   static const _hapticsKey = 'feedback_haptics_on';
-  static const _channel = MethodChannel('exam_prep_os/focus_channel');
+  static const _channel = MethodChannel('exam_prep_os/device');
 
   bool _sound = true;
   bool _haptics = true;
@@ -39,9 +40,11 @@ class FeedbackService extends ChangeNotifier {
       final session = await AudioSession.instance;
       await session.configure(const AudioSessionConfiguration(
         avAudioSessionCategory: AVAudioSessionCategory.ambient,
+        // Media volume: many phones keep "system sounds" very low or muted.
+        // Silent and vibrate modes are still respected (_ringerAllowsSound).
         androidAudioAttributes: AndroidAudioAttributes(
           contentType: AndroidAudioContentType.sonification,
-          usage: AndroidAudioUsage.assistanceSonification,
+          usage: AndroidAudioUsage.game,
         ),
         androidAudioFocusGainType: AndroidAudioFocusGainType.gainTransientMayDuck,
       ));
@@ -67,7 +70,19 @@ class FeedbackService extends ChangeNotifier {
     _haptics = on;
     notifyListeners();
     await (await SharedPreferences.getInstance()).setBool(_hapticsKey, on);
-    if (on) HapticFeedback.lightImpact();
+    if (on) _buzz(strong: false);
+  }
+
+  /// The vibration motor directly on Android (Flutter's haptics follow the
+  /// phone's touch-feedback setting, which is often off); Flutter's elsewhere.
+  Future<void> _buzz({required bool strong}) async {
+    if (Platform.isAndroid) {
+      try {
+        await _channel.invokeMethod('vibrate', {'strong': strong});
+        return;
+      } catch (_) {}
+    }
+    strong ? HapticFeedback.mediumImpact() : HapticFeedback.lightImpact();
   }
 
   /// Right answers in a row this session (feed quizzes and level checks).
@@ -83,9 +98,7 @@ class FeedbackService extends ChangeNotifier {
   /// Plays [cue]: the sound (if on and the phone isn't silenced) and a light
   /// vibration (if on).
   Future<void> play(Cue cue, {bool haptic = true}) async {
-    if (haptic && _haptics) {
-      cue == Cue.wrong ? HapticFeedback.mediumImpact() : HapticFeedback.lightImpact();
-    }
+    if (haptic && _haptics) unawaited(_buzz(strong: cue == Cue.wrong));
     if (!_sound || !_ready || !await _ringerAllowsSound()) return;
     final p = _players[cue];
     if (p == null) return;

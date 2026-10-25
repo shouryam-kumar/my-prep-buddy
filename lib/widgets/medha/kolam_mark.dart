@@ -34,6 +34,10 @@ class KolamMark extends StatefulWidget {
   /// rises in once the kolam is complete.
   final bool showName;
 
+  /// After [KolamMotion.drawOn], a gold light runs once round the line every
+  /// few seconds (welcome screen).
+  final bool glint;
+
   const KolamMark({
     super.key,
     this.size = 48,
@@ -41,19 +45,26 @@ class KolamMark extends StatefulWidget {
     this.tile = true,
     this.lineColor,
     this.showName = false,
+    this.glint = false,
   });
+
+  /// One lap of [KolamMotion.loading].
+  static const loadingLap = Duration(milliseconds: 1100);
 
   @override
   State<KolamMark> createState() => _KolamMarkState();
 }
 
-class _KolamMarkState extends State<KolamMark> with SingleTickerProviderStateMixin {
+class _KolamMarkState extends State<KolamMark> with TickerProviderStateMixin {
   late final AnimationController _c = AnimationController(vsync: this);
+  // One glint cycle: the light runs round in the first part, then a pause.
+  late final AnimationController _g = AnimationController(vsync: this, duration: _glintEvery);
   bool _started = false;
 
   static const _drawOn = Duration(milliseconds: 1700);
   static const _name = Duration(milliseconds: 600);
-  static const _lap = Duration(milliseconds: 1600);
+  static const _glintEvery = Duration(milliseconds: 4000);
+  static const _glintRun = 0.35;
 
   @override
   void didChangeDependencies() {
@@ -66,18 +77,21 @@ class _KolamMarkState extends State<KolamMark> with SingleTickerProviderStateMix
   @override
   void didUpdateWidget(KolamMark old) {
     super.didUpdateWidget(old);
-    if (old.motion != widget.motion || old.showName != widget.showName) _start();
+    if (old.motion != widget.motion || old.showName != widget.showName || old.glint != widget.glint) _start();
   }
 
   void _start() {
     _c.stop();
+    _g.reset();
     if (Motion.reduced(context) || widget.motion == KolamMotion.still) {
       _c.value = 1;
     } else if (widget.motion == KolamMotion.drawOn) {
       _c.duration = widget.showName ? _drawOn + _name : _drawOn;
-      _c.forward(from: 0);
+      _c.forward(from: 0).whenCompleteOrCancel(() {
+        if (mounted && widget.glint && _c.isCompleted) _g.repeat();
+      });
     } else {
-      _c.duration = _lap;
+      _c.duration = KolamMark.loadingLap;
       _c.repeat();
     }
   }
@@ -85,6 +99,7 @@ class _KolamMarkState extends State<KolamMark> with SingleTickerProviderStateMix
   @override
   void dispose() {
     _c.dispose();
+    _g.dispose();
     super.dispose();
   }
 
@@ -94,7 +109,7 @@ class _KolamMarkState extends State<KolamMark> with SingleTickerProviderStateMix
     final line = widget.lineColor ?? (widget.tile ? Colors.white : c.accent);
     final mark = RepaintBoundary(
       child: AnimatedBuilder(
-        animation: _c,
+        animation: Listenable.merge([_c, _g]),
         builder: (context, _) => CustomPaint(
           size: Size.square(widget.size),
           painter: _KolamPainter(
@@ -103,6 +118,7 @@ class _KolamMarkState extends State<KolamMark> with SingleTickerProviderStateMix
             line: line,
             dots: c.xp,
             centre: c.flame,
+            glint: _g.isAnimating ? _g.value / _glintRun : null,
             // In the icon the kolam's radius is 320/1024 of the tile.
             radius: widget.tile ? widget.size * 0.3125 : widget.size / 2 / (1 + _lineW / 2),
           ),
@@ -201,6 +217,9 @@ class _KolamPainter extends CustomPainter {
   final Color line, dots, centre;
   final double radius;
 
+  /// Where the gold light is on its run (0..1), if it is running.
+  final double? glint;
+
   _KolamPainter({
     required this.t,
     required this.motion,
@@ -208,6 +227,7 @@ class _KolamPainter extends CustomPainter {
     required this.dots,
     required this.centre,
     required this.radius,
+    this.glint,
   });
 
   @override
@@ -233,11 +253,22 @@ class _KolamPainter extends CustomPainter {
         pop = ((t - 0.55) / 0.45).clamp(0.0, 1.0);
         if (traced > 0) canvas.drawPath(metric.extractPath(0, metric.length * traced), stroke);
       case KolamMotion.loading:
-        canvas.drawPath(path, Paint.from(stroke)..color = line.withValues(alpha: 0.28));
+        canvas.drawPath(path, Paint.from(stroke)..color = line.withValues(alpha: 0.4));
         // A lit stretch a third of the line long, wrapping round the closed path.
         final len = metric.length, head = len * t, tail = head - len / 3;
         canvas.drawPath(metric.extractPath(math.max(0, tail), head), stroke);
         if (tail < 0) canvas.drawPath(metric.extractPath(len + tail, len), stroke);
+    }
+
+    // The gold light: a stretch a third of the line long, fading in and out.
+    final g = glint;
+    if (g != null && g < 1) {
+      final len = metric.length, head = len * (g * 4 / 3), tail = head - len / 3;
+      final fade = math.min(1.0, math.min(g, 1 - g) * 8);
+      final gold = Paint.from(stroke)
+        ..strokeWidth = stroke.strokeWidth * 1.15
+        ..color = const Color(0xFFFFD27A).withValues(alpha: 0.95 * fade);
+      canvas.drawPath(metric.extractPath(math.max(0, tail), math.min(len, head)), gold);
     }
 
     // Dots pop in one after another, the centre one last.
@@ -261,5 +292,5 @@ class _KolamPainter extends CustomPainter {
   @override
   bool shouldRepaint(_KolamPainter old) =>
       old.t != t || old.motion != motion || old.line != line ||
-      old.dots != dots || old.centre != centre || old.radius != radius;
+      old.dots != dots || old.centre != centre || old.radius != radius || old.glint != glint;
 }

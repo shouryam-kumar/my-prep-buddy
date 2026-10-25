@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 import 'package:exam_prep_os/services/supabase_service.dart';
+import 'package:exam_prep_os/widgets/medha/medha.dart';
 
 class CreatePostScreen extends StatefulWidget {
   /// The card this post is about ("Discuss" on a card), if any.
@@ -25,14 +26,10 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   Future<void> _handlePost() async {
     final title = _titleController.text.trim();
     final content = _contentController.text.trim();
-    final c = context.prep;
     
     if (title.isEmpty || content.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Title and content are required'),
-          backgroundColor: c.warn,
-        ),
+        const SnackBar(content: Text('Add a title and some text first.')),
       );
       return;
     }
@@ -48,10 +45,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to post: $e'),
-            backgroundColor: c.warn,
-          ),
+          const SnackBar(content: Text("Couldn't post. Check your connection and try again.")),
         );
         setState(() => _isPosting = false);
       }
@@ -97,18 +91,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           Padding(
             padding: const EdgeInsets.only(right: 8.0),
             child: _isPosting 
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: c.accent,
-                        ),
-                      ),
-                    ),
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 14),
+                    child: MedhaLoader.inline(size: 26),
                   )
                 : TextButton(
                     onPressed: _handlePost,
