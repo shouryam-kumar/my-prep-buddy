@@ -8,8 +8,8 @@ import 'package:exam_prep_os/learn/lesson_engine.dart';
 import 'package:exam_prep_os/screens/feed/feed_kinds.dart';
 import 'package:exam_prep_os/theme/app_theme.dart';
 
-Future<void> _pump(WidgetTester tester, String text) async {
-  final data = ClozeData(parseCloze(text), const ['Ganga', 'Indus']);
+Future<void> _pump(WidgetTester tester, String text, {bool anyOrder = false}) async {
+  final data = ClozeData(parseCloze(text), const ['Ganga', 'Indus'], anyOrder: anyOrder);
   final content = CardContent(kind: CardKind.cloze, hook: 'h', answer: 'a', remember: 'Both drain it.', data: data);
   final bundle = Bundle(
     id: 'b',
@@ -29,8 +29,8 @@ Future<void> _pump(WidgetTester tester, String text) async {
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
-  testWidgets('gaps that could swap take their words in either order', (tester) async {
-    await _pump(tester, 'Rivers such as the {{Chambal}} and {{Son}} drain it.');
+  testWidgets('a list-like cloze takes its words in either order', (tester) async {
+    await _pump(tester, 'Rivers such as the {{Chambal}} and {{Son}} drain it.', anyOrder: true);
     // The second gap's word first.
     await tester.tap(find.widgetWithText(OutlinedButton, 'Son'));
     await tester.pump();
@@ -40,6 +40,18 @@ void main() {
     expect(find.text('Son'), findsNWidgets(2));
     expect(find.text('Chambal'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('by default the gaps fill in order', (tester) async {
+    await _pump(tester, 'Rishabhanatha has the {{bull}} and Mahavira the {{lion}}.');
+    await tester.tap(find.widgetWithText(OutlinedButton, 'lion'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('lion'), findsOneWidget); // only the chip: not accepted first
+    await tester.tap(find.widgetWithText(OutlinedButton, 'bull'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(OutlinedButton, 'lion'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('lion'), findsNWidgets(2));
   });
 
   testWidgets('a decoy is still wrong', (tester) async {
