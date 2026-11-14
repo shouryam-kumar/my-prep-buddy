@@ -43,4 +43,4 @@ The old weak spot (a 0.01 margin at the closest/nothing line) is gone with
 that line. The match line has a margin of about 0.05: name or typo hits score
 0.71+, the best meaning-only result 0.66 (mountain passes). A relative score
 (top minus the mean over all topics) was tried and didn't separate better.
-Typos with no word of ours nearby (erthquakes) fall back to closeby topics.
+Typo correction uses the words of all live cards, not just titles (fixed 14 Nov): erthquakes → earthquakes, tsunamy → tsunami, cyclon → cyclone, mangroove → mangrove. A correction is kept only when it finds a better topic (rajastan desert stays as typed; its closeby results are already right).

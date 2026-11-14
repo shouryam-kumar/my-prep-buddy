@@ -17,12 +17,35 @@ type Model = { run: (input: string, opts: Record<string, unknown>) => Promise<nu
 let vocab: Map<string, number> | null = null;
 let vocabAt = 0;
 
+// The words we use: topic summaries plus the text of every live card, so a
+// typo of a word that only appears inside cards ("erthquakes") is caught too.
+// Read once per worker every 10 minutes. About 500 kB of card text in Nov
+// 2026; past a few MB this should move to a words table filled at embed time.
 async function words(admin: SupabaseClient): Promise<Map<string, number>> {
   if (vocab && Date.now() - vocabAt < 10 * 60 * 1000) return vocab;
-  const { data } = await admin.from("topic_embeddings").select("source");
-  vocab = vocabulary((data ?? []).map((r: { source: string }) => r.source));
+  const texts: string[] = [];
+  const { data: topics } = await admin.from("topic_embeddings").select("source");
+  for (const r of topics ?? []) texts.push((r as { source: string }).source);
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await admin.from("knowledge_capsules").select("title, content")
+      .eq("content_status", "live").not("content", "is", null).order("id").range(from, from + 999);
+    if (error || !data) break;
+    for (const r of data as { title: string | null; content: unknown }[]) {
+      texts.push(r.title ?? "");
+      collect(r.content, texts);
+    }
+    if (data.length < 1000) break;
+  }
+  vocab = vocabulary(texts);
   vocabAt = Date.now();
   return vocab;
+}
+
+// Only the text values of a card (not its JSON keys).
+function collect(v: unknown, out: string[]) {
+  if (typeof v === "string") out.push(v);
+  else if (Array.isArray(v)) for (const x of v) collect(x, out);
+  else if (v && typeof v === "object") for (const x of Object.values(v)) collect(x, out);
 }
 
 async function ask(admin: SupabaseClient, model: Model, query: string, user: string | null, count: number) {
