@@ -44,3 +44,23 @@ that line. The match line has a margin of about 0.05: name or typo hits score
 0.71+, the best meaning-only result 0.66 (mountain passes). A relative score
 (top minus the mean over all topics) was tried and didn't separate better.
 Typo correction uses the words of all live cards, not just titles (fixed 14 Nov): erthquakes → earthquakes, tsunamy → tsunami, cyclon → cyclone, mangroove → mangrove. A correction is kept only when it finds a better topic (rajastan desert stays as typed; its closeby results are already right).
+
+## Psychology wave 1 (14 Nov 2026, after the keyword signal `m9_search_keyword`)
+
+A topic whose summary (name, bundle and card titles) contains every query word
+gets +0.06. That separated two near-ties.
+
+| Query | Result | Top (score) | Next |
+|---|---|---|---|
+| working memory | match | How memory works (.801) | |
+| cognitive biases | match | Thinking traps (.884) | |
+| what are emotions | match | Emotions (.827) | |
+| why do I forget things | closest | How memory works (.621) | Biases .605 |
+| how to remember what I study | closest | How memory works (.634) | |
+| how long to form a habit | closest | Habits (.668) | |
+| break a bad habit | closest | Habits (.654) | |
+| habit loop | closest | Habits (.665) | |
+| anchoring | closest | Thinking traps (.654) | World Geography .592 (was a .594/.592 tie) |
+| sunk cost fallacy | closest | Thinking traps (.618) | Habits .577 |
+| how to control anger | closest | Emotions (.611) | Habits .593 |
+| fight or flight | closest | Emotions (.662) | Cyclones .600 (was a .602/.600 tie) |
