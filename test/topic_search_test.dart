@@ -54,6 +54,8 @@ void main() {
     final r = await s.search('roman emperors');
     expect(r!.strength, SearchStrength.closest);
     expect(r.topicIds, ['rome']);
+    expect(r.matches, 0);
+    expect(r.corrected, isNull);
   });
 
   test('a failed call gives null, so the picker keeps its name matches', () async {
@@ -62,25 +64,50 @@ void main() {
     expect(await s.search(' a '), isNull); // too short to search
   });
 
-  testWidgets('no exact topic: the closest ones are shown and labelled', (tester) async {
+  testWidgets('no exact topic: the closeby topics are shown under a heading', (tester) async {
     await _open(tester, (_) => {
           'strength': 'closest',
           'results': [
-            {'topic_id': 'rome'},
-            {'topic_id': 'unknown-to-the-app'},
+            {'topic_id': 'maurya', 'score': 0.61},
+            {'topic_id': 'unknown-to-the-app', 'score': 0.6},
+            {'topic_id': 'rome', 'score': 0.59},
           ],
         });
-    await _type(tester, 'Roman emperors');
-    expect(find.textContaining('No topic called "Roman emperors"'), findsOneWidget);
-    expect(find.text('The Roman Republic'), findsOneWidget);
-    expect(find.text('The Monsoon'), findsNothing);
+    await _type(tester, 'Gupta emperors');
+    expect(find.textContaining('No topic called "Gupta emperors" yet'), findsOneWidget);
+    expect(find.text('CLOSEBY TOPICS'), findsOneWidget);
+    final tiles = tester.widgetList<ListTile>(find.byType(ListTile)).map((t) => (t.title as Text).data).toList();
+    expect(tiles, ['Mauryan Administration', 'The Roman Republic']);
   });
 
-  testWidgets('nothing close: the search is noted, no topics shown', (tester) async {
-    await _open(tester, (_) => {'strength': 'none', 'results': <Object>[]});
-    await _type(tester, 'quantum chromodynamics');
-    expect(find.textContaining('Nothing on "quantum chromodynamics" yet'), findsOneWidget);
-    expect(find.byType(ListTile), findsNothing);
+  testWidgets('far-off search: still shows the closeby topics we have', (tester) async {
+    await _open(tester, (_) => {
+          'strength': 'closest',
+          'results': [
+            {'topic_id': 'monsoon', 'score': 0.57},
+          ],
+        });
+    await _type(tester, 'learn guitar');
+    expect(find.textContaining('No topic called "learn guitar" yet'), findsOneWidget);
+    expect(find.text('CLOSEBY TOPICS'), findsOneWidget);
+    expect(find.text('The Monsoon'), findsOneWidget);
+  });
+
+  testWidgets('a corrected typo says what was searched for', (tester) async {
+    await _open(tester, (_) => {
+          'strength': 'match',
+          'corrected': 'monsoon',
+          'results': [
+            {'topic_id': 'monsoon', 'score': 0.85},
+            {'topic_id': 'rome', 'score': 0.62},
+          ],
+        });
+    await _type(tester, 'monsoom');
+    expect(find.text('Showing results for "monsoon"'), findsOneWidget);
+    expect(find.textContaining('No topic called'), findsNothing);
+    expect(find.text('RELATED TOPICS'), findsOneWidget);
+    final tiles = tester.widgetList<ListTile>(find.byType(ListTile)).map((t) => (t.title as Text).data).toList();
+    expect(tiles, ['The Monsoon', 'The Roman Republic']);
   });
 
   testWidgets('a name match shows at once and stays when the server is unreachable', (tester) async {
@@ -97,11 +124,12 @@ void main() {
     await _open(tester, (_) => {
           'strength': 'match',
           'results': [
-            {'topic_id': 'maurya'},
-            {'topic_id': 'rome'},
+            {'topic_id': 'maurya', 'score': 0.85},
+            {'topic_id': 'rome', 'score': 0.6},
           ],
         });
     await _type(tester, 'Mauryan');
+    expect(find.text('RELATED TOPICS'), findsOneWidget);
     final tiles = tester.widgetList<ListTile>(find.byType(ListTile)).map((t) => (t.title as Text).data).toList();
     expect(tiles, ['Mauryan Administration', 'The Roman Republic']);
   });

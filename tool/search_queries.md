@@ -4,7 +4,13 @@ Run through the `embed-topics` probe mode (service key, 6 queries per call):
 `{"probe": ["monsoon", "budhism", …]}`. Re-run when subjects are added and
 re-tune `STRONG` / `WEAK` in `supabase/functions/search-topics/index.ts`.
 
-Thresholds set 14 Nov 2026: match ≥ 0.70, closest ≥ 0.60, else nothing yet.
+Since 14 Nov 2026 (later): one line only, **match ≥ 0.70**; everything else
+shows the closeby topics (there is no "nothing" state any more). Misspelt words
+are corrected against our own vocabulary when that finds a better topic
+(vulcanos → volcanoes, mauryn empire → mauryan empire, himalya passes →
+himalaya passes, budhism, monsoom). The table below is from before the
+correction and the one-line change; "closest" and "nothing yet" now both show
+as closeby topics.
 
 | Query | Expected | Top result (14 Nov) | Score |
 |---|---|---|---|
@@ -33,6 +39,8 @@ Thresholds set 14 Nov 2026: match ≥ 0.70, closest ≥ 0.60, else nothing yet.
 | american civil war | nothing yet | (Population of India) | 0.564 |
 | learn guitar | nothing yet | (Indian Soils) | 0.570 |
 
-Known weak spot: the closest/nothing line at 0.60 has a margin of about 0.01
-(stoicism 0.591, solar eclipse 0.608). gte-small packs meanings into a narrow
-band; a stronger model would widen it.
+The old weak spot (a 0.01 margin at the closest/nothing line) is gone with
+that line. The match line has a margin of about 0.05: name or typo hits score
+0.71+, the best meaning-only result 0.66 (mountain passes). A relative score
+(top minus the mean over all topics) was tried and didn't separate better.
+Typos with no word of ours nearby (erthquakes) fall back to closeby topics.

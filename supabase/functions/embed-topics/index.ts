@@ -10,6 +10,7 @@
 //
 //   curl -X POST $URL/functions/v1/embed-topics -H "Authorization: Bearer $SERVICE_ROLE" -d '{"limit":5}'
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { search } from "../_shared/search.ts";
 
 declare const Supabase: {
   ai: { Session: new (model: string) => { run: (input: string, opts: Record<string, unknown>) => Promise<number[]> } };
@@ -42,16 +43,22 @@ Deno.serve(async (req) => {
     body = (await req.json()) ?? {};
   } catch (_) { /* defaults */ }
 
-  // Probe mode (tuning, M9.5): run test searches and return the raw scores,
-  // without logging misses. {"probe": ["stoicism", "monsoon rains", …]} (6 per call)
+  // Probe mode (tuning, M9.5): run test searches through the same code as the
+  // app and return the raw scores, without logging misses.
+  // {"probe": ["stoicism", "monsoon rains", …]} (6 per call)
   if (Array.isArray(body.probe)) {
     const out: Record<string, unknown> = {};
     for (const q of body.probe.slice(0, 6)) {
-      const query = String(q).trim().slice(0, 100);
-      const embedding = await model.run(query, { mean_pool: true, normalize: true });
-      const { data, error } = await admin.rpc("search_topics", { query_embedding: embedding, query_text: query, match_count: 3 });
-      out[query] = error ? { error: error.message } : (data ?? []).map((r: { name: string; score: number; meaning: number; name_match: number }) =>
-        `${r.name} | score ${r.score.toFixed(3)} meaning ${r.meaning.toFixed(3)} name ${r.name_match.toFixed(2)}`);
+      const query = String(q).trim().replace(/\s+/g, " ").slice(0, 100);
+      try {
+        const f = await search(admin, model, query, null, 3);
+        out[query] = [
+          `${f.strength}${f.corrected ? ` (as "${f.corrected}")` : ""}`,
+          ...f.results.map((r) => `${r.name} | score ${r.score.toFixed(3)} meaning ${r.meaning.toFixed(3)} name ${r.name_match.toFixed(2)}`),
+        ];
+      } catch (e) {
+        out[query] = { error: (e as Error).message };
+      }
     }
     return json(out);
   }

@@ -104,17 +104,20 @@ class _FeedPickerState extends State<_FeedPicker> {
     child: Text(text, style: TextStyle(color: context.prep.ink2, height: 1.35)),
   );
 
+  Widget _label(String text) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+    child: Text(
+      text.toUpperCase(),
+      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1, color: context.prep.ink2),
+    ),
+  );
+
   List<Widget> _results(String shown, List<FeedTopic> byName) {
     final byId = {
       for (final s in widget.subjects)
         for (final t in s) t.id: t,
     };
     final found = _foundFor == shown.trim() ? _found : null;
-    final names = {for (final t in byName) t.id};
-    final near = [
-      for (final id in found?.topicIds ?? const <String>[])
-        if (byId[id] != null && !names.contains(id)) byId[id]!,
-    ];
     Widget row(FeedTopic t) => _item(TopicFeed(t), title: t.name, subtitle: t.subject);
     final q = shown.trim();
 
@@ -122,20 +125,25 @@ class _FeedPickerState extends State<_FeedPicker> {
       if (byName.isNotEmpty) return [for (final t in byName) row(t)];
       return [_note(_searching ? 'Searching…' : 'No topic matches "$q"')];
     }
-    switch (found.strength) {
-      case SearchStrength.match:
-        return [for (final t in byName) row(t), for (final t in near) row(t)];
-      case SearchStrength.closest:
-        return [
-          if (byName.isEmpty) _note('No topic called "$q". These are the closest:'),
-          for (final t in byName) row(t),
-          if (byName.isNotEmpty && near.isNotEmpty) _note('Related'),
-          for (final t in near) row(t),
-        ];
-      case SearchStrength.none:
-        if (byName.isNotEmpty) return [for (final t in byName) row(t)];
-        return [_note('Nothing on "$q" yet. We\'ve noted it: what people search for decides what we write next.')];
-    }
+
+    // Topics the app knows, in the server's order, without repeats.
+    final seen = <String>{};
+    List<FeedTopic> known(Iterable<String> ids) => [
+      for (final id in ids)
+        if (byId[id] != null && seen.add(id)) byId[id]!,
+    ];
+    final top = [...byName.where((t) => seen.add(t.id)), ...known(found.topicIds.take(found.matches))];
+    final closeby = known(found.topicIds.skip(found.matches));
+    final asked = found.corrected == null ? q : found.corrected!;
+
+    return [
+      if (found.corrected != null) _note('Showing results for "${found.corrected}"'),
+      if (found.strength == SearchStrength.closest && top.isEmpty)
+        _note('No topic called "$asked" yet. We\'ve noted it: what people search for decides what we write next.'),
+      for (final t in top) row(t),
+      if (closeby.isNotEmpty) _label(top.isEmpty ? 'Closeby topics' : 'Related topics'),
+      for (final t in closeby) row(t),
+    ];
   }
 
   bool _isCurrent(FeedSelection s) => switch ((s, widget.current)) {
