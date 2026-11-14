@@ -4,11 +4,11 @@
 // whose summary hasn't changed is skipped, so it's safe to run again after
 // every content flip.
 //
-// Server use only: the caller must send the service role key. It handles a
+// Server use only: the caller must send a service-role or secret key. It handles a
 // limited number of topics per call (server functions have a time limit), and
 // reports how many are left, so a script calls it until `remaining` is 0:
 //
-//   curl -X POST $URL/functions/v1/embed-topics -H "Authorization: Bearer $SERVICE_ROLE" -d '{"limit":25}'
+//   curl -X POST $URL/functions/v1/embed-topics -H "Authorization: Bearer $SERVICE_ROLE" -d '{"limit":5}'
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 declare const Supabase: {
@@ -28,11 +28,36 @@ const json = (body: unknown, status = 200) =>
 type Topic = { id: string; parent_id: string | null; name: string };
 
 Deno.serve(async (req) => {
-  if (req.headers.get("Authorization") !== `Bearer ${serviceKey}`) return json({ error: "Not allowed." }, 403);
-  let limit = 25;
+  // Only a service-role or secret key may run this: such a key can use the
+  // admin API, which an app user's token or the public key cannot.
+  const bearer = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (!bearer) return json({ error: "Not allowed." }, 403);
+  if (bearer !== serviceKey) {
+    const probe = createClient(url, bearer, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { error } = await probe.auth.admin.listUsers({ page: 1, perPage: 1 });
+    if (error) return json({ error: "Not allowed." }, 403);
+  }
+  let body: { limit?: number; probe?: string[] } = {};
   try {
-    limit = Math.min(Math.max(Number((await req.json())?.limit) || 25, 1), 50);
-  } catch (_) { /* default */ }
+    body = (await req.json()) ?? {};
+  } catch (_) { /* defaults */ }
+
+  // Probe mode (tuning, M9.5): run test searches and return the raw scores,
+  // without logging misses. {"probe": ["stoicism", "monsoon rains", …]} (6 per call)
+  if (Array.isArray(body.probe)) {
+    const out: Record<string, unknown> = {};
+    for (const q of body.probe.slice(0, 6)) {
+      const query = String(q).trim().slice(0, 100);
+      const embedding = await model.run(query, { mean_pool: true, normalize: true });
+      const { data, error } = await admin.rpc("search_topics", { query_embedding: embedding, query_text: query, match_count: 3 });
+      out[query] = error ? { error: error.message } : (data ?? []).map((r: { name: string; score: number; meaning: number; name_match: number }) =>
+        `${r.name} | score ${r.score.toFixed(3)} meaning ${r.meaning.toFixed(3)} name ${r.name_match.toFixed(2)}`);
+    }
+    return json(out);
+  }
+
+  // Embedding is heavy for a server function: a few topics per call.
+  const limit = Math.min(Math.max(Number(body.limit) || 5, 1), 10);
 
   const [{ data: topics, error: e1 }, { data: bundles, error: e2 }, { data: done, error: e3 }] = await Promise.all([
     admin.from("topics").select("id, parent_id, name").eq("is_active", true),

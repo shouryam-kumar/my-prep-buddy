@@ -127,7 +127,7 @@ class _FeedPickerState extends State<_FeedPicker> {
         return [for (final t in byName) row(t), for (final t in near) row(t)];
       case SearchStrength.closest:
         return [
-          if (byName.isEmpty) _note('We don\'t have "$q" yet. These are the closest:'),
+          if (byName.isEmpty) _note('No topic called "$q". These are the closest:'),
           for (final t in byName) row(t),
           if (byName.isNotEmpty && near.isNotEmpty) _note('Related'),
           for (final t in near) row(t),

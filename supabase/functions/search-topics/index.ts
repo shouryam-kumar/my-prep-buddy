@@ -21,9 +21,11 @@ const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
 });
 const model = new Supabase.ai.Session("gte-small");
 
-// Starting points; tuned against the test queries in M9.5.
-const STRONG = 0.86;
-const WEAK = 0.80;
+// Tuned 14 Nov on 24 test searches (tool/search_queries.md): name or typo
+// hits score 0.71+, topics we cover by meaning only and near misses 0.61–0.66,
+// far-off asks 0.56–0.59. Re-tune as subjects are added.
+const STRONG = 0.70;
+const WEAK = 0.60;
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });

@@ -71,7 +71,7 @@ void main() {
           ],
         });
     await _type(tester, 'Roman emperors');
-    expect(find.textContaining('We don\'t have "Roman emperors" yet'), findsOneWidget);
+    expect(find.textContaining('No topic called "Roman emperors"'), findsOneWidget);
     expect(find.text('The Roman Republic'), findsOneWidget);
     expect(find.text('The Monsoon'), findsNothing);
   });
