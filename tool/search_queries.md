@@ -64,3 +64,30 @@ gets +0.06. That separated two near-ties.
 | sunk cost fallacy | closest | Thinking traps (.618) | Habits .577 |
 | how to control anger | closest | Emotions (.611) | Habits .593 |
 | fight or flight | closest | Emotions (.662) | Cyclones .600 (was a .602/.600 tie) |
+
+## Card-title signal (15 Nov, migration 20261115063613)
+
++0.10 × trigram similarity when the query matches a live card title at 0.5
+or above. It fixes queries that name a single card, which the topic's
+averaged meaning used to dilute.
+
+| Query | Before | After | Next |
+|---|---|---|---|
+| why do we dream | closest: Motivation .689 (Sleep .685) | match: Sleep .785 | Motivation .689 |
+| ashoka | closest: Mauryan .632 | match: Mauryan .792 | Mauryan Admin .669 |
+| anchoring | closest: Thinking traps .654 | match: .754 | .592 |
+| fight or flight | closest: Emotions .662 | match: .762 | .600 |
+| climate change | closest: Cyclones .625 | match: .785 | Atmosphere .610 |
+| solar eclipse | closest: Stars .608 | match: .729 | .589 |
+| jet lag / invisible gorilla / multitasking | (new topics) | match .750 / .739 / .764 | |
+
+Unchanged, as intended:
+- roman empire: closest, Gupta .610
+- deep work: closest, .654 ("Deep sleep" is only 0.36 similar)
+- stoicism: closest, .600
+- personal finance: closest, .587
+- ancient egypt: closest, .620
+- earthquakes: closest, .616
+
+Name hits can now score above 1.0 (mauryan empire 1.031). Only the 0.70
+line matters, so that's harmless.
