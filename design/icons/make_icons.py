@@ -141,6 +141,19 @@ def splash():
     mark_only(1152, 0.21).save(os.path.join(images, 'splash_logo_android12.png'))
 
 
+def web():
+    """Favicon and the installable web app icons."""
+    folder = os.path.join(ROOT, 'web')
+    for size, path in ((64, 'favicon.png'), (192, 'icons/Icon-192.png'), (512, 'icons/Icon-512.png')):
+        icon = full_icon(size)
+        icon.putalpha(rounded_mask(size, 0.23))
+        icon.save(os.path.join(folder, path))
+    # Maskable icons are cropped by the browser to any shape inside the
+    # central 80% circle, so they fill the square; the mark already sits inside.
+    for size in (192, 512):
+        full_icon(size).convert('RGB').save(os.path.join(folder, 'icons', 'Icon-maskable-%d.png' % size))
+
+
 def lockup(name, dark):
     """Mark + 'medha' wordmark for the store listing and website."""
     W, H = 1800, 600
@@ -166,4 +179,5 @@ if __name__ == '__main__':
     android()
     ios()
     splash()
+    web()
     print('done')

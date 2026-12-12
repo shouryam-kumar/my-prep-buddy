@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import 'package:exam_prep_os/feed/card_content.dart';
@@ -16,6 +18,11 @@ typedef AnswerFn = Future<QuizResult> Function(BundleCard card, int question, in
 
 /// One question: tap an option; the right one turns green, a wrong pick red,
 /// then the "why" line. [onDone] gets whether it was right.
+///
+/// Options are shown in a shuffled order. Content stores the right answer
+/// first, so without this it would always be the top button. The order is
+/// fixed per card and question, so it doesn't jump on rebuild. Answers are
+/// still sent and marked by their original index.
 class QuestionBlock extends StatefulWidget {
   final BundleCard card;
   final int question;
@@ -28,8 +35,9 @@ class QuestionBlock extends StatefulWidget {
 }
 
 class _QuestionBlockState extends State<QuestionBlock> {
-  int? _picked;
+  int? _picked; // original option index
   QuizResult? _result;
+  late final List<int> _order = shuffledOrder(_quiz.options.length, '${widget.card.id}#${widget.question}');
 
   CardQuiz get _quiz => widget.card.content!.quiz[widget.question];
 
@@ -53,7 +61,7 @@ class _QuestionBlockState extends State<QuestionBlock> {
       children: [
         Text(_quiz.question, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, height: 1.2, color: c.ink)),
         const SizedBox(height: 16),
-        for (var i = 0; i < _quiz.options.length; i++) ...[
+        for (final i in _order) ...[
           _option(context, i, r),
           const SizedBox(height: 8),
         ],
@@ -104,6 +112,16 @@ class _QuestionBlockState extends State<QuestionBlock> {
       ),
     );
   }
+}
+
+/// The display order for [n] options: a shuffle seeded by [key], so the same
+/// card always shows the same order.
+List<int> shuffledOrder(int n, String key) {
+  var seed = 0;
+  for (final u in key.codeUnits) {
+    seed = (seed * 31 + u) & 0x7fffffff;
+  }
+  return List<int>.generate(n, (i) => i)..shuffle(Random(seed));
 }
 
 /// A quiz question after a bundle.
