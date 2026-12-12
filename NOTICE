@@ -1,0 +1,23 @@
+Medha
+Copyright 2026 Shouryam Kumar
+
+The source code in this repository is licensed under the Apache License,
+Version 2.0 (see LICENSE).
+
+The following are NOT licensed under the Apache License and remain
+Copyright 2026 Shouryam Kumar, all rights reserved, unless a file says
+otherwise:
+
+  - Learning content: card and lesson text, questions and answers,
+    explanations, and the content data inserted by files in supabase/
+    and scripts/.
+  - Media: illustrations, diagrams, images, audio and other files under
+    assets/ (except third-party fonts and packages, which keep their own
+    licences).
+  - The Medha name, the kolam logo and app icons.
+
+Past examination questions that appear in content data are the property
+of their respective owners and are included for reference only.
+
+For permission to reuse any of the above, contact the copyright holder
+through the repository owner's GitHub profile.
